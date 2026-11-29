@@ -64,7 +64,7 @@
       mode: "live",
       margin: "CROSSED",
       leverage: 50,
-      equity: 50,
+      equity: 30,
       delta: 0,
       regimeLabel: "NEUTRAL",
       regimeSkor: 50,
@@ -131,7 +131,7 @@
     st.margin = String(B.margin || "CROSSED").toUpperCase();
     st.leverage = B.leverage != null ? B.leverage : 50;
     var EL = B.equity_live || {};
-    st.equity = EL.sekarang != null ? Number(EL.sekarang) : (B.modal != null ? Number(B.modal) : 50);
+    st.equity = EL.sekarang != null ? Number(EL.sekarang) : (B.modal != null ? Number(B.modal) : 30);
     st.delta = EL.delta != null ? Number(EL.delta) : 0;
 
     var reg = ((B.pertahanan || {}).regime) || {};
