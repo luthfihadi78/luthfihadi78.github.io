@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://fapi.binance.com https://api.binance.com https://textdb.dev https://api.coingecko.com https://api.coinpaprika.com https://stablecoins.llama.fi https://api.alternative.me https://api.geckoterminal.com; object-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' 'sha256-5SdkXAbH7f/x3dR/sOwY5eLWwmh5pT4Vi/GDiTj6SPY='">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://fapi.binance.com https://api.binance.com https://textdb.dev https://api.coingecko.com https://api.coinpaprika.com https://stablecoins.llama.fi https://api.alternative.me https://api.geckoterminal.com; object-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-5SdkXAbH7f/x3dR/sOwY5eLWwmh5pT4Vi/GDiTj6SPY='">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.json" />
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(top!==self){document.documentElement.style.display="none";top.location=self.location}if(sessionStorage.getItem("qkuk_admin_ok")==="1"||sessionStorage.getItem("qkuk_user_ok")==="1")document.documentElement.classList.add("authed")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20261127a">
+<link rel="stylesheet" href="style.css?v=20261129a">
 </head>
 <body>
 
@@ -185,14 +185,15 @@
 
   <section id="bot" data-tab="bot" hidden>
     <div class="sec-h">
-      <h2><i>&gt;</i> Bot auto-trade</h2>
-      <span class="hint">akun demo Binance · posisi, radar agent, antrean, riwayat
+      <h2><i>&gt;</i> Bot auto-trade <span class="mode-badge live" id="bot-mode-badge">LIVE</span></h2>
+      <span class="hint"><span id="bot-mode-desc">akun LIVE Binance · CROSSED · posisi, radar agent, antrean, riwayat</span>
         · <a class="riwayat-link" href="riwayat-posisi.html">riwayat posisi lengkap →</a>
         · <a class="riwayat-link" href="playbook.html">playbook entry →</a></span>
     </div>
     <!-- 19 Nov — pintasan di dalam tab bot: isinya panjang, jadi tiap blok
          diberi jangkar pendek supaya tak perlu menggulir buta. -->
     <div class="bot-jump">
+      <a href="#bot-agent-3d">3D agent</a>
       <a href="#bot-dampak">dampak</a>
       <a href="#bot-perbandingan">live vs RFC</a>
       <a href="#bot-gerbang">gerbang</a>
@@ -204,9 +205,11 @@
       <a href="#rev-cap">reversal</a>
       <a href="#bot-analitik">analitik</a>
     </div>
+    <!-- 29 Nov — VISUALISASI 3D THREE.JS PERGERAKAN 12 AGENT HARNESS -->
+    <div class="bot-eq a3d-box" id="bot-agent-3d"></div>
     <!-- 24 Nov — PROFIL AGENT (versi ringkas): siapa memutus apa, supaya
          kalau ada yang keliru bisa langsung menunjuk agentnya. -->
-    <div class="bot-eq" id="bot-agents">
+    <div class="bot-eq" id="bot-agents-grid">
       <div class="bot-eq-h"><span>agent harness · siapa memutus apa</span><b>12 peran</b></div>
       <div class="ag-grid">
         <div class="ag-card"><span class="ag-st on">AKTIF</span><b>Agent ENTRY</b><span>setuju / tolak / tunggu / kecilkan</span></div>
@@ -396,7 +399,7 @@
          pembalikan arah terbaca sebagai pergantian sesi (Asia/London/NY). -->
     <div id="bot-sesi"></div>
     <div id="bot-log"></div>
-    <p class="cap">Sumber: journal bot (zenbnb/autotrade) — bukan backtest. Mode demo = uang virtual; R dihitung dari entry→SL/TP.</p>
+    <p class="cap">Sumber: journal bot (zenbnb/autotrade) — bukan backtest. Mode LIVE = Binance Futures Mainnet (CROSSED); R dihitung dari entry→SL/TP bersih biaya.</p>
   </section>
 
 
@@ -421,6 +424,8 @@
   </footer>
 </div>
 
-<script src="app.js?v=20261127a" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
+<script src="agent3d.js?v=20261129a" defer></script>
+<script src="app.js?v=20261129a" defer></script>
 </body>
 </html>

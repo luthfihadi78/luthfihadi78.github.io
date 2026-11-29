@@ -5466,7 +5466,22 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       reversalDb(DATA.reversal || null);
       return;
     }
-    equityLiveChart(B.equity_hist, B.equity_live, B.tutup_titik);
+    var _modeBadge = $("#bot-mode-badge"), _modeDesc = $("#bot-mode-desc");
+    var _mStr = String(B.mode || "live").toLowerCase();
+    if (_modeBadge) {
+      _modeBadge.textContent = _mStr === "live" ? "LIVE MAINNET" : _mStr.toUpperCase();
+      _modeBadge.className = "mode-badge " + (_mStr === "live" ? "live" : "demo");
+    }
+    if (_modeDesc) {
+      _modeDesc.textContent = (_mStr === "live" ? "akun LIVE Binance" : "akun " + _mStr + " Binance")
+        + " · " + (B.margin || "CROSSED")
+        + " · maks x" + (B.leverage == null ? "—" : B.leverage)
+        + " · maks " + (B.maks_posisi || "—") + " posisi";
+    }
+    equityLiveChart(B.equity_hist, (B.equity_live && B.equity_live.modal != null) ? B.equity_live.modal : B.modal, B.tutup_titik);
+    if (window.QKUK3D && typeof window.QKUK3D.update === "function") {
+      try { window.QKUK3D.update(B, DATA); } catch (_e3d) {}
+    }
     botStatDb(B.stat_db);
     walDb(DATA.wal || null);
     reversalDb(DATA.reversal || null);
