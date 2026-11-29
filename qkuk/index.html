@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://fapi.binance.com https://api.binance.com https://textdb.dev https://api.coingecko.com https://api.coinpaprika.com https://stablecoins.llama.fi https://api.alternative.me https://api.geckoterminal.com; object-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-5SdkXAbH7f/x3dR/sOwY5eLWwmh5pT4Vi/GDiTj6SPY='">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://fapi.binance.com https://api.binance.com https://textdb.dev https://api.coingecko.com https://api.coinpaprika.com https://stablecoins.llama.fi https://api.alternative.me https://api.geckoterminal.com; object-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' 'sha256-5SdkXAbH7f/x3dR/sOwY5eLWwmh5pT4Vi/GDiTj6SPY='">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.json" />
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(top!==self){document.documentElement.style.display="none";top.location=self.location}if(sessionStorage.getItem("qkuk_admin_ok")==="1"||sessionStorage.getItem("qkuk_user_ok")==="1")document.documentElement.classList.add("authed")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20261129c">
+<link rel="stylesheet" href="style.css?v=20261129d">
 </head>
 <body>
 
@@ -172,12 +172,10 @@
           <span><i class="lg-id"></i>no 24h data</span>
         </div>
         <input id="b-q" type="search" placeholder="sorot koin… (e.g. AVAX)" aria-label="Highlight bubbles by coin">
-        <button type="button" class="bb-3d-btn" id="bb-mode-3d" aria-pressed="false" title="Beralih antara 2D Bubbles dan 3D Altcoin Galaxy (Three.js)">3D GALAXY</button>
         <span class="bb-found" id="b-found" role="status" aria-live="polite"></span>
       </div>
       <div class="b-chips" id="b-chips"></div>
       <div class="bb-plot" id="bb-plot"></div>
-      <div class="bb-galaxy" id="bb-galaxy" hidden></div>
       <div class="bb-tip" id="bb-tip"></div>
     </div>
 
@@ -195,7 +193,7 @@
     <!-- 19 Nov — pintasan di dalam tab bot: isinya panjang, jadi tiap blok
          diberi jangkar pendek supaya tak perlu menggulir buta. -->
     <div class="bot-jump">
-      <a href="#bot-agent-3d">3D agent</a>
+      <a href="#bot-agent-3d">command deck</a>
       <a href="#bot-dampak">dampak</a>
       <a href="#bot-perbandingan">live vs RFC</a>
       <a href="#bot-gerbang">gerbang</a>
@@ -426,8 +424,7 @@
   </footer>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
-<script src="agent3d.js?v=20261129c" defer></script>
-<script src="app.js?v=20261129c" defer></script>
+<script src="agent3d.js?v=20261129d" defer></script>
+<script src="app.js?v=20261129d" defer></script>
 </body>
 </html>
