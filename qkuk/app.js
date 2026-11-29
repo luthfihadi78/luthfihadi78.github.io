@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261129a";
+  var BUILD = "qkuk-bot-20261129b";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -5514,9 +5514,31 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
              + (EL.mengambang < 0 ? "−$" : "+$") + Math.abs(EL.mengambang).toFixed(2));
         sum.appendChild(cEL);
       }
+      var DB = B.dompet_binance;
+      if (DB && DB.usdt != null) {
+        var cDB = chip("dompet Binance",
+          "$" + (+DB.usdt).toFixed(2) + (DB.tersedia != null ? " · sedia $" + (+DB.tersedia).toFixed(2) : ""),
+          "pos");
+        cDB.title = "Saldo nyata Binance Futures Mainnet (read-only)"
+          + (DB.margin_terpakai != null ? " · margin terpakai $" + (+DB.margin_terpakai).toFixed(2) : "")
+          + (DB.margin_ratio_pct != null ? " · margin ratio " + (+DB.margin_ratio_pct).toFixed(2) + "%" : "");
+        sum.appendChild(cDB);
+      }
       sum.appendChild(chip("leverage", "x" + (B.leverage == null ? "—" : B.leverage)));
       sum.appendChild(chip("margin", B.margin || "—"));
       sum.appendChild(chip("posisi", posOpen + "/" + (B.maks_posisi || "—"), posOpen ? "pos" : "mut"));
+      var RC = B.risiko_crossed;
+      if (RC && RC.notional_usd != null) {
+        var rcCls = RC.status === "bahaya" ? "neg" : RC.status === "waspada" ? "warn" : (RC.notional_usd > 0 ? "pos" : "mut");
+        var cRC = chip("notional CROSSED",
+          "$" + (+RC.notional_usd).toFixed(0) + " · " + (+RC.efektif_x).toFixed(1) + "× eq",
+          rcCls);
+        cRC.title = "Total notional terbuka $" + (+RC.notional_usd).toFixed(2)
+          + " · margin awal ≈$" + (+RC.margin_usd || 0).toFixed(2)
+          + " · acuan equity $" + (+RC.eq_acuan || 30).toFixed(2)
+          + " · status: " + String(RC.status || "aman").toUpperCase();
+        sum.appendChild(cRC);
+      }
       /* 12 Nov — total untung/rugi posisi yang MASIH jalan (belum terealisasi). */
       var UP = B.upnl || {};
       if (UP.usd != null) {
@@ -7521,6 +7543,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function bbSorot() {
     var q = (bq || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     var qBase = q.replace(/USDT$/, "") || q;
+    if (window.QKUK3D && window.QKUK3D.galaxy) {
+      try { window.QKUK3D.galaxy.setQuery(bq || ""); } catch (_egq) {}
+    }
     var hits = 0;
     bbBodies.forEach(function (body) {
       var el = body.el;
@@ -7611,6 +7636,32 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var tf = bTf && (bTf === "all" || DATA.live[bTf]) ? bTf : "all";
     bTf = tf;
     var rows = bubbleData(bMode, tf);
+    var _btn3d = $("#bb-mode-3d");
+    if (_btn3d && !_btn3d._qk3dBound) {
+      _btn3d._qk3dBound = true;
+      _btn3d.addEventListener("click", function () {
+        var next = _btn3d.getAttribute("aria-pressed") !== "true";
+        _btn3d.setAttribute("aria-pressed", next ? "true" : "false");
+        _btn3d.classList.toggle("on", next);
+        _btn3d.textContent = next ? "2D BUBBLES" : "3D GALAXY";
+        if (window.QKUK3D && window.QKUK3D.galaxy) {
+          window.QKUK3D.galaxy.setActive(next);
+        }
+      });
+    }
+    if (window.QKUK3D && window.QKUK3D.galaxy) {
+      try {
+        window.QKUK3D.galaxy.setData(rows.map(function (r) {
+          return {
+            sym: r.sym,
+            chg: bubbleChg(r),
+            n: (r.tfs && r.tfs.length) || r.n || 1,
+            dir: r.dir || "",
+            skor: r.skor != null ? Number(r.skor) : 60
+          };
+        }));
+      } catch (_egd) {}
+    }
     bbSig = bubbleSig();                      // sidik jari untuk deteksi perubahan
     var tabsEl = $("#b-tabs");
     if (tabsEl) {
