@@ -25,8 +25,8 @@
   ];
 
   var VIEW_TABS = [
-    { id: "neural", lbl: "Neural 12",   hint: "Pergerakan 12 agent & aliran paket data" },
-    { id: "debat",  lbl: "Debat Arena", hint: "Benturan Bull vs Bear → prisma Trader" },
+    { id: "neural", lbl: "Otak Neural 12", hint: "Jaringan otak 3D 12 agent saling berkomunikasi" },
+    { id: "debat",  lbl: "Banteng vs Beruang", hint: "Pertarungan 3D Banteng (Bull) vs Beruang (Bear)" },
     { id: "equity", lbl: "Equity 3D",   hint: "Pita 3D kurva equity + burst TP/SL" },
     { id: "shield", lbl: "Shield SL/TP", hint: "Terowongan 3D posisi SL / Entry / TP" }
   ];
@@ -248,11 +248,11 @@
     raf: 0,
     lastT: 0,
     clock: 0,
-    theta: 0.45,
-    phi: 1.06,
-    targetTheta: 0.45,
-    targetPhi: 1.06,
-    radius: 12.2,
+    theta: 0.58,
+    phi: 1.12,
+    targetTheta: 0.58,
+    targetPhi: 1.12,
+    radius: 9.8,
     dragging: false,
     dragX: 0,
     dragY: 0,
@@ -288,7 +288,12 @@
     camera: null,
     raycaster: null,
     groups: {},
-    /* neural handles */
+    /* neural brain handles */
+    brainShellL: null,
+    brainShellR: null,
+    brainStem: null,
+    brainFilaments: null,
+    brainNodesPts: null,
     coreWire: null,
     coreSolid: null,
     gyroA: null,
@@ -297,20 +302,23 @@
     agentMeshes: {},
     agentCurves: {},
     agentLines: {},
+    agentFlashes: {},
+    synapses: [],
     packets: [],
     coinGroup: null,
     coinNodes: [],
     laserLine: null,
     laserMat: null,
     ambientStars: null,
-    /* debate handles */
-    debBullPillar: null,
-    debBearPillar: null,
-    debPrism: null,
-    debCage: null,
+    /* debate bull-vs-bear handles */
+    debBull: null,
+    debBear: null,
+    debClashCore: null,
+    debShockRings: [],
     debRing: null,
     debSparks: [],
     debLabelEls: {},
+    expanded: false,
     /* equity 3d handles */
     eqGroup: null,
     eqHoverMesh: null,
@@ -575,11 +583,11 @@
         c.style.display = (gv === v) ? "" : "none";
       });
     }
-    /* Tune default camera framing per 3D view */
-    if (v === "neural") { S.targetTheta = 0.45; S.targetPhi = 1.06; S.radius = 12.2; }
-    else if (v === "debat") { S.targetTheta = Math.PI * 0.5; S.targetPhi = 1.24; S.radius = 11.4; }
-    else if (v === "equity") { S.targetTheta = 0.72; S.targetPhi = 1.04; S.radius = 12.0; }
-    else if (v === "shield") { S.targetTheta = 0.62; S.targetPhi = 1.22; S.radius = 10.2; }
+    /* Tune default camera framing per 3D view (closer, cinematic fill) */
+    if (v === "neural") { S.targetTheta = 0.58; S.targetPhi = 1.12; S.radius = 9.8; }
+    else if (v === "debat") { S.targetTheta = Math.PI * 0.5; S.targetPhi = 1.28; S.radius = 9.6; }
+    else if (v === "equity") { S.targetTheta = 0.72; S.targetPhi = 1.04; S.radius = 11.0; }
+    else if (v === "shield") { S.targetTheta = 0.62; S.targetPhi = 1.22; S.radius = 9.4; }
     refreshSubBar();
     refreshFooter();
     if (S.paused && S.mode3d) stepThree(0.016);
@@ -650,9 +658,23 @@
       setView(S.view);
     });
 
+    var bExpand = el("button", "a3d-btn", "layar penuh");
+    bExpand.type = "button";
+    bExpand.title = "Perbesar / kembalikan ukuran panggung 3D";
+    bExpand.setAttribute("aria-pressed", "false");
+    bExpand.addEventListener("click", function () {
+      S.expanded = !S.expanded;
+      host.classList.toggle("expanded", S.expanded);
+      bExpand.className = "a3d-btn" + (S.expanded ? " on" : "");
+      bExpand.textContent = S.expanded ? "kecilkan" : "layar penuh";
+      bExpand.setAttribute("aria-pressed", S.expanded ? "true" : "false");
+      setTimeout(resize, 40);
+    });
+
     right.appendChild(bWeather);
     right.appendChild(bOrbit);
     right.appendChild(bPause);
+    right.appendChild(bExpand);
     right.appendChild(bReset);
     head.appendChild(right);
     host.appendChild(head);
@@ -731,11 +753,11 @@
       return false;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    var w = S.stage.clientWidth || 720, h = S.stage.clientHeight || 350;
+    var w = S.stage.clientWidth || 880, h = S.stage.clientHeight || 560;
     renderer.setSize(w, h, false);
 
     var scene = new T.Scene();
-    var camera = new T.PerspectiveCamera(42, w / h, 0.1, 100);
+    var camera = new T.PerspectiveCamera(44, w / h, 0.1, 100);
     S.renderer = renderer;
     S.scene = scene;
     S.camera = camera;
@@ -775,67 +797,225 @@
     return true;
   }
 
-  /* ── VIEW 1: NEURAL 12-AGENT STAGE ── */
+  /* ── VIEW 1: 3D COMMUNICATING NEURAL BRAIN NETWORK (12 AGENT CORTEX) ── */
+  function _brainPoint(nx, ny, nz, hemi) {
+    /* Deform unit sphere point into realistic cerebral hemisphere lobe */
+    var x = Math.abs(nx);
+    /* Flatten medial fissure side, round outer temporal/parietal side */
+    var bx = hemi * (0.22 + x * 2.75 * (1.0 - 0.14 * ny * ny));
+    /* Elongate frontal (+Z) to occipital (-Z) with gentle temporal fullness */
+    var bz = nz * 3.85 * (1.0 - 0.12 * Math.max(0, -ny));
+    /* Arched crown on top, flattened/indented underside */
+    var by = ny * 2.35 + 0.35 - 0.25 * (nz * nz * 0.25);
+    if (ny < 0) {
+      by *= 0.72;
+      /* Temporal lobe bulge */
+      if (nz > -0.35 && nz < 0.55) {
+        bx += hemi * 0.32 * (1.0 - Math.abs(nz - 0.1));
+        by -= 0.18;
+      }
+    }
+    /* Subtle cortical gyri fold ripples */
+    var fold = Math.sin(bz * 2.8 + by * 2.2) * Math.cos(bx * 2.4 - bz * 1.9) * 0.11;
+    return [bx + hemi * fold, by + fold * 0.7, bz + fold * 0.6];
+  }
+
+  function _makeHemisphere(T, hemi, col) {
+    var geo = new T.IcosahedronGeometry(1.0, 3);
+    var pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var p = _brainPoint(pos.getX(i), pos.getY(i), pos.getZ(i), hemi);
+      pos.setXYZ(i, p[0], p[1], p[2]);
+    }
+    geo.computeVertexNormals();
+    var grp = new T.Group();
+    grp.add(new T.Mesh(geo, new T.MeshStandardMaterial({
+      color: col, emissive: col, emissiveIntensity: 0.16,
+      roughness: 0.45, metalness: 0.35, transparent: true, opacity: 0.14, side: T.DoubleSide
+    })));
+    grp.add(new T.Mesh(geo, new T.MeshBasicMaterial({
+      color: col, wireframe: true, transparent: true, opacity: 0.22
+    })));
+    return grp;
+  }
+
   function buildNeuralScene(T, g) {
-    [2.05, 3.35, 5.15, 6.45].forEach(function (r, idx) {
+    /* Subtle holo base ring under brain */
+    [3.8, 6.5].forEach(function (r, idx) {
       var pts = [];
       for (var i = 0; i <= 72; i++) {
         var a = (i / 72) * Math.PI * 2;
-        pts.push(new T.Vector3(Math.cos(a) * r, -1.15, Math.sin(a) * r));
+        pts.push(new T.Vector3(Math.cos(a) * r, -2.65, Math.sin(a) * r));
       }
       g.add(new T.Line(new T.BufferGeometry().setFromPoints(pts),
-        new T.LineBasicMaterial({ color: idx === 0 ? PAL.mint : PAL.line, transparent: true, opacity: idx === 0 ? 0.35 : 0.45 })));
+        new T.LineBasicMaterial({ color: idx === 0 ? PAL.mint : PAL.line, transparent: true, opacity: idx === 0 ? 0.26 : 0.35 })));
     });
-    var armGeo = new T.BufferGeometry().setFromPoints([new T.Vector3(0, -1.12, 0), new T.Vector3(6.45, -1.12, 0)]);
-    S.radarArm = new T.Line(armGeo, new T.LineBasicMaterial({ color: PAL.mint, transparent: true, opacity: 0.45 }));
+    S.radarArm = new T.Line(
+      new T.BufferGeometry().setFromPoints([new T.Vector3(0, -2.62, 0), new T.Vector3(6.5, -2.62, 0)]),
+      new T.LineBasicMaterial({ color: PAL.mint, transparent: true, opacity: 0.32 })
+    );
     g.add(S.radarArm);
 
-    S.coreWire = new T.Mesh(new T.IcosahedronGeometry(1.16, 1),
-      new T.MeshBasicMaterial({ color: PAL.mint, wireframe: true, transparent: true, opacity: 0.58 }));
-    S.coreSolid = new T.Mesh(new T.IcosahedronGeometry(0.68, 0),
-      new T.MeshStandardMaterial({ color: PAL.up, emissive: PAL.up, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.65, transparent: true, opacity: 0.9 }));
-    S.gyroA = new T.Mesh(new T.TorusGeometry(1.52, 0.022, 8, 64),
-      new T.MeshBasicMaterial({ color: PAL.mint, transparent: true, opacity: 0.42 }));
-    S.gyroA.rotation.x = Math.PI * 0.34;
-    S.gyroB = new T.Mesh(new T.TorusGeometry(1.76, 0.018, 8, 64),
-      new T.MeshBasicMaterial({ color: PAL.gold, transparent: true, opacity: 0.28 }));
-    S.gyroB.rotation.x = -Math.PI * 0.28; S.gyroB.rotation.y = Math.PI * 0.25;
-    g.add(S.coreWire, S.coreSolid, S.gyroA, S.gyroB);
+    /* Left Hemisphere (Analytical Cortex) & Right Hemisphere (Action Cortex) */
+    S.brainShellL = _makeHemisphere(T, -1, PAL.mint);
+    S.brainShellR = _makeHemisphere(T, 1, PAL.up);
+    g.add(S.brainShellL, S.brainShellR);
 
-    var geoIn = new T.OctahedronGeometry(0.28, 0), geoOut = new T.DodecahedronGeometry(0.32, 0);
-    var haloGeo = new T.RingGeometry(0.38, 0.44, 24);
-    AGENTS.forEach(function (ag) {
-      var isOut = ag.ring === 1;
-      var r = isOut ? 5.15 : 3.25;
-      var ang = (ag.slot / 6) * Math.PI * 2 + (isOut ? Math.PI / 6 : 0);
-      var pos = new T.Vector3(Math.cos(ang) * r, isOut ? -0.25 : 0.62, Math.sin(ang) * r);
-      var mesh = new T.Mesh(isOut ? geoOut : geoIn, new T.MeshStandardMaterial({
-        color: PAL.mint, emissive: PAL.mint, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.55
+    /* Central Thalamus / Harness Core + Brainstem */
+    S.coreWire = new T.Mesh(new T.IcosahedronGeometry(0.95, 1),
+      new T.MeshBasicMaterial({ color: PAL.mint, wireframe: true, transparent: true, opacity: 0.55 }));
+    S.coreWire.position.set(0, 0.15, 0);
+    S.coreSolid = new T.Mesh(new T.IcosahedronGeometry(0.58, 0),
+      new T.MeshStandardMaterial({ color: PAL.up, emissive: PAL.up, emissiveIntensity: 0.72, roughness: 0.2, metalness: 0.65, transparent: true, opacity: 0.92 }));
+    S.coreSolid.position.set(0, 0.15, 0);
+    S.brainStem = new T.Mesh(
+      new T.CylinderGeometry(0.42, 0.62, 1.85, 8, 1, true),
+      new T.MeshBasicMaterial({ color: PAL.mint, wireframe: true, transparent: true, opacity: 0.28 })
+    );
+    S.brainStem.position.set(0, -1.55, -0.55);
+    S.brainStem.rotation.x = 0.22;
+    S.gyroA = new T.Mesh(new T.TorusGeometry(1.25, 0.022, 8, 48),
+      new T.MeshBasicMaterial({ color: PAL.mint, transparent: true, opacity: 0.36 }));
+    S.gyroA.position.set(0, 0.15, 0); S.gyroA.rotation.x = Math.PI * 0.34;
+    S.gyroB = new T.Mesh(new T.TorusGeometry(1.48, 0.018, 8, 48),
+      new T.MeshBasicMaterial({ color: PAL.gold, transparent: true, opacity: 0.25 }));
+    S.gyroB.position.set(0, 0.15, 0); S.gyroB.rotation.x = -Math.PI * 0.28;
+    g.add(S.coreWire, S.coreSolid, S.brainStem, S.gyroA, S.gyroB);
+
+    /* 220 Cortical Micro-Neurons + White-Matter Filament Web */
+    var cortexPts = [];
+    var nCortex = 220;
+    var cPos = new Float32Array(nCortex * 3);
+    for (var c = 0; c < nCortex; c++) {
+      var hemi = c % 2 === 0 ? -1 : 1;
+      var u1 = ((c * 0.6180339887) % 1) * 2 - 1;
+      var phiC = c * 2.3999632;
+      var radS = Math.sqrt(Math.max(0, 1 - u1 * u1));
+      var nx = Math.abs(Math.cos(phiC) * radS);
+      var ny = u1;
+      var nz = Math.sin(phiC) * radS;
+      var bp = _brainPoint(nx, ny, nz, hemi);
+      cPos[c * 3] = bp[0]; cPos[c * 3 + 1] = bp[1]; cPos[c * 3 + 2] = bp[2];
+      cortexPts.push(new T.Vector3(bp[0], bp[1], bp[2]));
+    }
+    var cGeo = new T.BufferGeometry();
+    cGeo.setAttribute("position", new T.BufferAttribute(cPos, 3));
+    S.brainNodesPts = new T.Points(cGeo, new T.PointsMaterial({
+      color: PAL.mint, size: 0.11, transparent: true, opacity: 0.65
+    }));
+    g.add(S.brainNodesPts);
+
+    /* Connect nearby cortical neurons with fine glowing dendrite filaments */
+    var filVerts = [];
+    for (var fi = 0; fi < cortexPts.length; fi++) {
+      var links = 0;
+      for (var fj = fi + 1; fj < cortexPts.length && links < 2; fj++) {
+        var dist = cortexPts[fi].distanceTo(cortexPts[fj]);
+        if (dist > 0.45 && dist < 1.38) {
+          filVerts.push(cortexPts[fi].x, cortexPts[fi].y, cortexPts[fi].z,
+            cortexPts[fj].x, cortexPts[fj].y, cortexPts[fj].z);
+          links++;
+        }
+      }
+    }
+    var filGeo = new T.BufferGeometry();
+    filGeo.setAttribute("position", new T.Float32BufferAttribute(filVerts, 3));
+    S.brainFilaments = new T.LineSegments(filGeo, new T.LineBasicMaterial({
+      color: PAL.mint, transparent: true, opacity: 0.16
+    }));
+    g.add(S.brainFilaments);
+
+    /* 12 Major Agent Cortex Hubs placed anatomically across Left & Right Hemispheres */
+    var BRAIN_COORDS = {
+      /* Left Hemisphere — 6 Panel Analysts */
+      technical:      [-1.95,  1.25,  2.55],
+      microstructure: [-2.85,  0.22,  1.45],
+      structure:      [-2.15,  2.05,  0.15],
+      regime:         [-2.95,  0.35, -0.65],
+      memory:         [-2.35, -0.22, -2.35],
+      fade:           [-1.55,  1.45, -2.55],
+      /* Right Hemisphere — 6 Execution & System Agents */
+      trader:         [ 1.95,  1.35,  2.60],
+      broker:         [ 2.85,  0.22,  1.50],
+      posisi_ai:      [ 2.15,  2.05,  0.15],
+      btc_agent:      [ 2.95,  0.35, -0.65],
+      timemachine:    [ 2.35, -0.22, -2.35],
+      riset:          [ 1.55,  1.45, -2.55]
+    };
+
+    var somaGeo = new T.IcosahedronGeometry(0.38, 1);
+    var haloGeo = new T.TorusGeometry(0.56, 0.025, 8, 28);
+    AGENTS.forEach(function (ag, idx) {
+      var co = BRAIN_COORDS[ag.id] || [0, 0, 0];
+      var pos = new T.Vector3(co[0], co[1], co[2]);
+      var mesh = new T.Mesh(somaGeo, new T.MeshStandardMaterial({
+        color: PAL.mint, emissive: PAL.mint, emissiveIntensity: 0.65, roughness: 0.22, metalness: 0.55
       }));
       mesh.position.copy(pos);
-      var halo = new T.Mesh(haloGeo, new T.MeshBasicMaterial({ color: PAL.mint, side: T.DoubleSide, transparent: true, opacity: 0.35 }));
-      halo.rotation.x = Math.PI / 2;
+      var halo = new T.Mesh(haloGeo, new T.MeshBasicMaterial({ color: PAL.mint, transparent: true, opacity: 0.45 }));
+      halo.rotation.x = Math.PI * 0.42;
       mesh.add(halo);
-      mesh.userData = { ag: ag, basePos: pos.clone(), phase: ang, halo: halo };
+      mesh.userData = { ag: ag, basePos: pos.clone(), phase: idx * 0.7, halo: halo };
       g.add(mesh);
       S.agentMeshes[ag.id] = mesh;
+      S.agentFlashes[ag.id] = 0;
 
-      var mid = pos.clone().multiplyScalar(0.52); mid.y += isOut ? 0.95 : 0.72;
-      var curve = new T.QuadraticBezierCurve3(pos.clone(), mid, new T.Vector3(0, 0.05, 0));
-      var line = new T.Line(new T.BufferGeometry().setFromPoints(curve.getPoints(22)),
-        new T.LineBasicMaterial({ color: PAL.mint, transparent: true, opacity: 0.24 }));
-      g.add(line);
-      S.agentCurves[ag.id] = curve;
-      S.agentLines[ag.id] = line;
+      /* Direct conduit to central thalamus core */
+      var midC = pos.clone().multiplyScalar(0.5); midC.y += 0.35;
+      var cCore = new T.QuadraticBezierCurve3(pos.clone(), midC, new T.Vector3(0, 0.15, 0));
+      var lCore = new T.Line(new T.BufferGeometry().setFromPoints(cCore.getPoints(18)),
+        new T.LineBasicMaterial({ color: PAL.mint, transparent: true, opacity: 0.22 }));
+      g.add(lCore);
+      S.agentCurves[ag.id] = cCore;
+      S.agentLines[ag.id] = lCore;
       S.agentLabelEls[ag.id] = makeLbl("neural", "", ag.nama);
     });
 
-    var pktGeo = new T.SphereGeometry(0.085, 8, 8);
-    for (var p = 0; p < 30; p++) {
-      var ag0 = AGENTS[p % AGENTS.length];
-      var pm = new T.Mesh(pktGeo, new T.MeshBasicMaterial({ color: PAL.mint, transparent: true, opacity: 0.9 }));
+    /* 22 Cross-Agent Synaptic Highways (Left ↔ Right Corpus Callosum + Intra-Lobe) */
+    var LINKS = [
+      ["technical", "trader"], ["structure", "trader"], ["microstructure", "trader"],
+      ["regime", "trader"], ["memory", "trader"], ["fade", "trader"],
+      ["technical", "structure"], ["microstructure", "structure"], ["regime", "btc_agent"],
+      ["btc_agent", "trader"], ["btc_agent", "posisi_ai"], ["timemachine", "trader"],
+      ["timemachine", "posisi_ai"], ["fade", "timemachine"], ["memory", "riset"],
+      ["riset", "memory"], ["riset", "trader"], ["trader", "broker"],
+      ["trader", "posisi_ai"], ["posisi_ai", "broker"], ["structure", "posisi_ai"],
+      ["broker", "riset"]
+    ];
+    S.synapses = [];
+    LINKS.forEach(function (pair) {
+      var mA = S.agentMeshes[pair[0]], mB = S.agentMeshes[pair[1]];
+      if (!mA || !mB) return;
+      var pA = mA.userData.basePos, pB = mB.userData.basePos;
+      var mid = pA.clone().add(pB).multiplyScalar(0.5);
+      /* Arch across corpus callosum when crossing hemispheres */
+      var cross = (pA.x * pB.x) < 0;
+      mid.y += cross ? 0.95 : 0.42;
+      if (cross) mid.multiplyScalar(0.75);
+      var curve = new T.QuadraticBezierCurve3(pA.clone(), mid, pB.clone());
+      var line = new T.Line(
+        new T.BufferGeometry().setFromPoints(curve.getPoints(24)),
+        new T.LineBasicMaterial({ color: cross ? PAL.mint : PAL.up, transparent: true, opacity: cross ? 0.3 : 0.22 })
+      );
+      g.add(line);
+      S.synapses.push({ from: pair[0], to: pair[1], curve: curve, line: line, cross: cross });
+    });
+
+    /* 58 Glowing Action-Potential Synaptic Impulses racing between agents */
+    var pktGeo = new T.SphereGeometry(0.095, 8, 8);
+    S.packets = [];
+    for (var p = 0; p < 58; p++) {
+      var syn = S.synapses[p % S.synapses.length];
+      var pm = new T.Mesh(pktGeo, new T.MeshBasicMaterial({ color: PAL.mint, transparent: true, opacity: 0.95 }));
       g.add(pm);
-      S.packets.push({ mesh: pm, agId: ag0.id, t: p / 30, speed: 0.22 + (p % 5) * 0.06, dir: (ag0.id === "broker" || ag0.id === "posisi_ai") ? -1 : 1 });
+      S.packets.push({
+        mesh: pm,
+        syn: syn,
+        agId: syn.from,
+        toId: syn.to,
+        t: (p / 58),
+        speed: 0.28 + (p % 6) * 0.075
+      });
     }
 
     S.coinGroup = new T.Group();
@@ -845,71 +1025,282 @@
     g.add(S.laserLine);
   }
 
-  /* ── VIEW 2: 3D LIVE DEBATE ARENA (Feature #1 — Bull vs Bear Clash) ── */
-  function buildDebateScene(T, g) {
-    /* Arena floor ring */
-    var fPts = [];
-    for (var i = 0; i <= 64; i++) {
-      var a = (i / 64) * Math.PI * 2;
-      fPts.push(new T.Vector3(Math.cos(a) * 5.2, -1.7, Math.sin(a) * 5.2));
+  /* ── VIEW 2: 3D LOW-POLY BULL vs BEAR BATTLE ARENA (Banteng vs Beruang) ── */
+  function _makeBull3D(T) {
+    var root = new T.Group();
+    var bodyMat = new T.MeshStandardMaterial({
+      color: 0x16a37a, emissive: 0x10b981, emissiveIntensity: 0.35,
+      roughness: 0.32, metalness: 0.55, flatShading: true
+    });
+    var armorMat = new T.MeshStandardMaterial({
+      color: PAL.up, emissive: PAL.mint, emissiveIntensity: 0.55,
+      roughness: 0.22, metalness: 0.72, flatShading: true
+    });
+    var hornMat = new T.MeshStandardMaterial({
+      color: 0xf5e6c8, emissive: PAL.gold, emissiveIntensity: 0.5,
+      roughness: 0.2, metalness: 0.75, flatShading: true
+    });
+    var eyeMat = new T.MeshBasicMaterial({ color: PAL.mint });
+
+    /* Muscular Barrel Torso + Fighting Shoulder Hump (facing +X) */
+    var chest = new T.Mesh(new T.DodecahedronGeometry(1.18, 0), bodyMat);
+    chest.scale.set(1.22, 1.08, 0.92);
+    chest.position.set(0.35, 1.48, 0);
+    var hump = new T.Mesh(new T.OctahedronGeometry(0.88, 0), armorMat);
+    hump.scale.set(1.05, 0.95, 0.78);
+    hump.position.set(0.65, 2.25, 0);
+    var hips = new T.Mesh(new T.DodecahedronGeometry(0.95, 0), bodyMat);
+    hips.scale.set(1.15, 0.92, 0.85);
+    hips.position.set(-0.95, 1.38, 0);
+    /* Glowing emerald wireframe rib-armor */
+    var ribWire = new T.Mesh(new T.DodecahedronGeometry(1.22, 0),
+      new T.MeshBasicMaterial({ color: PAL.mint, wireframe: true, transparent: true, opacity: 0.28 }));
+    ribWire.scale.set(1.24, 1.1, 0.94); ribWire.position.copy(chest.position);
+    root.add(chest, hump, hips, ribWire);
+
+    /* 4 Articulated Legs with Hooves */
+    function makeLeg(x, z, front) {
+      var lg = new T.Group();
+      lg.position.set(x, 1.15, z);
+      var upper = new T.Mesh(new T.BoxGeometry(0.42, 0.85, 0.42), bodyMat);
+      upper.position.y = -0.35;
+      var lower = new T.Mesh(new T.CylinderGeometry(0.16, 0.2, 0.72, 6), armorMat);
+      lower.position.set(front ? 0.08 : -0.08, -0.92, 0);
+      var hoof = new T.Mesh(new T.CylinderGeometry(0.22, 0.26, 0.22, 6), hornMat);
+      hoof.position.set(front ? 0.1 : -0.08, -1.28, 0);
+      lg.add(upper, lower, hoof);
+      root.add(lg);
+      return lg;
     }
-    g.add(new T.Line(new T.BufferGeometry().setFromPoints(fPts),
-      new T.LineBasicMaterial({ color: PAL.line, transparent: true, opacity: 0.55 })));
+    var legFL = makeLeg(0.92, 0.56, true);
+    var legFR = makeLeg(0.92, -0.56, true);
+    var legBL = makeLeg(-1.25, 0.52, false);
+    var legBR = makeLeg(-1.25, -0.52, false);
 
-    /* Left BULL Pillar (Emerald) */
-    S.debBullPillar = new T.Mesh(
-      new T.CylinderGeometry(0.55, 0.85, 2.8, 6),
-      new T.MeshStandardMaterial({ color: PAL.up, emissive: PAL.up, emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.6, transparent: true, opacity: 0.88 })
-    );
-    S.debBullPillar.position.set(-4.1, -0.3, 0);
-    g.add(S.debBullPillar);
+    /* Whipping Tail */
+    var tail = new T.Group();
+    tail.position.set(-1.85, 1.55, 0);
+    var tStem = new T.Mesh(new T.CylinderGeometry(0.06, 0.1, 1.15, 5), bodyMat);
+    tStem.position.set(-0.38, -0.35, 0); tStem.rotation.z = -0.7;
+    var tTuft = new T.Mesh(new T.ConeGeometry(0.16, 0.42, 5), armorMat);
+    tTuft.position.set(-0.78, -0.78, 0); tTuft.rotation.z = -0.9;
+    tail.add(tStem, tTuft);
+    root.add(tail);
 
-    /* Right BEAR Pillar (Coral Red) */
-    S.debBearPillar = new T.Mesh(
-      new T.CylinderGeometry(0.55, 0.85, 2.8, 6),
-      new T.MeshStandardMaterial({ color: PAL.dn, emissive: PAL.dn, emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.6, transparent: true, opacity: 0.88 })
-    );
-    S.debBearPillar.position.set(4.1, -0.3, 0);
-    g.add(S.debBearPillar);
+    /* Articulated Charging Bull Head + Curved Sweeping Horns */
+    var head = new T.Group();
+    head.position.set(1.48, 1.72, 0);
+    var neck = new T.Mesh(new T.CylinderGeometry(0.56, 0.82, 0.78, 6), bodyMat);
+    neck.rotation.z = -1.2; neck.position.set(-0.18, 0.05, 0);
+    var skull = new T.Mesh(new T.BoxGeometry(0.95, 0.82, 0.86), armorMat);
+    skull.position.set(0.32, -0.08, 0); skull.rotation.z = -0.25;
+    var snout = new T.Mesh(new T.BoxGeometry(0.58, 0.52, 0.62), bodyMat);
+    snout.position.set(0.82, -0.26, 0); snout.rotation.z = -0.2;
+    /* Golden Bull Nose Ring */
+    var noseRing = new T.Mesh(new T.TorusGeometry(0.18, 0.045, 8, 18), hornMat);
+    noseRing.position.set(1.08, -0.44, 0); noseRing.rotation.y = Math.PI / 2;
+    /* Blazing Emerald Eyes */
+    var eyeL = new T.Mesh(new T.BoxGeometry(0.16, 0.1, 0.12), eyeMat);
+    eyeL.position.set(0.58, 0.12, 0.42);
+    var eyeR = eyeL.clone(); eyeR.position.z = -0.42;
+    /* Ears */
+    var earL = new T.Mesh(new T.ConeGeometry(0.14, 0.38, 4), bodyMat);
+    earL.position.set(0.1, 0.22, 0.56); earL.rotation.x = 1.25;
+    var earR = earL.clone(); earR.position.z = -0.56; earR.rotation.x = -1.25;
+    head.add(neck, skull, snout, noseRing, eyeL, eyeR, earL, earR);
 
-    /* Center Suspended TRADER Prism + Wireframe Cage + Energy Clash Ring */
-    S.debPrism = new T.Mesh(
-      new T.OctahedronGeometry(1.25, 0),
-      new T.MeshStandardMaterial({ color: PAL.gold, emissive: PAL.gold, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.7, transparent: true, opacity: 0.92 })
+    /* Massive Sweeping Forward-Curved Horns (Left & Right) */
+    [-1, 1].forEach(function (side) {
+      var hGrp = new T.Group();
+      hGrp.position.set(0.28, 0.36, side * 0.42);
+      var seg1 = new T.Mesh(new T.CylinderGeometry(0.11, 0.17, 0.68, 6), hornMat);
+      seg1.position.set(0.12, 0.12, side * 0.28);
+      seg1.rotation.x = side * 1.12; seg1.rotation.z = -0.32;
+      var seg2 = new T.Mesh(new T.CylinderGeometry(0.075, 0.115, 0.72, 6), hornMat);
+      seg2.position.set(0.55, 0.36, side * 0.52);
+      seg2.rotation.z = -1.05; seg2.rotation.y = -side * 0.25;
+      var tip = new T.Mesh(new T.ConeGeometry(0.08, 0.68, 6), hornMat);
+      tip.position.set(0.98, 0.72, side * 0.46);
+      tip.rotation.z = -0.55; tip.rotation.x = -side * 0.22;
+      hGrp.add(seg1, seg2, tip);
+      head.add(hGrp);
+    });
+    root.add(head);
+
+    root.userData = { head: head, legFL: legFL, legFR: legFR, legBL: legBL, legBR: legBR, tail: tail, bodyMat: bodyMat, armorMat: armorMat };
+    return root;
+  }
+
+  function _makeBear3D(T) {
+    var root = new T.Group();
+    var furMat = new T.MeshStandardMaterial({
+      color: 0xb84640, emissive: 0xe85a50, emissiveIntensity: 0.32,
+      roughness: 0.4, metalness: 0.45, flatShading: true
+    });
+    var armorMat = new T.MeshStandardMaterial({
+      color: PAL.dn, emissive: 0xff6d5e, emissiveIntensity: 0.52,
+      roughness: 0.25, metalness: 0.68, flatShading: true
+    });
+    var clawMat = new T.MeshStandardMaterial({
+      color: 0xf7ece0, emissive: PAL.gold, emissiveIntensity: 0.45,
+      roughness: 0.18, metalness: 0.8, flatShading: true
+    });
+    var eyeMat = new T.MeshBasicMaterial({ color: 0xff8a7a });
+
+    /* Towering Rearing Grizzly Torso (facing -X toward Bull) */
+    var torsoGrp = new T.Group();
+    torsoGrp.position.set(0, 1.15, 0);
+
+    var belly = new T.Mesh(new T.DodecahedronGeometry(1.32, 0), furMat);
+    belly.scale.set(0.98, 1.32, 1.12);
+    belly.position.set(0.18, 0.72, 0);
+    belly.rotation.z = 0.28;
+    var shoulders = new T.Mesh(new T.DodecahedronGeometry(1.12, 0), armorMat);
+    shoulders.scale.set(0.95, 0.92, 1.24);
+    shoulders.position.set(-0.22, 1.72, 0);
+    var wire = new T.Mesh(new T.DodecahedronGeometry(1.36, 0),
+      new T.MeshBasicMaterial({ color: PAL.dn, wireframe: true, transparent: true, opacity: 0.25 }));
+    wire.scale.copy(belly.scale); wire.position.copy(belly.position); wire.rotation.copy(belly.rotation);
+    /* Stubby bear tail */
+    var stub = new T.Mesh(new T.DodecahedronGeometry(0.32, 0), furMat);
+    stub.position.set(1.25, 0.05, 0);
+    torsoGrp.add(belly, shoulders, wire, stub);
+
+    /* Roaring Grizzly Head + Rounded Bear Ears */
+    var head = new T.Group();
+    head.position.set(-0.55, 2.58, 0);
+    var cranium = new T.Mesh(new T.DodecahedronGeometry(0.76, 0), armorMat);
+    cranium.scale.set(1.05, 0.96, 1.02);
+    var snout = new T.Mesh(new T.BoxGeometry(0.68, 0.44, 0.56), furMat);
+    snout.position.set(-0.68, -0.14, 0);
+    var jaw = new T.Mesh(new T.BoxGeometry(0.54, 0.22, 0.44), furMat);
+    jaw.position.set(-0.62, -0.44, 0); jaw.rotation.z = 0.28;
+    var nose = new T.Mesh(new T.OctahedronGeometry(0.14, 0), clawMat);
+    nose.position.set(-1.02, -0.02, 0);
+    /* Distinct Rounded Bear Ears */
+    var earL = new T.Mesh(new T.DodecahedronGeometry(0.24, 0), armorMat);
+    earL.position.set(0.08, 0.62, 0.52);
+    var earR = earL.clone(); earR.position.z = -0.52;
+    /* Blazing Crimson Eyes */
+    var eyeL = new T.Mesh(new T.BoxGeometry(0.14, 0.1, 0.12), eyeMat);
+    eyeL.position.set(-0.52, 0.14, 0.36);
+    var eyeR = eyeL.clone(); eyeR.position.z = -0.36;
+    head.add(cranium, snout, jaw, nose, earL, earR, eyeL, eyeR);
+    torsoGrp.add(head);
+
+    /* 2 Massive Raised Slashing Forearms with 3 Razor Claws each */
+    function makeArm(side) {
+      var arm = new T.Group();
+      arm.position.set(-0.42, 1.85, side * 1.08);
+      var upper = new T.Mesh(new T.CylinderGeometry(0.32, 0.38, 1.15, 6), furMat);
+      upper.position.set(-0.42, -0.25, side * 0.15);
+      upper.rotation.z = -0.85;
+      var paw = new T.Mesh(new T.BoxGeometry(0.52, 0.42, 0.54), armorMat);
+      paw.position.set(-0.98, -0.58, side * 0.22);
+      paw.rotation.z = -0.45;
+      /* 3 gleaming slashing claws */
+      for (var c = -1; c <= 1; c++) {
+        var cl = new T.Mesh(new T.ConeGeometry(0.075, 0.52, 5), clawMat);
+        cl.position.set(-1.28, -0.72, side * 0.22 + c * 0.16);
+        cl.rotation.z = 1.25;
+        arm.add(cl);
+      }
+      arm.add(upper, paw);
+      torsoGrp.add(arm);
+      return arm;
+    }
+    var armL = makeArm(1);
+    var armR = makeArm(-1);
+    root.add(torsoGrp);
+
+    /* Heavy Planted Hind Legs */
+    [-1, 1].forEach(function (side) {
+      var hLeg = new T.Mesh(new T.CylinderGeometry(0.42, 0.36, 1.25, 6), furMat);
+      hLeg.position.set(0.35, 0.58, side * 0.68);
+      var foot = new T.Mesh(new T.BoxGeometry(0.75, 0.26, 0.52), armorMat);
+      foot.position.set(0.15, 0.12, side * 0.68);
+      root.add(hLeg, foot);
+    });
+
+    root.userData = { torso: torsoGrp, head: head, jaw: jaw, armL: armL, armR: armR, furMat: furMat, armorMat: armorMat };
+    return root;
+  }
+
+  function buildDebateScene(T, g) {
+    /* Octagonal Coliseum Battle Floor (Emerald West vs Coral East) */
+    [3.2, 5.4, 6.6].forEach(function (r, idx) {
+      var pts = [];
+      for (var i = 0; i <= 64; i++) {
+        var a = (i / 64) * Math.PI * 2;
+        pts.push(new T.Vector3(Math.cos(a) * r, -1.7, Math.sin(a) * r));
+      }
+      g.add(new T.Line(new T.BufferGeometry().setFromPoints(pts),
+        new T.LineBasicMaterial({ color: idx === 0 ? PAL.gold : PAL.line, transparent: true, opacity: idx === 0 ? 0.55 : 0.42 })));
+    });
+    /* Split battlefield center line */
+    g.add(new T.Line(
+      new T.BufferGeometry().setFromPoints([new T.Vector3(0, -1.68, -6.2), new T.Vector3(0, -1.68, 6.2)]),
+      new T.LineBasicMaterial({ color: PAL.gold, transparent: true, opacity: 0.45 })
+    ));
+
+    /* Sculpted 3D Cyber-BULL (Left) vs Sculpted 3D Cyber-BEAR (Right) */
+    S.debBull = _makeBull3D(T);
+    S.debBull.position.set(-2.95, -1.68, 0);
+    g.add(S.debBull);
+
+    S.debBear = _makeBear3D(T);
+    S.debBear.position.set(2.95, -1.68, 0);
+    g.add(S.debBear);
+
+    /* Central Clash Impact Core + Expanding Shockwave Rings */
+    S.debClashCore = new T.Mesh(
+      new T.IcosahedronGeometry(0.45, 1),
+      new T.MeshBasicMaterial({ color: PAL.gold, transparent: true, opacity: 0.72, wireframe: true })
     );
-    S.debPrism.position.set(0, 0.35, 0);
-    S.debCage = new T.Mesh(
-      new T.OctahedronGeometry(1.62, 0),
-      new T.MeshBasicMaterial({ color: PAL.mint, wireframe: true, transparent: true, opacity: 0.42 })
-    );
-    S.debCage.position.set(0, 0.35, 0);
+    S.debClashCore.position.set(0, 0.25, 0);
+    g.add(S.debClashCore);
+
+    S.debShockRings = [];
+    for (var sr = 0; sr < 3; sr++) {
+      var ring = new T.Mesh(
+        new T.TorusGeometry(0.55, 0.032, 8, 36),
+        new T.MeshBasicMaterial({ color: sr === 0 ? PAL.gold : (sr === 1 ? PAL.up : PAL.dn), transparent: true, opacity: 0.7 })
+      );
+      ring.rotation.y = Math.PI / 2;
+      ring.position.set(0, 0.25, 0);
+      g.add(ring);
+      S.debShockRings.push({ mesh: ring, phase: sr / 3 });
+    }
+
+    /* Overhead Holographic Trader Verdict Ring */
     S.debRing = new T.Mesh(
-      new T.TorusGeometry(1.95, 0.035, 10, 64),
-      new T.MeshBasicMaterial({ color: PAL.gold, transparent: true, opacity: 0.5 })
+      new T.TorusGeometry(1.15, 0.025, 8, 48),
+      new T.MeshBasicMaterial({ color: PAL.gold, transparent: true, opacity: 0.48 })
     );
-    S.debRing.position.set(0, 0.35, 0);
-    S.debRing.rotation.x = Math.PI * 0.45;
-    g.add(S.debPrism, S.debCage, S.debRing);
+    S.debRing.position.set(0, 3.05, 0);
+    S.debRing.rotation.x = Math.PI * 0.46;
+    g.add(S.debRing);
 
-    /* Bull & Bear beam guide rails */
-    var bLineL = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(-4.1, 0.5, 0), new T.Vector3(0, 0.35, 0)]),
-      new T.LineBasicMaterial({ color: PAL.up, transparent: true, opacity: 0.42 }));
-    var bLineR = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(4.1, 0.5, 0), new T.Vector3(0, 0.35, 0)]),
-      new T.LineBasicMaterial({ color: PAL.dn, transparent: true, opacity: 0.42 }));
-    g.add(bLineL, bLineR);
-
-    /* Clash Spark Packets shooting from both pillars into Trader Prism */
-    var sGeo = new T.SphereGeometry(0.11, 8, 8);
-    for (var k = 0; k < 28; k++) {
+    /* 44 Colliding Battle Sparks erupting radially from the Bull vs Bear clash */
+    var sGeo = new T.SphereGeometry(0.085, 6, 6);
+    S.debSparks = [];
+    for (var k = 0; k < 44; k++) {
       var side = k % 2 === 0 ? -1 : 1;
       var sm = new T.Mesh(sGeo, new T.MeshBasicMaterial({ color: side < 0 ? PAL.up : PAL.dn, transparent: true, opacity: 0.9 }));
       g.add(sm);
-      S.debSparks.push({ mesh: sm, side: side, t: (k / 28), speed: 0.55 + (k % 4) * 0.16, yOff: ((k % 5) - 2) * 0.22, zOff: ((k % 3) - 1) * 0.24 });
+      var angS = (k * 2.39996);
+      S.debSparks.push({
+        mesh: sm, side: side, t: (k / 44),
+        speed: 0.75 + (k % 5) * 0.18,
+        vx: Math.cos(angS) * (1.2 + (k % 3) * 0.5),
+        vy: 0.4 + Math.abs(Math.sin(angS)) * 2.1,
+        vz: Math.sin(angS) * 1.9
+      });
     }
 
-    S.debLabelEls.bull = makeLbl("debat", "pos", "BULL");
-    S.debLabelEls.bear = makeLbl("debat", "neg", "BEAR");
-    S.debLabelEls.trader = makeLbl("debat", "warn sel", "TRADER");
+    S.debLabelEls.bull = makeLbl("debat", "pos", "BANTENG (BULL)");
+    S.debLabelEls.bear = makeLbl("debat", "neg", "BERUANG (BEAR)");
+    S.debLabelEls.trader = makeLbl("debat", "warn sel", "VONIS");
   }
 
   /* ── VIEW 3: 3D INTERACTIVE EQUITY TERRAIN / RIBBON (Feature #2) ── */
@@ -1278,47 +1669,74 @@
     if (S.ambientStars) S.ambientStars.rotation.y = t * 0.025;
 
     if (S.view === "neural") {
-      var pulse = 1.0 + Math.sin(t * (busy ? 3.2 : 1.7)) * 0.065;
+      var pulse = 1.0 + Math.sin(t * (busy ? 3.2 : 1.7)) * 0.08;
       S.coreWire.rotation.y += dt * (busy ? 0.55 : 0.28);
-      S.coreWire.rotation.x += dt * 0.16;
       S.coreSolid.rotation.y -= dt * 0.42;
       S.coreSolid.scale.setScalar(pulse);
       S.gyroA.rotation.z += dt * 0.52;
       S.gyroB.rotation.z -= dt * 0.36;
-      S.radarArm.rotation.y = -t * (busy ? 0.85 : 0.45);
+      S.radarArm.rotation.y = -t * (busy ? 0.75 : 0.4);
+      if (S.brainFilaments) {
+        S.brainFilaments.material.opacity = 0.14 + Math.sin(t * 2.2) * 0.06;
+      }
 
+      /* Decay synaptic reception flashes & animate 12 brain hubs */
       AGENTS.forEach(function (ag) {
         var mesh = S.agentMeshes[ag.id];
         if (!mesh) return;
+        var fl = Math.max(0, (S.agentFlashes[ag.id] || 0) - dt * 2.4);
+        S.agentFlashes[ag.id] = fl;
         var bp = mesh.userData.basePos;
-        mesh.position.set(bp.x, bp.y + Math.sin(t * 1.6 + mesh.userData.phase) * 0.16, bp.z);
-        mesh.rotation.y += dt * (S.selectedAgent === ag.id ? 2.2 : 0.75);
-        mesh.scale.setScalar(S.selectedAgent === ag.id ? 1.38 : 1.0);
+        mesh.position.set(bp.x, bp.y + Math.sin(t * 1.4 + mesh.userData.phase) * 0.08, bp.z);
+        mesh.rotation.y += dt * (S.selectedAgent === ag.id ? 2.2 : 0.7 + fl * 1.6);
+        var baseSc = S.selectedAgent === ag.id ? 1.42 : 1.0;
+        mesh.scale.setScalar(baseSc + fl * 0.34);
+        var sSt = st.agentStatus[ag.id] || "idle";
+        mesh.material.emissiveIntensity = (S.selectedAgent === ag.id ? 1.15 : (sSt === "idle" ? 0.18 : 0.55)) + fl * 0.85;
+        if (mesh.userData.halo) {
+          mesh.userData.halo.rotation.z += dt * (0.9 + fl * 2.5);
+          mesh.userData.halo.scale.setScalar(1.0 + fl * 0.45);
+        }
         projectLabel(mesh.position, S.agentLabelEls[ag.id], w, h);
       });
 
+      /* Fire 58 electrical action-potential impulses across cross-agent synapses */
       S.packets.forEach(function (p) {
         var aSt = st.agentStatus[p.agId] || "idle";
-        p.t = (p.t + dt * p.speed * (aSt === "idle" ? 0.35 : busy ? 1.45 : 0.95)) % 1;
-        var cv = S.agentCurves[p.agId];
-        if (cv) {
-          p.mesh.position.copy(cv.getPoint(p.dir > 0 ? p.t : 1 - p.t));
-          p.mesh.material.color.setHex(statusHex(aSt));
-          p.mesh.material.opacity = aSt === "idle" ? 0.25 : Math.sin(p.t * Math.PI) * 0.95;
+        var prevT = p.t;
+        p.t = (p.t + dt * p.speed * (aSt === "idle" ? 0.45 : busy ? 1.5 : 1.05));
+        if (p.t >= 1) {
+          p.t -= 1;
+          /* Trigger synaptic flash on receiving agent hub */
+          if (p.toId) S.agentFlashes[p.toId] = Math.min(1.0, (S.agentFlashes[p.toId] || 0) + 0.75);
+        } else if (prevT < 0.05 && p.agId) {
+          S.agentFlashes[p.agId] = Math.max(S.agentFlashes[p.agId] || 0, 0.35);
         }
+        if (p.syn && p.syn.curve) {
+          p.mesh.position.copy(p.syn.curve.getPoint(p.t));
+          p.mesh.material.color.setHex(statusHex(aSt));
+          p.mesh.material.opacity = aSt === "idle" ? 0.32 : Math.sin(p.t * Math.PI) * 0.98;
+          p.mesh.scale.setScalar(0.8 + Math.sin(p.t * Math.PI) * 0.55);
+        }
+      });
+
+      /* Pulse synaptic highway brightness on selected agent */
+      S.synapses.forEach(function (syn) {
+        var hl = S.selectedAgent && (syn.from === S.selectedAgent || syn.to === S.selectedAgent);
+        syn.line.material.opacity = hl ? 0.85 : (syn.cross ? 0.28 : 0.18);
       });
 
       var lockTarget = null;
       S.coinNodes.forEach(function (m, idx) {
         var a = m.userData.angle + t * 0.12;
-        m.position.set(Math.cos(a) * 6.45, 0.25 + Math.sin(t * 2 + idx) * 0.18, Math.sin(a) * 6.45);
+        m.position.set(Math.cos(a) * 6.45, -0.35 + Math.sin(t * 2 + idx) * 0.18, Math.sin(a) * 6.45);
         m.rotation.y += dt * 1.4;
         projectLabel(m.position, S.coinLabelEls[idx], w, h);
         if (!lockTarget && (m.userData.coin.kind === "focus" || m.userData.coin.kind === "open")) lockTarget = m;
       });
       if (lockTarget && S.laserLine) {
         var arr = S.laserLine.geometry.attributes.position.array;
-        arr[0] = 0; arr[1] = 0.08; arr[2] = 0;
+        arr[0] = 0; arr[1] = 0.15; arr[2] = 0;
         arr[3] = lockTarget.position.x; arr[4] = lockTarget.position.y; arr[5] = lockTarget.position.z;
         S.laserLine.geometry.attributes.position.needsUpdate = true;
         S.laserMat.color.setHex(lockTarget.userData.coin.kind === "open" ? PAL.up : PAL.gold);
@@ -1328,38 +1746,91 @@
     } else if (S.view === "debat") {
       var d = st.debate;
       var tot = d.bullScore + d.bearScore;
-      var tilt = ((d.bullScore - d.bearScore) / Math.max(tot, 0.1)) * 0.48;
+      var bullRatio = d.bullScore / Math.max(tot, 0.1);
+      var bearRatio = d.bearScore / Math.max(tot, 0.1);
+      var pushX = (bullRatio - bearRatio) * 1.15; /* winning beast pushes across arena */
       var vCol = d.verdict === "SETUJU" ? PAL.up : d.verdict === "TOLAK" ? PAL.dn : PAL.gold;
-      S.debBullPillar.scale.y = 0.6 + (d.bullScore / tot) * 1.1;
-      S.debBearPillar.scale.y = 0.6 + (d.bearScore / tot) * 1.1;
-      S.debBullPillar.rotation.y += dt * 0.45;
-      S.debBearPillar.rotation.y -= dt * 0.45;
-      S.debPrism.rotation.z += (tilt - S.debPrism.rotation.z) * Math.min(1, dt * 4);
-      S.debPrism.rotation.y += dt * 0.7;
-      S.debPrism.material.color.setHex(vCol);
-      S.debPrism.material.emissive.setHex(vCol);
-      S.debCage.rotation.y -= dt * 0.4;
-      S.debRing.rotation.z += dt * 1.1;
-      S.debRing.material.color.setHex(vCol);
-      S.debRing.scale.setScalar(1 + Math.sin(t * 3.5) * 0.05);
 
+      /* Periodic combat lunge wave (sync impact when strike > 0.7) */
+      var strike = Math.pow(Math.max(0, Math.sin(t * 2.5)), 2);
+      var lunge = strike * 0.52;
+
+      /* Animate Cyber-BULL (charging forward, horn thrust, pawing hooves, tail whip) */
+      if (S.debBull) {
+        var bu = S.debBull.userData;
+        var bullBaseX = -2.85 + pushX + lunge * (0.75 + bullRatio * 0.6);
+        S.debBull.position.x += (bullBaseX - S.debBull.position.x) * Math.min(1, dt * 8);
+        S.debBull.position.y = -1.68 + Math.abs(Math.sin(t * 5.0)) * 0.08 * strike;
+        S.debBull.scale.setScalar(0.95 + bullRatio * 0.26);
+        /* Lower head to charge, then upward horn gore thrust on strike! */
+        bu.head.rotation.z = -0.28 + strike * 0.58;
+        bu.head.rotation.y = Math.sin(t * 2.5) * 0.12;
+        bu.legFL.rotation.z = Math.sin(t * 5.0) * 0.32;
+        bu.legFR.rotation.z = -Math.sin(t * 5.0) * 0.28;
+        bu.legBL.rotation.z = -Math.sin(t * 5.0) * 0.2;
+        bu.legBR.rotation.z = Math.sin(t * 5.0) * 0.2;
+        bu.tail.rotation.y = Math.sin(t * 7.5) * 0.55;
+        bu.armorMat.emissiveIntensity = 0.35 + bullRatio * 0.65 + strike * 0.4;
+      }
+
+      /* Animate Cyber-BEAR (rearing high, roaring jaw, crushing alternating claw swipes) */
+      if (S.debBear) {
+        var br = S.debBear.userData;
+        var bearBaseX = 2.85 + pushX - lunge * (0.75 + bearRatio * 0.6);
+        S.debBear.position.x += (bearBaseX - S.debBear.position.x) * Math.min(1, dt * 8);
+        S.debBear.scale.setScalar(0.95 + bearRatio * 0.26);
+        br.torso.rotation.z = 0.06 + strike * 0.22;
+        br.head.rotation.z = 0.12 - strike * 0.26;
+        br.jaw.rotation.z = 0.18 + Math.abs(Math.sin(t * 3.8)) * 0.32;
+        /* Alternating overhead bear claw swipes! */
+        br.armL.rotation.z = -0.35 + Math.sin(t * 2.5) * 0.85;
+        br.armR.rotation.z = -0.35 + Math.sin(t * 2.5 + 1.1) * 0.85;
+        br.armL.rotation.x = Math.cos(t * 2.5) * 0.22;
+        br.armR.rotation.x = -Math.cos(t * 2.5 + 1.1) * 0.22;
+        br.armorMat.emissiveIntensity = 0.35 + bearRatio * 0.65 + strike * 0.4;
+      }
+
+      /* Clash Impact Core & Shockwave Rings at battle midpoint */
+      var clashX = pushX;
+      if (S.debClashCore) {
+        S.debClashCore.position.set(clashX, 0.35, 0);
+        S.debClashCore.rotation.x += dt * 2.8;
+        S.debClashCore.rotation.y += dt * 3.2;
+        S.debClashCore.scale.setScalar(0.45 + strike * 1.15);
+        S.debClashCore.material.color.setHex(vCol);
+        S.debClashCore.material.opacity = 0.35 + strike * 0.6;
+      }
+      S.debShockRings.forEach(function (sr) {
+        var ph = (t * 1.35 + sr.phase) % 1;
+        sr.mesh.position.set(clashX, 0.35, 0);
+        sr.mesh.scale.setScalar(0.4 + ph * 3.6);
+        sr.mesh.material.opacity = (1 - ph) * (0.35 + strike * 0.55);
+      });
+      if (S.debRing) {
+        S.debRing.position.x = clashX;
+        S.debRing.rotation.z += dt * 1.1;
+        S.debRing.material.color.setHex(vCol);
+      }
+
+      /* Sparks bursting outward from the Bull-Horn vs Bear-Claw impact */
       S.debSparks.forEach(function (sp) {
-        var strength = sp.side < 0 ? (d.bullScore / tot) : (d.bearScore / tot);
-        sp.t = (sp.t + dt * sp.speed * (0.6 + strength * 1.1)) % 1;
-        var x = sp.side * 4.1 * (1 - sp.t);
-        var y = 0.4 + Math.sin(sp.t * Math.PI) * (0.55 + sp.yOff);
-        var z = Math.sin(sp.t * Math.PI * 2 + sp.yOff) * sp.zOff;
-        sp.mesh.position.set(x, y, z);
-        sp.mesh.scale.setScalar(0.6 + strength * 0.8);
-        sp.mesh.material.opacity = Math.sin(sp.t * Math.PI) * 0.95;
+        sp.t = (sp.t + dt * sp.speed * (0.8 + strike * 0.9)) % 1;
+        var p = sp.t;
+        sp.mesh.position.set(
+          clashX + sp.vx * p * 2.2,
+          0.35 + sp.vy * p - 1.6 * p * p,
+          sp.vz * p * 1.6
+        );
+        sp.mesh.scale.setScalar((1 - p) * 1.25);
+        sp.mesh.material.opacity = (1 - p) * 0.95;
       });
 
-      S.debLabelEls.bull.textContent = "BULL · " + d.bullScore.toFixed(1);
-      S.debLabelEls.bear.textContent = "BEAR · " + d.bearScore.toFixed(1);
-      S.debLabelEls.trader.textContent = d.sym + " · " + d.verdict;
-      projectLabel(new T.Vector3(-4.1, 1.85, 0), S.debLabelEls.bull, w, h);
-      projectLabel(new T.Vector3(4.1, 1.85, 0), S.debLabelEls.bear, w, h);
-      projectLabel(new T.Vector3(0, 2.25, 0), S.debLabelEls.trader, w, h);
+      S.debLabelEls.bull.textContent = "BANTENG (BULL) · " + d.bullScore.toFixed(1);
+      S.debLabelEls.bear.textContent = "BERUANG (BEAR) · " + d.bearScore.toFixed(1);
+      S.debLabelEls.trader.textContent = d.sym + " · VONIS " + d.verdict;
+      projectLabel(new T.Vector3(S.debBull.position.x, 1.85, 0), S.debLabelEls.bull, w, h);
+      projectLabel(new T.Vector3(S.debBear.position.x, 2.55, 0), S.debLabelEls.bear, w, h);
+      projectLabel(new T.Vector3(clashX, 3.35, 0), S.debLabelEls.trader, w, h);
 
     } else if (S.view === "equity") {
       S.eqBursts.forEach(function (b) {

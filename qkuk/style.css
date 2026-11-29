@@ -2363,9 +2363,12 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
 .a3d-btn:hover{color:var(--fg);border-color:var(--ac)}
 .a3d-btn.on{color:#070B09;background:var(--ac);border-color:var(--ac);font-weight:600}
 
-.a3d-stage{position:relative;width:100%;height:340px;border-radius:8px;overflow:hidden;
+.a3d-stage{position:relative;width:100%;height:clamp(490px,62vh,650px);border-radius:8px;overflow:hidden;
   border:1px solid var(--line);cursor:grab;touch-action:none;
-  background:radial-gradient(ellipse at 50% 45%,rgba(24,48,38,.42) 0%,rgba(7,11,9,.98) 72%)}
+  background:radial-gradient(ellipse at 50% 45%,rgba(24,48,38,.48) 0%,rgba(7,11,9,.98) 74%)}
+.a3d-box.expanded{position:fixed;inset:10px;z-index:9990;margin:0;display:flex;flex-direction:column;
+  box-shadow:0 24px 80px rgba(0,0,0,.85)}
+.a3d-box.expanded .a3d-stage{flex:1;height:auto;min-height:460px}
 .a3d-stage:active{cursor:grabbing}
 .a3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .a3d-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -2400,7 +2403,7 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
   border:1px solid var(--line);font:400 11.5px/1.45 var(--mono);color:var(--fg-2)}
 
 @media(max-width:680px){
-  .a3d-stage{height:270px}
+  .a3d-stage{height:410px}
   .a3d-hud{font-size:9px;max-width:92%}
 }
 @media(prefers-reduced-motion:reduce){
@@ -2426,14 +2429,14 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
 .bb-3d-btn:hover{background:rgba(110,231,183,.18);color:var(--fg)}
 .bb-3d-btn.on{background:var(--ac);color:#070B09;border-color:var(--ac)}
 
-.bb-galaxy{position:relative;width:100%;height:440px;border-radius:8px;overflow:hidden;
+.bb-galaxy{position:relative;width:100%;height:580px;border-radius:8px;overflow:hidden;
   border:1px solid var(--line);cursor:grab;touch-action:none;margin-top:8px;
   background:radial-gradient(ellipse at 50% 45%,rgba(24,48,38,.45) 0%,rgba(7,11,9,.98) 76%)}
 .bb-galaxy:active{cursor:grabbing}
 
 @media(max-width:680px){
   .a3d-tabs{width:100%;overflow-x:auto}
-  .bb-galaxy{height:340px}
+  .bb-galaxy{height:420px}
 }
 @media(prefers-reduced-motion:reduce){
   .bg-regime-3d{display:none}
