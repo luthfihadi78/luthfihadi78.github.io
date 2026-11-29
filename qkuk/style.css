@@ -2363,12 +2363,9 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
 .a3d-btn:hover{color:var(--fg);border-color:var(--ac)}
 .a3d-btn.on{color:#070B09;background:var(--ac);border-color:var(--ac);font-weight:600}
 
-.a3d-stage{position:relative;width:100%;height:clamp(490px,62vh,640px);border-radius:8px;overflow:hidden;
+.a3d-stage{position:relative;width:100%;height:clamp(500px,64vh,650px);border-radius:8px;overflow:hidden;
   border:1px solid var(--line);cursor:crosshair;
-  background:radial-gradient(ellipse at 50% 45%,rgba(16,36,28,.55) 0%,rgba(6,11,9,.99) 76%)}
-.a3d-box.expanded{position:fixed;inset:10px;z-index:9990;margin:0;display:flex;flex-direction:column;
-  box-shadow:0 24px 80px rgba(0,0,0,.85)}
-.a3d-box.expanded .a3d-stage{flex:1;height:auto;min-height:460px}
+  background:radial-gradient(ellipse at 50% 45%,rgba(14,32,26,.55) 0%,rgba(5,9,8,.99) 76%)}
 .a3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .a3d-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .a3d-lbl{position:absolute;top:0;left:0;font:600 9.5px/1.2 var(--mono);letter-spacing:.08em;
