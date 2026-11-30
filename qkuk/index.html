@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(top!==self){document.documentElement.style.display="none";top.location=self.location}if(sessionStorage.getItem("qkuk_admin_ok")==="1"||sessionStorage.getItem("qkuk_user_ok")==="1")document.documentElement.classList.add("authed")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20261130d">
+<link rel="stylesheet" href="style.css?v=20261130e">
 </head>
 <body>
 
@@ -135,17 +135,29 @@
   </div>
 
   <section id="dir">
-    <div class="dir">
+    <div class="dir" id="dir-card">
       <div class="gwrap">
         <div class="glow" id="glow"></div>
-        <svg class="gauge" viewBox="0 0 280 180" role="img" aria-label="Altcoin direction gauge">
-          <g id="g-fl"></g><g id="g-arc"></g><g id="g-ndl"></g>
+        <div class="gbadge" id="gbias"><i class="gdot" aria-hidden="true"></i><span id="gbias-txt">--</span></div>
+        <svg class="gauge" viewBox="0 0 280 162" role="img" aria-label="Altcoin direction gauge">
+          <g id="g-fl"></g>
+          <g id="g-arc"></g>
+          <g id="g-trail"></g>
+          <g id="g-ndl"></g>
         </svg>
-        <div class="gl"><span>SHORT</span><span>NEUTRAL</span><span>LONG</span></div>
-        <div class="gbias" id="gbias">--</div>
+        <div class="gl">
+          <span class="gl-s">SHORT</span>
+          <span class="gl-n">NEUTRAL</span>
+          <span class="gl-l">LONG</span>
+        </div>
+        <div class="gscore-row">
+          <span class="gscore-val" id="gscore-val">—</span>
+          <span class="gscore-lbl" id="gscore-lbl">skor arah</span>
+        </div>
         <div class="gname" id="gname">altcoin direction</div>
       </div>
       <div class="dmeta" id="dmeta"></div>
+      <div class="dir-dock tema-demo" id="dir-dock"></div>
     </div>
   </section>
 
@@ -427,6 +439,6 @@
 </div>
 
 <script src="agent3d.js?v=20261130c" defer></script>
-<script src="app.js?v=20261130d" defer></script>
+<script src="app.js?v=20261130e" defer></script>
 </body>
 </html>

@@ -74,41 +74,55 @@ a:hover{color:#9CF2CE}
 .kv{font-size:11px;color:var(--fg-3);white-space:nowrap}
 .kv b{color:var(--fg-2);font-weight:500}
 
-/* 15 Okt — aura ekstrem gauge:
-   ALTSEASON: api lebih terang (brightness/saturate naik) + aura membesar.
-   CRASH: api merah berdarah (merah pekat, denyut lebih cepat) + aura
-   terbakar besar. Warna dasar tetap dari GC[st] via JS; kelas ini
-   memperkuat cahaya & ukurannya saja. CATATAN 15 Okt: durasi denyut api
-   di-skalakan lewat JS di gaugeLivePaint (app.js) — durasi inline per api
-   menang atas atur CSS apa pun, jadi override animation-duration di sini
-   tidak berfungsi dan dihapus. */
-.gwrap.st-alt .glow{opacity:.75;filter:blur(22px) saturate(1.7);
-  transform:translate(-50%,-50%) scale(1.4)}
-#g-fl.st-alt{filter:blur(2.2px) saturate(1.8) brightness(1.55)}
-.gwrap.st-crash .glow{opacity:.88;filter:blur(15px) saturate(2.6);
-  transform:translate(-50%,-50%) scale(1.55)}
-#g-fl.st-crash{filter:blur(2.6px) saturate(3.2) brightness(1.2)}
+/* 30 Nov — Gauge Live v2: segmented telemetry dial + 2x3 bento + formula + 48h ribbon */
+.gwrap.st-alt .glow{opacity:.68;filter:blur(22px) saturate(1.65);
+  transform:translate(-50%,-50%) scale(1.32)}
+#g-fl.st-alt{filter:blur(2.2px) saturate(1.75) brightness(1.48)}
+.gwrap.st-crash .glow{opacity:.80;filter:blur(16px) saturate(2.35);
+  transform:translate(-50%,-50%) scale(1.44)}
+#g-fl.st-crash{filter:blur(2.4px) saturate(2.9) brightness(1.18)}
 @media(prefers-reduced-motion:reduce){
-  .gwrap.st-alt .glow,.gwrap.st-crash .glow{opacity:.5;transform:translate(-50%,-50%)}}
-/* arah altcoin: spidometer + aura api */
-.dir{display:grid;grid-template-columns:minmax(280px,340px) 1fr;gap:16px;
-  background:var(--s1);border:1px solid var(--line);border-radius:var(--r);
-  padding:18px 20px;margin:18px 0 0}
-@media(max-width:820px){.dir{grid-template-columns:1fr}}
+  .gwrap.st-alt .glow,.gwrap.st-crash .glow{opacity:.42;transform:translate(-50%,-50%)}}
+
+.dir{display:grid;grid-template-columns:minmax(272px,316px) minmax(0,1fr);gap:16px 20px;
+  background:var(--s1);border:1px solid var(--line);
+  border-top:2px solid var(--g-col,var(--line-2));
+  border-radius:12px;padding:20px;margin:16px 0 0;position:relative;overflow:hidden}
+.dir>*{min-width:0}
+@media(max-width:900px){.dir{grid-template-columns:minmax(0,1fr);padding:14px}}
+
 .gwrap{position:relative;display:flex;flex-direction:column;align-items:center;
-  justify-content:center;min-height:206px}
-/* Aura: cahaya lembut + lidah api. Opasitas sengaja RENDAH - ini penanda
-   kondisi, bukan hiasan yang merebut perhatian dari angkanya. */
-.glow{position:absolute;left:50%;top:54%;width:280px;height:280px;
+  justify-content:center;padding:4px 20px 4px 0;border-right:1px solid var(--line)}
+@media(max-width:900px){
+  .gwrap{padding:4px 0 16px;border-right:none;border-bottom:1px solid var(--line)}}
+.glow{position:absolute;left:50%;top:46%;width:240px;height:240px;
   transform:translate(-50%,-50%);pointer-events:none;filter:blur(28px);
-  opacity:.32;transition:background .5s ease}
-.gauge{position:relative;width:100%;max-width:300px;height:auto;display:block}
-.gauge .arcbg{fill:none;stroke:var(--line-2);stroke-width:2.4;stroke-linecap:round}
-.gauge .tick{stroke:var(--line-2);stroke-width:1.6;stroke-linecap:round}
-.gauge .tick.mid{stroke:var(--fg-3);stroke-width:2}
-/* ⚠️ Kunci terakhir supaya terbaca API, bukan daun: tepi lidahnya harus
-   LEMBUT dan saling tumpang tindih. Tanpa blur, tiap lidah adalah bentuk
-   berbatas tegas dan mata membacanya sebagai objek terpisah. */
+  opacity:.26;transition:background .45s ease,opacity .45s ease}
+
+.gbadge{position:relative;z-index:2;display:inline-flex;align-items:center;gap:8px;
+  padding:4px 12px;border-radius:999px;background:var(--s2);
+  border:1px solid var(--line-2);font-size:11px;font-weight:600;
+  letter-spacing:.08em;line-height:1.2;margin-bottom:4px;
+  transition:color .35s ease,border-color .35s ease}
+.gbadge .gdot{width:6px;height:6px;border-radius:999px;background:currentColor;flex:none;
+  box-shadow:0 0 0 0 currentColor;animation:gdot-pulse 2.4s cubic-bezier(.4,0,.6,1) infinite}
+.gwrap.pv-on .gbadge .gdot,.gwrap.is-deg .gbadge .gdot{animation:none}
+@keyframes gdot-pulse{
+  0%{opacity:1;transform:scale(1)}
+  50%{opacity:.45;transform:scale(.82)}
+  100%{opacity:1;transform:scale(1)}}
+
+.gauge{position:relative;z-index:1;width:100%;max-width:276px;height:auto;display:block;overflow:visible}
+.gauge .g-seg{fill:none;stroke-width:8;stroke-linecap:butt;opacity:.22;
+  transition:opacity .35s ease}
+.gauge .g-seg.on{opacity:.52}
+.gauge .g-inner{fill:none;stroke:var(--line-2);stroke-width:1;opacity:.75}
+.gauge .g-trail-path{fill:none;stroke-width:8;stroke-linecap:round;
+  transition:opacity .3s ease}
+.gauge .tick{stroke:var(--line-2);stroke-width:1.4;stroke-linecap:round}
+.gauge .tick.minor{stroke:var(--line);stroke-width:1}
+.gauge .tick.mid{stroke:var(--fg-2);stroke-width:1.8}
+.gauge .g-zero{fill:var(--fg-3);font-family:var(--mono);font-size:9px;font-weight:500}
 #g-fl{filter:blur(2.2px)}
 .fl{transform-box:fill-box;transform-origin:bottom center;
   animation:fl 1.7s ease-in-out infinite;will-change:transform,opacity}
@@ -116,34 +130,117 @@ a:hover{color:#9CF2CE}
   0%,100%{transform:scaleY(.7) scaleX(1.06)}
   38%{transform:scaleY(1.42) scaleX(.86)}
   61%{transform:scaleY(.92) scaleX(1.02)}
-  80%{transform:scaleY(1.18) scaleX(.94)}
-}
-.ndl{transition:transform .9s cubic-bezier(.16,1,.3,1)}
-.gl{display:flex;justify-content:space-between;width:100%;max-width:288px;
-  margin-top:-8px;font-size:10px;letter-spacing:.12em;color:var(--fg-3)}
-.gbias{margin-top:13px;font-size:20px;font-weight:700;letter-spacing:.1em;
-  transition:color .5s ease}
-.gname{font-size:10.5px;letter-spacing:.1em;color:var(--fg-3);margin-top:3px}
+  80%{transform:scaleY(1.18) scaleX(.94)}}
+.ndl{transition:transform .85s cubic-bezier(.16,1,.3,1)}
 
-/* 16 Okt — tombol preview gauge ◀▶ (untuk menilai gaya aura ALTSEASON/CRASH
-   tanpa menunggu kondisinya terjadi di pasar). Efek dianimasinya hanya di
-   .gwrap; label tengah (gplab) menunjukkan status yang sedang dipرتinjau. */
-.gpv{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:9px;user-select:none}
-.gpb{font-family:var(--mono,monospace);font-size:11px;line-height:1;padding:4px 10px;
-  border:1px solid var(--line-2);background:transparent;color:var(--fg-2);
-  border-radius:999px;cursor:pointer;transition:border-color .2s,color .2s}
-.gpb:hover{border-color:var(--ac);color:var(--fg)}
-.gpb:active{transform:scale(.94)}
-.gplab{font-size:10px;letter-spacing:.14em;color:var(--fg-2);text-transform:uppercase;min-width:64px;text-align:center}
-.gwrap.pv-on .gplab{color:var(--gold);font-weight:700}
-.dmeta{display:flex;flex-direction:column;justify-content:center;gap:9px;min-width:0}
+.gl{display:flex;justify-content:space-between;width:100%;max-width:252px;
+  margin-top:-6px;font-size:10px;letter-spacing:.08em;color:var(--fg-3);position:relative;z-index:2}
+.gl .gl-s{color:rgba(232,135,124,.8)}
+.gl .gl-n{color:var(--fg-3)}
+.gl .gl-l{color:rgba(110,231,183,.8)}
+
+.gscore-row{position:relative;z-index:2;display:flex;align-items:baseline;justify-content:center;
+  gap:8px;margin-top:12px}
+.gscore-val{font-size:30px;font-weight:600;line-height:1;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;color:var(--fg);transition:color .35s ease}
+.gscore-lbl{font-size:11px;color:var(--fg-3)}
+.gname{position:relative;z-index:2;font-size:11px;color:var(--fg-3);
+  margin-top:8px;text-align:center;line-height:1.45;max-width:260px}
+
+/* Right telemetry stack */
+.dmeta{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0}
+.gm-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;
+  gap:8px 16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.gm-verdict{border-left:2px solid var(--g-col,var(--line-2));padding-left:10px;min-width:0;flex:1 1 240px}
+.gm-vtxt{font-size:12.5px;font-weight:500;color:var(--fg);line-height:1.45}
+.gm-vsub{font-size:10.5px;color:var(--fg-3);margin-top:2px;font-variant-numeric:tabular-nums}
+.gm-fresh{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gm-fpill{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;line-height:1.2;
+  padding:4px 8px;border-radius:6px;background:var(--s2);border:1px solid var(--line);
+  color:var(--fg-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gm-fpill i{width:6px;height:6px;border-radius:999px;background:var(--fg-3);flex:none}
+.gm-fpill.pos i{background:var(--up)}
+.gm-fpill.warn i{background:var(--gold)}
+.gm-fpill.warn{border-color:rgba(216,200,154,.35);color:var(--gold)}
+.gm-fpill.neg i{background:var(--dn)}
+
+.gm-deg-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:8px;padding:10px 12px;border-radius:8px;
+  background:rgba(238,180,76,.08);border:1px solid rgba(238,180,76,.35);
+  font-size:12px;color:#EEB44C}
+.gm-deg-banner b{font-weight:600}
+.gm-deg-banner span{font-size:11px;color:var(--fg-2);font-variant-numeric:tabular-nums}
+
+/* 2x3 flat bento factor grid */
+.gm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:1080px){.gm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.gm-grid{grid-template-columns:1fr}}
+.gm-tile{background:var(--s2);border:1px solid var(--line);border-radius:8px;
+  padding:10px 12px;display:flex;flex-direction:column;gap:4px;min-width:0;
+  transition:border-color .18s ease}
+.gm-tile:hover{border-color:var(--line-2)}
+.gm-th{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.gm-tl{font-size:11px;color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gm-tb{font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;
+  padding:1px 6px;border-radius:4px;background:var(--s1);border:1px solid var(--line);
+  color:var(--fg-2);white-space:nowrap;flex:none}
+.gm-tb.pos{color:var(--up);border-color:rgba(110,231,183,.28)}
+.gm-tb.neg{color:var(--dn);border-color:rgba(232,135,124,.28)}
+.gm-tb.warn{color:var(--gold);border-color:rgba(216,200,154,.32)}
+.gm-tb.mut{color:var(--fg-3)}
+.gm-tv{font-size:14px;font-weight:600;line-height:1.25;color:var(--fg);
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gm-tv.pos{color:var(--up)}
+.gm-tv.neg{color:var(--dn)}
+.gm-tv.warn{color:var(--gold)}
+.gm-tv.mut{color:var(--fg-2)}
+.gm-ts{font-size:10.5px;color:var(--fg-3);line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gm-split{display:flex;align-items:center;gap:2px;height:5px;border-radius:99px;
+  overflow:hidden;background:var(--s3);margin-top:3px}
+.gm-sp-l{height:100%;background:var(--up);border-radius:99px 0 0 99px;transition:width .35s ease}
+.gm-sp-s{height:100%;background:var(--dn);border-radius:0 99px 99px 0;transition:width .35s ease}
+
+/* Formula attribution chips */
+.gm-formula{display:flex;flex-wrap:wrap;align-items:center;gap:6px;
+  padding:8px 12px;background:var(--s2);border:1px solid var(--line);border-radius:8px;
+  font-size:11px;font-variant-numeric:tabular-nums}
+.gm-flbl{color:var(--fg-3);font-size:10.5px;margin-right:2px}
+.gm-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:5px;
+  background:var(--s1);border:1px solid var(--line);color:var(--fg-2)}
+.gm-chip b{font-weight:600;color:var(--fg)}
+.gm-chip.pos b{color:var(--up)}
+.gm-chip.neg b{color:var(--dn)}
+.gm-chip.mut b{color:var(--fg-3)}
+.gm-op{color:var(--fg-3);font-size:10.5px}
+.gm-eq{margin-left:auto;display:inline-flex;align-items:center;gap:6px;
+  padding:2px 9px;border-radius:5px;background:var(--s1);border:1px solid var(--line-2);
+  color:var(--fg-2);font-weight:600}
+.gm-eq b{font-weight:600;color:var(--g-col,var(--fg))}
+
+/* Full-width 48h interactive history ribbon */
+.gm-hist{display:flex;flex-direction:column;gap:6px;padding:10px 12px 8px;
+  background:var(--s2);border:1px solid var(--line);border-radius:8px}
+.gm-hist-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:8px;font-size:11px;color:var(--fg-3)}
+.gm-hist-cur{font-variant-numeric:tabular-nums;color:var(--fg-2);font-weight:500}
+.gm-hist-cur.pos{color:var(--up)}
+.gm-hist-cur.neg{color:var(--dn)}
+.gm-hist-svg{display:block;width:100%;height:auto;max-height:60px;overflow:visible}
+.gm-hist-hit{fill:transparent;cursor:crosshair}
+.gm-hist-hit:focus{outline:none}
+
+/* Fallback dotted rows (if altdir table renders without live payload) */
 .dr{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:baseline;font-size:12px}
-.dr .l{color:var(--fg-3);font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+.dr .l{color:var(--fg-3);font-size:11px}
 .dr .d{border-bottom:1px dotted var(--line-2);transform:translateY(-3px)}
 .dr .v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dnote{margin-top:6px;padding-top:9px;border-top:1px solid var(--line);
   font-size:10.5px;color:var(--fg-3);line-height:1.55}
-@media(prefers-reduced-motion:reduce){.fl{animation:none;opacity:.4}.ndl{transition:none}}
+@media(prefers-reduced-motion:reduce){
+  .fl,.gbadge .gdot{animation:none}
+  .fl{opacity:.4}
+  .ndl{transition:none}}
 
 /* ── watchlist accuracy + tools sinyal (17 Sep) ── */
 /* 7 Okt: 4 engine → 4 kel sejajar satu baris (sebelumnya 3 dan yang ke-4
@@ -1426,30 +1523,41 @@ body.tema-deg #tema{opacity:1;background:
    semua sisi crash, debu amber deg. Dirender app.js; hormati reduced-motion. */
 #nuansa{position:fixed;inset:0;z-index:0;pointer-events:none}
 
-/* chips pratinjau nuansa (panel gauge) — tak mengubah data, tampilan saja */
-.tema-demo{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;
-  justify-content:center}
-.tema-demo .tt{font-size:10px;letter-spacing:.14em;text-transform:uppercase;
-  color:var(--fg-3);margin-right:2px}
-.tema-demo .tag{font-size:9px;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--fg-3);border:1px dashed var(--line-2);border-radius:999px;
-  padding:3px 8px}
-.tema-demo .tag.live{color:var(--ac);border-style:solid;
-  border-color:var(--ac);}
-.tema-demo .tag.pratinjau{color:var(--gold);border-style:solid;
-  border-color:var(--gold);}
-.tema-demo button{font:11px/1.5 var(--mono);letter-spacing:.08em;
-  color:var(--fg-2);background:transparent;border:1px solid var(--line-2);
-  border-radius:999px;padding:3px 10px;cursor:pointer}
-.tema-demo button:hover{color:var(--fg);border-color:var(--fg-3)}
-.tema-demo button.on{color:#070B09;font-weight:700;border-color:transparent}
-/* 16 Okt: chip preview ikut warna baru (long=jade, altseason=ungu aurora) */
-.tema-demo button.on[data-t="long"]{background:#2DD4A7}
-.tema-demo button.on[data-t="altseason"]{background:#B6F36B}
-.tema-demo button.on[data-t="short"]{background:#E8877C}
-.tema-demo button.on[data-t="crash"]{background:#FF6D5E}
-.tema-demo button.on[data-t="deg"]{background:#EEB44C}
-.tema-demo button.on[data-t="netral"]{background:#D9E2DD}
+/* 30 Nov — Unified Gauge Live footer dock (nuansa + preview sinkron) */
+.dir-dock.tema-demo{grid-column:1 / -1;margin-top:0;padding-top:12px;
+  border-top:1px solid var(--line);display:flex;flex-wrap:wrap;
+  align-items:center;justify-content:space-between;gap:10px 16px;min-width:0;max-width:100%}
+.dock-st{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tema-demo .tag{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;
+  font-weight:500;letter-spacing:.04em;color:var(--fg-2);
+  background:var(--s2);border:1px solid var(--line);border-radius:6px;padding:4px 9px}
+.tema-demo .tag i{width:6px;height:6px;border-radius:999px;background:var(--fg-3);flex:none}
+.tema-demo .tag.live{color:var(--ac);border-color:rgba(110,231,183,.35)}
+.tema-demo .tag.live i{background:var(--ac)}
+.tema-demo .tag.pratinjau{color:var(--gold);border-color:rgba(216,200,154,.4)}
+.tema-demo .tag.pratinjau i{background:var(--gold)}
+.dock-reset{font:11px/1.3 var(--mono);color:var(--fg);background:var(--s2);
+  border:1px solid var(--line-2);border-radius:6px;padding:4px 10px;cursor:pointer;
+  transition:border-color .15s ease,background-color .15s ease}
+.dock-reset:hover{border-color:var(--ac);background:var(--s3)}
+.dock-reset[hidden]{display:none}
+.dock-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;max-width:100%}
+.tema-demo .tt{font-size:11px;color:var(--fg-3)}
+.dock-pills{display:flex;flex-wrap:wrap;align-items:center;gap:4px;max-width:100%;
+  padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.dock-pills button{font:10.5px/1.35 var(--mono);font-weight:500;letter-spacing:.04em;
+  color:var(--fg-2);background:transparent;border:1px solid transparent;
+  border-radius:5px;padding:4px 9px;cursor:pointer;
+  transition:color .15s ease,background-color .15s ease,border-color .15s ease}
+.dock-pills button:hover{color:var(--fg);background:var(--s2)}
+.dock-pills button:active{transform:scale(.97)}
+.dock-pills button.on{color:#070B09;font-weight:600;border-color:transparent}
+.dock-pills button.on[data-t="long"]{background:#2DD4A7}
+.dock-pills button.on[data-t="altseason"]{background:#B6F36B}
+.dock-pills button.on[data-t="short"]{background:#E8877C}
+.dock-pills button.on[data-t="crash"]{background:#FF6D5E}
+.dock-pills button.on[data-t="deg"]{background:#EEB44C}
+.dock-pills button.on[data-t="netral"]{background:#D9E2DD}
 
    Saat dibuka di HP, body dapat kelas .mode-dinamis (default) atau
    .mode-desktop sesuai chip pilihan. Di desktop asli chip tidak ada dan

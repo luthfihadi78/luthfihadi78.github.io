@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261129e";
+  var BUILD = "qkuk-bot-20261130e";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -115,45 +115,70 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      arc flow, glow, dan label bias. */
   var GC = { long: "#2DD4A7", altseason: "#B6F36B", short: "#E8877C", crash: "#FF6D5E",
              netral: "#EEF4F1", deg: "#EEB44C" };
-  var GA = 140, GB = 142, GR = 104;            // pusat & radius busur
+  var GA = 140, GB = 146, GR = 98;             // pusat & radius busur (v2)
   function pol(r, deg) {
     var t = deg * Math.PI / 180;
     return [GA + r * Math.cos(t), GB - r * Math.sin(t)];
   }
+  function arcPath(r, a1, a2) {
+    var p0 = pol(r, a1), p1 = pol(r, a2);
+    var large = Math.abs(a1 - a2) > 180 ? 1 : 0;
+    var sweep = a2 < a1 ? 1 : 0;
+    return "M" + p0[0].toFixed(1) + "," + p0[1].toFixed(1)
+      + " A" + r + "," + r + " 0 " + large + " " + sweep + " "
+      + p1[0].toFixed(1) + "," + p1[1].toFixed(1);
+  }
   function gaugeStatik() {
     var arc = $("#g-arc"), fl = $("#g-fl");
-    if (arc.childNodes.length) return;          // cukup sekali
-    var p0 = pol(GR, 180), p1 = pol(GR, 0);
-    arc.appendChild(mk("path", { "class": "arcbg",
-      d: "M" + p0[0] + "," + p0[1] + " A" + GR + "," + GR + " 0 0 1 " + p1[0] + "," + p1[1] }));
-    for (var i = 0; i <= 8; i++) {
-      var d = 180 - i * 22.5, a = pol(GR - 9, d), b = pol(GR + 5, d);
-      arc.appendChild(mk("line", { "class": "tick" + (i === 4 ? " mid" : ""),
-        x1: a[0], y1: a[1], x2: b[0], y2: b[1] }));
+    if (!arc || arc.childNodes.length) return;  // cukup sekali
+    /* 30 Nov — 5 zona warna tersegmentasi pada busur utama */
+    var segs = [
+      ["crash", 180, 146, GC.crash],
+      ["short", 143, 109, GC.short],
+      ["netral", 106, 74, "#788A81"],
+      ["long", 71, 37, GC.long],
+      ["altseason", 34, 0, GC.altseason]
+    ];
+    segs.forEach(function (s) {
+      arc.appendChild(mk("path", {
+        "class": "g-seg",
+        "data-seg": s[0],
+        stroke: s[3],
+        d: arcPath(GR, s[1], s[2])
+      }));
+    });
+    arc.appendChild(mk("path", { "class": "g-inner", d: arcPath(GR - 13, 180, 0) }));
+    for (var i = 0; i <= 16; i++) {
+      var d = 180 - i * 11.25;
+      var maj = i % 2 === 0;
+      var mid = i === 8;
+      var a = pol(mid ? GR - 16 : maj ? GR - 12 : GR - 10, d);
+      var b = pol(mid ? GR - 4 : maj ? GR - 5 : GR - 6, d);
+      arc.appendChild(mk("line", {
+        "class": "tick" + (mid ? " mid" : maj ? "" : " minor"),
+        x1: a[0].toFixed(1), y1: a[1].toFixed(1),
+        x2: b[0].toFixed(1), y2: b[1].toFixed(1)
+      }));
     }
-    // ⚠️ Versi pertama: 17 lidah SERAGAM, jarak sama, tinggi hampir sama.
-    // Hasilnya terbaca sebagai KELOPAK BUNGA, bukan api. Api itu tidak teratur.
-    // Perbaikan: dua lapis (pangkal lebar-pendek + ujung ramping-tinggi),
-    // posisi & tinggi di-jitter dengan deret deterministik (bukan Math.random,
-    // supaya tampilannya stabil antar-muat), dan fase animasi dibuat berbeda
-    // tiap lidah sehingga tak pernah berkedip serempak.
-    var N = 38;
+    var zt = mk("text", { "class": "g-zero", x: GA, y: (GB - GR + 29), "text-anchor": "middle" });
+    zt.textContent = "0";
+    arc.appendChild(zt);
+    // Api dua lapis dengan jitter deterministik — tajam saat ALTSEASON/CRASH
+    var N = 36;
     for (var k = 0; k < N; k++) {
       var jit = Math.sin(k * 12.9898) * 43758.5453;
-      jit = jit - Math.floor(jit);                       // 0..1 deterministik
+      jit = jit - Math.floor(jit);
       var deg = 177 - (k + (jit - .5) * .8) * (174 / (N - 1));
-      var pt = pol(GR + 7, deg);
+      var pt = pol(GR + 8, deg);
       var g = mk("g", { transform: "translate(" + pt[0].toFixed(1) + "," + pt[1].toFixed(1)
         + ") rotate(" + (90 - deg).toFixed(1) + ")" });
-      var base = 0.5 + jit * 1.05;                       // tinggi sangat bervariasi
-      // lapis pangkal: lebar, pendek, lebih pekat
-      var f1 = mk("path", { "class": "fl", opacity: .4,
-        d: "M0,0 C-6.2,-5 -5,-12 0,-17 C5,-12 6.2,-5 0,0 Z",
-        transform: "scale(" + (base * .95).toFixed(2) + ",1)" });
-      // lapis ujung: ramping, tinggi, lebih tipis -> meruncing tanpa gradien
-      var f2 = mk("path", { "class": "fl", opacity: .22,
-        d: "M0,0 C-3.4,-8 -2.6,-19 0,-30 C2.6,-19 3.4,-8 0,0 Z",
-        transform: "scale(" + (0.75 + jit * .6).toFixed(2) + "," + (0.8 + jit * .75).toFixed(2) + ")" });
+      var base = 0.48 + jit * 0.95;
+      var f1 = mk("path", { "class": "fl", opacity: .34,
+        d: "M0,0 C-5.8,-5 -4.6,-11 0,-16 C4.6,-11 5.8,-5 0,0 Z",
+        transform: "scale(" + (base * .92).toFixed(2) + ",1)" });
+      var f2 = mk("path", { "class": "fl", opacity: .18,
+        d: "M0,0 C-3.1,-7 -2.4,-17 0,-27 C2.4,-17 3.1,-7 0,0 Z",
+        transform: "scale(" + (0.72 + jit * .55).toFixed(2) + "," + (0.76 + jit * .7).toFixed(2) + ")" });
       [f1, f2].forEach(function (f, j) {
         f.style.animationDelay = ((k * 137 + j * 430) % 1900) + "ms";
         f.style.animationDuration = (1250 + (k * 197 + j * 350) % 1100) + "ms";
@@ -162,19 +187,79 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       fl.appendChild(g);
     }
     var n = mk("g", { "class": "ndl", id: "ndl-g" });
-    n.appendChild(mk("path", { d: "M" + GA + "," + GB + " L" + (GA - 5) + "," + (GB - 6)
-      + " L" + GA + "," + (GB - 86) + " L" + (GA + 5) + "," + (GB - 6) + " Z" }));
+    n.appendChild(mk("path", { d: "M" + GA + "," + GB + " L" + (GA - 4.2) + "," + (GB - 7)
+      + " L" + GA + "," + (GB - 80) + " L" + (GA + 4.2) + "," + (GB - 7) + " Z" }));
     n.appendChild(mk("circle", { cx: GA, cy: GB, r: 7.5 }));
-    n.appendChild(mk("circle", { cx: GA, cy: GB, r: 3, fill: "#070B09" }));
+    n.appendChild(mk("circle", { cx: GA, cy: GB, r: 3.2, fill: "#070B09" }));
     $("#g-ndl").appendChild(n);
   }
-  /* ── 15 Okt — NUANSA LATAR IKUT GAUGE (cangkok dari sync laptop 15 Okt) ──
-     Latar halaman merespon kondisi gauge live: crash = api kebakaran
-     (jingga/merah menyala dari bawah + kedip pelan), short = bara merah,
-     long = hijau bull, altseason = aurora, deg = amber, netral = default.
-     Pratinjau: chip di panel gauge atau URL ?tema=crash dst — pratinjau
-     menimpa live sampai "ikut live" diklik. Tampilan saja, bot tak rubah. */
+  function gaugeSetVisual(opts) {
+    var st = opts.st || "netral";
+    var col = opts.col || GC[st] || GC.netral;
+    var v = isFinite(opts.v) ? opts.v : 0;
+    var deg = 90 - v * 90;
+    var card = $("#dir-card") || document.querySelector("#dir .dir");
+    if (card) card.style.setProperty("--g-col", col);
+    var g = $("#ndl-g");
+    if (g) {
+      g.setAttribute("transform", "rotate(" + (90 - deg).toFixed(2) + " " + GA + " " + GB + ")");
+      g.querySelectorAll("path,circle").forEach(function (e, i) {
+        if (i < 2) { e.setAttribute("fill", col); e.setAttribute("stroke", "none"); }
+      });
+    }
+    var tr = $("#g-trail");
+    if (tr) {
+      tr.innerHTML = "";
+      if (!opts.isDegraded && Math.abs(v) > 0.025) {
+        tr.appendChild(mk("path", {
+          "class": "g-trail-path",
+          stroke: col,
+          d: arcPath(GR, 90, deg)
+        }));
+      }
+    }
+    var arc = $("#g-arc");
+    if (arc) {
+      arc.querySelectorAll(".g-seg").forEach(function (s) {
+        s.classList.toggle("on", s.getAttribute("data-seg") === st);
+      });
+    }
+    var gf = $("#g-fl");
+    if (gf) {
+      gf.querySelectorAll(".fl").forEach(function (e) { e.setAttribute("fill", col); });
+      gf.classList.toggle("st-alt", st === "altseason");
+      gf.classList.toggle("st-crash", st === "crash");
+      var FAK = st === "crash" ? .5 : st === "altseason" ? .62 : 1;
+      gf.querySelectorAll(".fl").forEach(function (e) {
+        if (!e.dataset.bd) e.dataset.bd = parseInt(e.style.animationDuration) || 1700;
+        e.style.animationDuration = Math.round(e.dataset.bd * FAK) + "ms";
+      });
+    }
+    var glw = $("#glow");
+    if (glw) glw.style.background = "radial-gradient(circle, " + col + "48 0%, transparent 68%)";
+    var gw = document.querySelector(".gwrap");
+    if (gw) {
+      gw.classList.toggle("st-alt", st === "altseason");
+      gw.classList.toggle("st-crash", st === "crash");
+      gw.classList.toggle("pv-on", !!opts.isPreview);
+      gw.classList.toggle("is-deg", !!opts.isDegraded);
+    }
+    var bA = $("#gbias"), bTxt = $("#gbias-txt");
+    if (bTxt) bTxt.textContent = opts.label || "--";
+    else if (bA) bA.textContent = opts.label || "--";
+    if (bA) {
+      bA.style.color = col;
+      bA.style.borderColor = col + "55";
+      if (opts.title) bA.title = opts.title; else bA.removeAttribute("title");
+    }
+    var sv = $("#gscore-val"), sl = $("#gscore-lbl");
+    if (sv) { sv.textContent = opts.scoreTxt != null ? opts.scoreTxt : "—"; sv.style.color = col; }
+    if (sl) sl.textContent = opts.scoreSub || "skor arah";
+  }
+  /* ── 15 Okt — NUANSA LATAR IKUT GAUGE (disatukan dgn footer dock 30 Nov) ── */
   var TEMA_DAFTAR = ["netral","long","altseason","short","crash","deg"];
+  var TEMA_NAMA = { netral: "NETRAL", long: "LONG", altseason: "ALTSEASON",
+                    short: "SHORT", crash: "CRASH", deg: "DEGRADED" };
   var PRATINJAU_TEMA = null, TEMA_LIVE = "netral";
   try {
     var _qt = new URLSearchParams(location.search).get("tema");
@@ -189,46 +274,72 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     TEMA_DAFTAR.forEach(function (x) {
       document.body.classList.toggle("tema-" + x, x === t);
     });
-    /* 16 Okt — lapisan partikel ikut berganti bersama tema */
     nuansaSet(t);
     if (pratinjau) PRATINJAU_TEMA = t; else TEMA_LIVE = t;
-    var r = document.querySelector(".tema-demo");
+    var r = document.getElementById("dir-dock") || document.querySelector(".tema-demo");
     if (r) {
       r.querySelectorAll("button[data-t]").forEach(function (b) {
-        b.classList.toggle("on", b.dataset.t === t);
+        var on = b.dataset.t === t;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
       });
       var g = r.querySelector(".tag");
-      if (g) { g.textContent = pratinjau ? "pratinjau" : "ikut live";
-               g.classList.toggle("pratinjau", !!pratinjau);
-               g.classList.toggle("live", !pratinjau); }
+      var gt = r.querySelector(".tag-txt");
+      var rs = r.querySelector(".dock-reset");
+      if (g) {
+        g.classList.toggle("pratinjau", !!pratinjau);
+        g.classList.toggle("live", !pratinjau);
+      }
+      if (gt) gt.textContent = pratinjau
+        ? ("Pratinjau · " + (TEMA_NAMA[t] || t.toUpperCase()))
+        : "Ikut live";
+      if (rs) rs.hidden = !pratinjau;
     }
   }
   function temaChip() {
-    if (document.querySelector(".tema-demo")) return;
-    var kotak = document.querySelector("#dir .dir");
-    if (!kotak) return;
-    var r = el("div", "tema-demo");
+    var r = document.getElementById("dir-dock") || document.querySelector(".tema-demo");
+    if (!r) {
+      var kotak = document.querySelector("#dir .dir");
+      if (!kotak) return;
+      r = el("div", "dir-dock tema-demo"); r.id = "dir-dock";
+      kotak.appendChild(r);
+    }
+    if (r.dataset.built === "1") return;
+    r.dataset.built = "1";
+    r.innerHTML = "";
+    var stBox = el("div", "dock-st");
     var tag = el("span", "tag live");
-    var tt = el("span", "tt", "nuansa:");
-    r.appendChild(tt);
+    tag.appendChild(el("i"));
+    tag.appendChild(el("span", "tag-txt", "Ikut live"));
+    var reset = document.createElement("button");
+    reset.type = "button"; reset.className = "dock-reset";
+    reset.textContent = "\u21a9 Kembali ke live";
+    reset.hidden = true;
+    reset.title = "Kembalikan gauge & nuansa ke kondisi live";
+    reset.addEventListener("click", function () { gaugePreviewSet(null); });
+    stBox.appendChild(tag);
+    stBox.appendChild(reset);
+    var ctl = el("div", "dock-ctl");
+    ctl.appendChild(el("span", "tt", "Nuansa"));
+    var pills = el("div", "dock-pills");
+    pills.setAttribute("role", "group");
+    pills.setAttribute("aria-label", "Pratinjau nuansa gauge");
     [["netral","NETRAL"],["long","LONG"],["altseason","ALTSEASON"],
-     ["short","SHORT"],["crash","CRASH · API"],["deg","DEGRADED"]]
+     ["short","SHORT"],["crash","CRASH"],["deg","DEGRADED"]]
       .forEach(function (p) {
         var b = document.createElement("button");
         b.type = "button"; b.dataset.t = p[0]; b.textContent = p[1];
-        b.title = "pratinjau latar: " + p[0];
-        b.addEventListener("click", function () { temaApply(p[0], true); });
-        r.appendChild(b);
+        b.setAttribute("aria-pressed", "false");
+        b.title = "Pratinjau gauge & latar: " + p[1];
+        b.addEventListener("click", function () {
+          if (PRATINJAU_TEMA === p[0] && PVMODE === p[0]) gaugePreviewSet(null);
+          else gaugePreviewSet(p[0]);
+        });
+        pills.appendChild(b);
       });
-    var ikut = document.createElement("button");
-    ikut.type = "button"; ikut.dataset.t = "ikuti"; ikut.textContent = "ikut live";
-    ikut.title = "buang pratinjau — ikut kondisi gauge sebenarnya";
-    ikut.addEventListener("click", function () {
-      PRATINJAU_TEMA = null; temaApply(TEMA_LIVE, false);
-    });
-    r.appendChild(ikut);
-    r.appendChild(tag);
-    kotak.appendChild(r);
+    ctl.appendChild(pills);
+    r.appendChild(stBox);
+    r.appendChild(ctl);
   }
   /* ── 16 Okt — NUANSA PARTIKEL (canvas #nuansa) — pasar jadi "hidup" ──
       netral = salju berbutir jatuh lembut · long = CRONA PULSA (serpihan
@@ -513,14 +624,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function arrow(s) { return s === "naik" ? "\u2191" : s === "turun" ? "\u2193" : "\u2192"; }
   function gauge() {
     var A = DATA.altdir;
-    // ⚠️⚠️ 14 Sep — dulu: display:none saat altdir kosong. Blok ini lalu LENYAP
-    // TANPA JEJAK ketika engine (yang masih memegang modul lama di memori)
-    // menimpa data.json dgn versi tanpa `altdir`. Dari luar itu terlihat persis
-    // seperti "pembaruan tidak terpasang". Sekarang ia MENGUMUMKAN dirinya rusak.
     if (!A) {
-      $("#g-fl").innerHTML = ""; $("#g-arc").innerHTML = ""; $("#g-ndl").innerHTML = "";
+      $("#g-fl").innerHTML = ""; $("#g-arc").innerHTML = "";
+      if ($("#g-trail")) $("#g-trail").innerHTML = "";
+      $("#g-ndl").innerHTML = "";
       $("#glow").style.background = "none";
-      var gb0 = $("#gbias"); gb0.textContent = "NO DATA"; gb0.style.color = "var(--gold)";
+      gaugeSetVisual({ st: "deg", col: "var(--gold)", v: 0, label: "NO DATA", scoreTxt: "—", scoreSub: "data kosong", isDegraded: true });
       $("#gname").textContent = "altdir missing from data.json";
       $("#dmeta").innerHTML = "";
       return;
@@ -529,16 +638,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var bias = (A.bias || "netral").toLowerCase();
     var col = GC[bias] || GC.netral;
     var v = GPOS.hasOwnProperty(A.kode) ? GPOS[A.kode] : 0;
-    var deg = 90 - v * 90;
-    var g = $("#ndl-g");
-    g.setAttribute("transform", "rotate(" + (90 - deg).toFixed(2) + " " + GA + " " + GB + ")");
-    g.querySelectorAll("path,circle").forEach(function (e, i) {
-      if (i < 2) { e.setAttribute("fill", col); e.setAttribute("stroke", "none"); }
-    });
-    $("#g-fl").querySelectorAll(".fl").forEach(function (e) { e.setAttribute("fill", col); });
-    $("#glow").style.background = "radial-gradient(circle, " + col + "55 0%, transparent 68%)";
     var lab = bias === "long" ? "LONG" : bias === "short" ? "SHORT" : "NEUTRAL";
-    var gb = $("#gbias"); gb.textContent = lab; gb.style.color = col;
+    gaugeSetVisual({
+      st: bias, col: col, v: v,
+      label: lab, scoreTxt: A.kode || "—", scoreSub: "kode rezim"
+    });
     $("#gname").textContent = A.nama || "altcoin direction";
 
     var m = $("#dmeta"); m.innerHTML = "";
@@ -559,7 +663,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       r("bias (measured 365d)",
         bd === "netral" ? "NEUTRAL" : bd.toUpperCase(), "mut");
     }
-    /* 15 Okt (permintaan user): catatan penjelasan panjang dihapus — situs bersih */
     gaugeLivePaint();
   }
   function btc1h(cb) {
@@ -576,263 +679,449 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       })
       .catch(function () { clearTimeout(to); cb(GBTC.rows); });
   }
-  /* 16 Okt — PREVIEW gauge: tombol ◀▶ di sebelah label arah. Siklus
-     LIVE → LONG → SHORT → ALTSEASON → CRASH supaya gaya aura (api terang
-     besar / merah berdarah terbakar) bisa dinilai kapan saja tanpa menunggu
-     kondisi itu memang terjadi. Panel dmeta ikut menampilkan data sintetis
-     yang ditandas "MODE PREVIEW" — nilai engine asli tidak tersentuh. */
-  var PVMODE = null, PVF = null, PVLIVE = null, PVELbl = null, PVPAINT = null;
+  /* 30 Nov — Pratinjau gauge + nuansa tersinkron lewat footer dock (#dir-dock). */
+  var PVMODE = null, PVF = null, PVLIVE = null, PVPAINT = null;
   function pvFake(mode) {
-    var b = mode === "long" || mode === "altseason";
-    return { status: mode, bias: mode,
-      scoreRaw: b ? 6 : -6, score: b ? 6 : -6,
-      usdtDir: b ? 1 : -1, dUsdtDominan: 0,
-      dirBtc: b ? 1 : -1, maj: b ? 4 : -4,
-      nMaj: 8, nLong: b ? 6 : 2, nShort: b ? 2 : 6,
-      why: "MODE PREVIEW — tombol ◀▶ gauge; desk skor asli tetap dari engine",
-      degraded: false };
+    var P = {
+      netral: { status: "netral", bias: "netral", scoreRaw: 0.0, score: 0,
+        usdtDir: 0, dUsdtDominan: 0, dirBtc: 0, btc24h: 0.18,
+        sBtcd: 0.01, btcDNow: 56.10, sUsdtd: 0.0, usdtDNow: 5.12, domAda: true,
+        maj: 0, nMaj: 10, nLong: 5, nShort: 5, dHv: 0,
+        altCond: "alt_netral", altWhy: "alt netral: aliran seimbang antara long dan short",
+        why: "Pratinjau NETRAL — mayoritas berimbang, BTC & USDT.D datar", degraded: false },
+      long: { status: "long", bias: "long", scoreRaw: 4.5, score: 5,
+        usdtDir: -1, dUsdtDominan: -2, dirBtc: 1, btc24h: 2.85,
+        sBtcd: -0.18, btcDNow: 55.40, sUsdtd: -0.12, usdtDNow: 4.95, domAda: true,
+        maj: 6, nMaj: 14, nLong: 10, nShort: 4, dHv: 0, harvestWatch: 2,
+        altCond: "alt_kuat", altWhy: "alt menguat: BTC naik & BTC.D melandai",
+        why: "Pratinjau LONG — mayoritas + BTC sepakat bullish", degraded: false },
+      altseason: { status: "altseason", bias: "long", scoreRaw: 12.0, score: 12,
+        usdtDir: -1, dUsdtDominan: -2, dirBtc: 1, btc24h: 4.60,
+        sBtcd: -0.65, btcDNow: 53.80, sUsdtd: -0.34, usdtDNow: 4.58, domAda: true,
+        maj: 11, nMaj: 17, nLong: 14, nShort: 3, dHv: 3,
+        harvest: { sym: "ETHUSDT", dir: "long" }, harvestAge: 420,
+        altCond: "alt_kuat", altWhy: "alt menguat: rotasi likuiditas penuh ke altcoin",
+        why: "Pratinjau ALTSEASON — semua engine hijau + BTC.D turun tajam", degraded: false },
+      short: { status: "short", bias: "short", scoreRaw: -5.5, score: -6,
+        usdtDir: 1, dUsdtDominan: 4, dirBtc: -1, btc24h: -2.10,
+        sBtcd: 0.14, btcDNow: 56.45, sUsdtd: 0.11, usdtDNow: 5.38, domAda: true,
+        maj: -8, nMaj: 16, nLong: 4, nShort: 12, dHv: 0, harvestWatch: -2,
+        altCond: "alt_lemah", altWhy: "alt melemah: dominasi stabilcoin naik",
+        why: "Pratinjau SHORT — mayoritas + BTC + USDT.D sepakat bearish", degraded: false },
+      crash: { status: "crash", bias: "short", scoreRaw: -16.0, score: -16,
+        usdtDir: 1, dUsdtDominan: 4, dirBtc: -1, btc24h: -6.40,
+        sBtcd: 0.58, btcDNow: 57.60, sUsdtd: 0.42, usdtDNow: 5.95, domAda: true,
+        maj: -15, nMaj: 19, nLong: 2, nShort: 17, dHv: -3,
+        harvest: { sym: "SOLUSDT", dir: "short" }, harvestAge: 180,
+        altCond: "alt_lemah", altWhy: "alt melemah: risk-off serentak seluruh pasar",
+        why: "Pratinjau CRASH — semua engine bearish + BTC jatuh + USDT.D melonjak", degraded: false },
+      deg: { status: "deg", bias: "netral", scoreRaw: -4.0, score: -4,
+        usdtDir: 0, dUsdtDominan: 0, dirBtc: 0,
+        maj: 0, nMaj: 0, nLong: 0, nShort: 0, dHv: 0,
+        why: "Pratinjau DEGRADED — input melewati batas segar",
+        degraded: true, degrade_reason: "BTC >15 mnt / gelombang grup >8 jam" }
+    };
+    var base = P[mode] || P.netral;
+    base.ageBtc = 120; base.ageMaj = 900;
+    return base;
+  }
+  function gaugePreviewSet(mode) {
+    if (!mode || TEMA_DAFTAR.indexOf(mode) < 0) {
+      PVMODE = null; PVF = null; PRATINJAU_TEMA = null;
+      if (PVLIVE && PVPAINT) PVPAINT(PVLIVE);
+      else temaApply(TEMA_LIVE, false);
+      return;
+    }
+    PVMODE = mode;
+    PVF = pvFake(mode);
+    PRATINJAU_TEMA = mode;
+    if (PVPAINT) PVPAINT(PVF);
+    else temaApply(mode, true);
   }
   function pvStep(d) {
     var list = [null, "long", "short", "altseason", "crash"];
     var i = list.indexOf(PVMODE);
     i = (i + d + list.length) % list.length;
-    PVMODE = list[i];
-    PVF = PVMODE ? pvFake(PVMODE) : null;
-    if (window.__gwrap) window.__gwrap.classList.toggle("pv-on", !!PVF);
-    if (PVELbl) PVELbl.textContent = PVF ? PVF.status.toUpperCase() : "LIVE";
-    if (PVF) PVPAINT(PVF); else if (PVLIVE && PVPAINT) PVPAINT(PVLIVE);
+    gaugePreviewSet(list[i]);
   }
   function gaugeLivePaint() {
     if (!DATA || !DATA.altdir) return;
     var A = DATA.altdir;
-    PVPAINT = paint;                      // pvStep (scope luas) butuh jalur ini;
-    function paint(V) {                   // di-set sinkron — klik ◀▶ bisa diidinap
-      if (PVF) V = PVF; else PVLIVE = V;   // preview menimpa; asli disimpan
+    PVPAINT = paint;
+    function paint(V) {
+      if (PVF) V = PVF; else PVLIVE = V;
       GLIVE = V;
-      /* 23 Sep v32 — FRESHNESS GATE: input basi (BTC >15 mnt / gelombang grup
-         >8 jam) → jarum netral + label DEGRADED, bukan arah palsu. Skor tetap
-         dihitung engine (bot & logika tak berubah) — hanya tampilan yang jujur. */
-      /* 16 Okt — keadaan darurat sweep menembus freshness gate: engine
-         menghitung crash dari klines segar (sweepCrash), bukan CSV grup
-         yang basi — menampilkannya DEGRADED berarti menyembunyikan alarm. */
       var DEG = (!!V.degraded && !V.sweepCrash) || V.status === "deg";
       var st = DEG ? "deg" : (V.status || V.bias || "netral");
-      temaChip();     // baris chips pratinjau — dibangun sekali, self-guard
-      /* 15 Okt — latar halaman ikut kondisi gauge (pratinjau menimpa live);
-         16 Okt — partikel nuansa ikut berganti lebih dalam temaApply */
+      temaChip();
       temaApply(PRATINJAU_TEMA || st, !!PRATINJAU_TEMA);
       var col = GC[st] || GC[V.bias] || GC.netral;
       var NAMA = { long: "LONG", altseason: "ALTSEASON", netral: "NETRAL",
                    short: "SHORT", crash: "CRASH", deg: "DEGRADED" };
       var lab = NAMA[st] || st.toUpperCase();
-      var v = DEG ? 0 : Math.max(-1, Math.min(1, (V.scoreRaw || V.score || 0) / 6)) * .85;   // v34: |skor| maks praktis ±6 → skala jarum baru
-      var deg = 90 - v * 90;
-      var g = $("#ndl-g");
-      if (g) {
-        g.setAttribute("transform", "rotate(" + (90 - deg).toFixed(2) + " " + GA + " " + GB + ")");
-        g.querySelectorAll("path,circle").forEach(function (e, i) {
-          if (i < 2) { e.setAttribute("fill", col); e.setAttribute("stroke", "none"); }
-        });
-      }
-      $("#g-fl").querySelectorAll(".fl").forEach(function (e) { e.setAttribute("fill", col); });
-      $("#glow").style.background = "radial-gradient(circle, " + col + "55 0%, transparent 68%)";
-      /* 15 Okt — aura ekstrem: ALTSEASON api lebih terang & besar; CRASH api
-         merah berdarah dgn aura terbakar besar (kelas .st-alt / .st-crash). */
-      var gw = document.querySelector(".gwrap"), gf = $("#g-fl");
-      if (gw) {
-        gw.classList.toggle("st-alt", st === "altseason");
-        gw.classList.toggle("st-crash", st === "crash");
-      }
-      if (gf) {
-        gf.classList.toggle("st-alt", st === "altseason");
-        gf.classList.toggle("st-crash", st === "crash");
-        /* 15 Okt (uji live) — durasi tiap api di-set INLINE (bawah), jadi
-           override .gwrap.st-alt .fl di CSS tidak pernah menang. Skala durasi
-           dari sini: julur altseason 0.62× (lebih cepat, hidup), crash 0.5×
-           (mengamuk). */
-        var FAK = st === "crash" ? .5 : st === "altseason" ? .62 : 1;
-        gf.querySelectorAll(".fl").forEach(function (e) {
-          if (!e.dataset.bd) e.dataset.bd = parseInt(e.style.animationDuration) || 1700;
-          e.style.animationDuration = Math.round(e.dataset.bd * FAK) + "ms";
-        });
-      }
-      var bA = $("#gbias"); bA.textContent = lab + (PVF ? " · PREVIEW" : " · LIVE"); bA.style.color = col;
-      if (DEG && V.degrade_reason) bA.title = "input basi: " + V.degrade_reason;
-      /* 21 Sep — gname = keterangan sumber arah, BUKAN rezim backtest.
-         Dulu menampilkan nama rezim tabel stale (mis. "SANGAT BULLISH
-         (altseason)" dari log berhari-hari lalu) persis di bawah label LIVE —
-         terbaca seperti gauge berkata dua hal bertentangan sekaligus. */
-      $("#gname").textContent = "arah live · dominan USDT.D (engine reclaim 2 jam) + mayoritas + BTC";
+      var scVal = V.scoreRaw != null ? V.scoreRaw : (V.score != null ? V.score : 0);
+      var v = DEG ? 0 : Math.max(-1, Math.min(1, scVal / 6)) * .85;
+      var scTxt = DEG ? "—" : (scVal > 0 ? "+" : "") + Number(scVal).toFixed(Math.abs(scVal) >= 10 ? 0 : 1);
+      gaugeSetVisual({
+        st: st, col: col, v: v,
+        label: lab + (PVF ? " · PREVIEW" : " · LIVE"),
+        title: DEG && V.degrade_reason ? ("input basi: " + V.degrade_reason) : "",
+        scoreTxt: scTxt,
+        scoreSub: DEG ? "data basi" : (PVF ? "skor pratinjau" : "skor arah"),
+        isPreview: !!PVF,
+        isDegraded: DEG
+      });
+      $("#gname").textContent = "dominan USDT.D (reclaim 2 jam) · mayoritas · BTC";
+
       var m = $("#dmeta"); m.innerHTML = "";
-      function r(l, v2, c) {
-        var x = el("div", "dr");
-        x.appendChild(el("span", "l", l));
-        x.appendChild(el("span", "d"));
-        x.appendChild(el("span", "v " + (c || ""), v2));
-        m.appendChild(x);
-      }
-      var ar = function (d) { return d > 0 ? "↑" : d < 0 ? "↓" : "→"; };
+      var ar = function (d) { return d > 0 ? "\u2191" : d < 0 ? "\u2193" : "\u2192"; };
       var fc = function (d) { return d > 0 ? "pos" : d < 0 ? "neg" : "mut"; };
-      /* 24 Sep — format umur data (detik → teks), sama dgn _umur_txt engine */
       var umur = function (s) {
         s = Math.max(0, Math.floor(+s || 0));
-        if (s < 90) return s + " detik";
+        if (s < 90) return s + " dtk";
         if (s < 3600) return Math.round(s / 60) + " mnt";
-        var j = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-        return m < 5 ? j + " jam" : j + " jam " + m + " mnt";
+        var j = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60);
+        return mm < 5 ? j + "j" : j + "j " + mm + "m";
       };
-      /* 25 Sep v33 — baris status: nama + alasan 1 kalimat dari hitungStatus */
-      if (!DEG && V.status) {
-        r("status", NAMA[V.status] || V.status.toUpperCase(),
-          V.status === "altseason" || V.status === "long" ? "pos"
-          : V.status === "crash" || V.status === "short" ? "neg" : "mut");
-        if (V.why) r("kondisi", V.why, "mut");
-        if (V.altCond) r("altcoin", V.altWhy || V.altCond,
-          V.altCond === "alt_kuat" ? "pos" : V.altCond === "alt_lemah" ? "neg" : "mut");
+      function makeTile(label, badgeTxt, badgeCls, valTxt, valCls, subTxt, extraEl) {
+        var t = el("div", "gm-tile");
+        var th = el("div", "gm-th");
+        th.appendChild(el("span", "gm-tl", label));
+        if (badgeTxt != null && badgeTxt !== "") {
+          th.appendChild(el("span", "gm-tb " + (badgeCls || "mut"), badgeTxt));
+        }
+        t.appendChild(th);
+        var tv = el("div", "gm-tv " + (valCls || ""), valTxt);
+        tv.title = valTxt;
+        t.appendChild(tv);
+        if (extraEl) t.appendChild(extraEl);
+        if (subTxt) {
+          var ts = el("div", "gm-ts", subTxt);
+          ts.title = subTxt;
+          t.appendChild(ts);
+        }
+        return t;
       }
-      /* 15 Okt revisi-2 — komponen dominan: USDT.D reclaim 2H, bobot
-         asimetris dgn backtest (bullish→SHORT ±4 · 92%; bearish→LONG −2 · 47%);
-         sinyal/watchlist HARVEST 2h ditampilkan sebagai konfirmasi ±3. */
-      r("USDT.D (dominan)",
-        (V.usdtDir > 0 ? "↑ naik — SHORT " : V.usdtDir < 0 ? "↓ turun — LONG " : "→ datar ")
-        + "→ dU " + sgn(V.dUsdtDominan, 1)
-        + (V.usdtRclConflict ? " (reclaim lama diabaikan)" : ""),
-        V.usdtDir > 0 ? "neg" : V.usdtDir < 0 ? "pos" : "mut");
-      if (V.harvest) {
-        var hlv = V.harvest;
-        r("HARVEST 2H (konfirmasi)",
-          "SINYAL " + (hlv.sym || "").replace(/USDT$/, "") + " " + (hlv.dir || "").toUpperCase()
-          + (V.harvestAge != null ? " · " + umur(V.harvestAge) + " lalu" : "")
-          + " → dHv " + sgn(V.dHv, 1),
-          hlv.dir === "long" ? "pos" : "neg");
-      } else if (V.harvestWatch) {
-        r("HARVEST 2H (konfirmasi)",
-          "watchlist pending — bias " + (V.harvestWatch > 0 ? "LONG" : "SHORT")
-          + " → dHv " + sgn(V.dHv, 1),
-          V.harvestWatch > 0 ? "pos" : "neg");
-      } else {
-        r("HARVEST 2H (konfirmasi)", "tidak ada sinyal terbuka / watchlist baru", "mut");
+
+      /* ── Layer 1: Verdict & Freshness Header ── */
+      var head = el("div", "gm-head");
+      var vd = el("div", "gm-verdict");
+      var vtxt = DEG
+        ? ("DEGRADED — " + (V.degrade_reason || "input melewati batas segar"))
+        : (V.why || (lab + " · skor " + scTxt));
+      vd.appendChild(el("div", "gm-vtxt", vtxt));
+      if (V.pubTs && !PVF) {
+        vd.appendChild(el("div", "gm-vsub", "Dihitung engine · " + V.pubTs + " WIB"));
       }
-      if (DEG) {
-        r("status data", "DEGRADED — " + (V.degrade_reason || "input basi"), "warn");
-        r("skor terakhir", sgn(V.score, 0) + " (dari data basi — tidak dipakai)", "mut");
-        return;                          // baris detail arah disembunyikan saat degraded
-      }
-      var bp = bbTicker("BTCUSDT");
-      if (bp === null || !isFinite(bp)) bp = (V.btc24h != null) ? V.btc24h : A.btc_chg;
-      /* 23 Sep v31 — baris utama = MAYORITAS grup gelombang terakhir (sumber
-         sama dgn pesan yang masuk grup WA), lalu BTC 1h. BTC.D/USDT.D DIHAPUS
-         total (permintaan user): gauge = BTC + mayoritas reclaim, titik. */
-      /* 5 Nov — gelombang kosong bukan data rusak: engine hidup, gate yang
-         membuang semua kandidat (HARVEST short-only + gate rezim). Sebabnya
-         disebut di baris ini, angkanya tetap 0 (tidak ikut skor). */
-      r("mayoritas grup",
-        V.nMaj > 0
-          ? V.nLong + "L · " + V.nShort + "S → " + sgn(V.maj, 0)
-          : (V.majKosong && V.majNote) ? V.majNote
-          : "— belum ada gelombang tercatat",
-        V.maj > 0 ? "pos" : V.maj < 0 ? "neg" : "mut");
-      r("BTC 1h", ar(V.dirBtc) + "  " + sgn(bp, 2) + "%" + (V.btc24h != null ? " (24 jam)" : ""), bp < 0 ? "neg" : "pos");
-      /* 28 Sep v34 — rincian faktor: mayoritas, BTC, BTC.D, USDT.D (Δ3 jam) */
-      if (V.domAda || V.btcD != null) r("BTC.D", ar(V.sBtcd || 0) + " " + sgn(V.sBtcd, 2) + "pp (3 jam)" + (V.btcDNow != null ? " → " + sgn(V.btcDNow, 2) + "%" : ""), fc(V.sBtcd || 0));
-      else r("BTC.D", "— tidak tersedia", "mut");
-      /* 22 Okt — warna USDT.D mengikuti arah angkanya (turun = merah),
-         bukan dibalik menjadi bias pasar. Baris "(dominan)" tetap memakai
-         warna bias LONG/SHORT karena teksnya menjelaskan arah trade. */
-      if (V.domAda || V.usdtD != null) r("USDT.D", ar(V.sUsdtd || 0) + " " + sgn(V.sUsdtd, 2) + "pp (3 jam)" + (V.usdtDNow != null ? " → " + sgn(V.usdtDNow, 2) + "%" : ""), fc(V.sUsdtd || 0));
-      else r("USDT.D", "— tidak tersedia", "mut");
-      if (V.pubTs) r("dihitung engine", V.pubTs + " WIB", "mut");
-      /* 24 Sep — umur data sumber saat NORMAL: biar terlihat segar/tidaknya
-         input gauge (BTC 1h & gelombang grup) tanpa harus nunggu degrade.
-         Warna: hijau = jauh dari batas degrade, kuning = ≥60% menuju batas
-         (BTC 15 mnt, gelombang grup 8 jam — batas sama dgn engine v32). */
+      head.appendChild(vd);
       if (V.ageBtc != null && V.ageMaj != null) {
         var ub = +V.ageBtc || 0, ug = +V.ageMaj || 0;
-        r("umur data", "BTC " + umur(ub) + " lalu · gelombang grup "
-          + (V.majKosong ? umur(ug) + " lalu (kosong, engine hidup)" : umur(ug) + " lalu"),
-          V.majKosong ? "mut" : (ub > 540 || ug > 17280) ? "warn" : "pos");
+        var fr = el("div", "gm-fresh");
+        var pB = el("span", "gm-fpill " + (ub > 540 ? "warn" : "pos"));
+        pB.appendChild(el("i")); pB.appendChild(document.createTextNode("BTC " + umur(ub)));
+        pB.title = "Umur data BTC 1h: " + umur(ub) + " lalu (batas segar 15 mnt)";
+        var gCls = V.majKosong ? "mut" : (ug > 17280 ? "warn" : "pos");
+        var pG = el("span", "gm-fpill " + gCls);
+        pG.appendChild(el("i"));
+        pG.appendChild(document.createTextNode("Grup " + umur(ug) + (V.majKosong ? " (kosong)" : "")));
+        pG.title = "Umur gelombang sinyal grup: " + umur(ug) + " lalu (batas segar 8 jam)";
+        fr.appendChild(pB); fr.appendChild(pG);
+        head.appendChild(fr);
       }
-      /* sparkline riwayat arah per jam (48 jam terakhir, dari engine) */
+      m.appendChild(head);
+
+      /* Prepare USDT.D & HARVEST tiles (dipakai baik normal maupun degraded) */
+      var usdtVal = V.usdtDir > 0 ? "\u2191 Naik · SHORT"
+        : V.usdtDir < 0 ? "\u2193 Turun · LONG" : "\u2192 Datar";
+      var usdtCls = V.usdtDir > 0 ? "neg" : V.usdtDir < 0 ? "pos" : "mut";
+      var hasUsdtRaw = (V.domAda || V.usdtD != null) && V.usdtDNow != null && Number(V.usdtDNow) > 0;
+      var usdtSub = hasUsdtRaw
+        ? ("\u03943j " + ar(V.sUsdtd || 0) + " " + sgn(V.sUsdtd, 2) + "pp \u2192 " + Number(V.usdtDNow).toFixed(2) + "%")
+        : "Δ3j fallback datar";
+      if (V.usdtRclConflict) usdtSub += " · reclaim lama diabaikan";
+
+      var hvBadge = "dHv " + sgn(V.dHv || 0, 1);
+      var hvVal, hvCls, hvSub;
+      if (V.harvest) {
+        var hlv = V.harvest;
+        hvVal = "SINYAL " + (hlv.sym || "").replace(/USDT$/, "") + " " + (hlv.dir || "").toUpperCase();
+        hvCls = hlv.dir === "long" ? "pos" : "neg";
+        hvSub = V.harvestAge != null ? ("aktif · " + umur(V.harvestAge) + " lalu") : "konfirmasi sinyal aktif";
+      } else if (V.harvestWatch) {
+        hvVal = "WL · bias " + (V.harvestWatch > 0 ? "LONG" : "SHORT");
+        hvCls = V.harvestWatch > 0 ? "pos" : "neg";
+        hvSub = "watchlist pending (konfirmasi)";
+      } else {
+        hvVal = "Tidak ada sinyal";
+        hvCls = "mut";
+        hvSub = "belum ada sinyal / watchlist baru";
+      }
+
+      if (DEG) {
+        var degB = el("div", "gm-deg-banner");
+        degB.appendChild(el("b", null, "Mode aman aktif — arah ditahan netral"));
+        degB.appendChild(el("span", null, "Skor terakhir: " + sgn(V.score, 0) + " (data basi)"));
+        m.appendChild(degB);
+        var degGrid = el("div", "gm-grid");
+        degGrid.appendChild(makeTile("USDT.D (dominan)", "dU " + sgn(V.dUsdtDominan || 0, 1), usdtCls, usdtVal, usdtCls, usdtSub));
+        degGrid.appendChild(makeTile("HARVEST 2H", hvBadge, hvCls, hvVal, hvCls, hvSub));
+        m.appendChild(degGrid);
+        return;
+      }
+
+      /* ── Layer 2: 2x3 Flat Bento Signal Grid ── */
+      var grid = el("div", "gm-grid");
+
+      // 1. Mayoritas Grup + horizontal L/S split bar
+      var majSplit = null;
+      var majVal = "Belum ada gelombang", majCls = "mut", majBadge = "0", majSub = "menunggu gelombang sinyal";
+      if (V.nMaj > 0) {
+        var nL = +V.nLong || 0, nS = +V.nShort || 0, tot = Math.max(1, nL + nS);
+        var pL = Math.round(nL * 100 / tot), pS = 100 - pL;
+        majVal = nL + "L · " + nS + "S";
+        majCls = V.maj > 0 ? "pos" : V.maj < 0 ? "neg" : "mut";
+        majBadge = sgn(V.maj, 0);
+        majSub = pL + "% long · " + pS + "% short";
+        majSplit = el("div", "gm-split");
+        majSplit.setAttribute("aria-hidden", "true");
+        var spL = el("div", "gm-sp-l"); spL.style.width = pL + "%";
+        var spS = el("div", "gm-sp-s"); spS.style.width = pS + "%";
+        majSplit.appendChild(spL); majSplit.appendChild(spS);
+      } else if (V.majKosong && V.majNote) {
+        majVal = "Kosong";
+        majSub = V.majNote;
+      }
+      grid.appendChild(makeTile("Mayoritas grup", majBadge, majCls, majVal, majCls, majSub, majSplit));
+
+      // 2. BTC 1h + Momentum 24j (merged cleanly, zero duplication)
+      var bp = PVF ? V.btc24h : bbTicker("BTCUSDT");
+      if (bp === null || !isFinite(bp)) bp = (V.btc24h != null) ? V.btc24h : A.btc_chg;
+      var btcMom = (V.btc24h != null) ? V.btc24h : (isFinite(bp) ? bp : (A.btc_chg != null ? A.btc_chg : null));
+      var btcCls = bp < 0 ? "neg" : bp > 0 ? "pos" : "mut";
+      var btcSub = (btcMom != null && isFinite(btcMom) && isFinite(bp) && Math.abs(btcMom - bp) >= 0.05)
+        ? ("momentum 24j " + sgn(btcMom, 2) + "%")
+        : ("arah 1h " + (V.dirBtc > 0 ? "naik" : V.dirBtc < 0 ? "turun" : "datar") + " · 24 jam");
+      grid.appendChild(makeTile("BTC 1h · 24j", "1h " + ar(V.dirBtc), fc(V.dirBtc),
+        sgn(bp, 2) + "%", btcCls, btcSub));
+
+      // 3. USDT.D (dominan — merged)
+      grid.appendChild(makeTile("USDT.D (dominan)", "dU " + sgn(V.dUsdtDominan || 0, 1),
+        usdtCls, usdtVal, usdtCls, usdtSub));
+
+      // 4. BTC.D
+      var btcdOk = (V.domAda || V.btcD != null) && V.btcDNow != null;
+      grid.appendChild(makeTile("BTC.D",
+        btcdOk ? (ar(V.sBtcd || 0) + " " + sgn(V.sBtcd, 2) + "pp") : "—",
+        btcdOk ? fc(V.sBtcd || 0) : "mut",
+        btcdOk ? (Number(V.btcDNow).toFixed(2) + "%") : "Tidak tersedia",
+        btcdOk ? "" : "mut",
+        btcdOk ? "perubahan 3 jam" : "tanpa data dominasi"));
+
+      // 5. HARVEST 2H (konfirmasi)
+      grid.appendChild(makeTile("HARVEST 2H", hvBadge, hvCls, hvVal, hvCls, hvSub));
+
+      // 6. Rotasi Altcoin
+      var altMap = { alt_kuat: ["KUAT", "Alt menguat", "pos"], alt_lemah: ["LEMAH", "Alt melemah", "neg"], alt_netral: ["NETRAL", "Alt netral", "mut"] };
+      var altInf = altMap[V.altCond] || ["NETRAL", "Alt netral", "mut"];
+      var altSub = String(V.altWhy || "rotasi belum terkonfirmasi")
+        .replace(/^alt\s+(netral|kuat|lemah|menguat|melemah)\s*:\s*/i, "");
+      grid.appendChild(makeTile("Rotasi altcoin", altInf[0], altInf[2], altInf[1], altInf[2], altSub));
+
+      m.appendChild(grid);
+
+      /* ── Layer 3: Formula Attribution Strip ── */
+      var fm = el("div", "gm-formula");
+      fm.appendChild(el("span", "gm-flbl", "Rumus"));
+      function addChip(name, val, cls) {
+        var c = el("span", "gm-chip " + (cls || "mut"));
+        c.appendChild(document.createTextNode(name + " "));
+        c.appendChild(el("b", null, val));
+        fm.appendChild(c);
+      }
+      addChip("Grup", sgn(V.maj || 0, 0), fc(V.maj || 0));
+      fm.appendChild(el("span", "gm-op", "+"));
+      addChip("BTC", ar(V.dirBtc || 0), fc(V.dirBtc || 0));
+      fm.appendChild(el("span", "gm-op", "\u2212"));
+      addChip("BTC.D", ar(V.sBtcd || 0), fc(V.sBtcd || 0));
+      fm.appendChild(el("span", "gm-op", "\u2212"));
+      addChip("USDT.D", ar(V.sUsdtd || 0), fc(V.sUsdtd || 0));
+      if (V.dUsdtDominan) {
+        fm.appendChild(el("span", "gm-op", "+"));
+        addChip("dU", sgn(V.dUsdtDominan, 1), V.dUsdtDominan > 0 ? "neg" : "pos");
+      }
+      if (V.dHv) {
+        fm.appendChild(el("span", "gm-op", "+"));
+        addChip("dHv", sgn(V.dHv, 1), V.dHv > 0 ? "pos" : "neg");
+      }
+      var eq = el("span", "gm-eq");
+      eq.appendChild(document.createTextNode("= skor "));
+      eq.appendChild(el("b", null, sgn(scVal, 1)));
+      fm.appendChild(eq);
+      m.appendChild(fm);
+
+      /* ── Layer 4: Full-Width Interactive 48h Regime Ribbon ── */
       (function () {
         var H = DATA.altdir_hist || [];
         if (H.length < 2) return;
-        var W = 210, Hh = 34, pad = 3;
-        var colmap = { long: "var(--up)", short: "var(--dn)", netral: "#8B968F" };
+        var n = H.length;
+        var W = Math.max(300, Math.min(720, Math.round((m.clientWidth || 600) - 24)));
+        var Hh = 54, padX = 8, padY = 7, midY = Hh / 2;
+        var maxAbs = 2;
+        for (var k = 0; k < n; k++) {
+          var a = Math.abs(+H[k].score || 0);
+          if (a > maxAbs) maxAbs = a;
+        }
+        var colmap = { long: "#2DD4A7", short: "#E8877C", netral: "#8B968F" };
+        var box = el("div", "gm-hist");
+        var hh = el("div", "gm-hist-h");
+        hh.appendChild(el("span", null, "Riwayat " + n + " jam"));
+        var cur = el("span", "gm-hist-cur");
+        function fmtPt(pt, prefix) {
+          var dt = new Date(pt.t * 1000);
+          var hhW = String((dt.getUTCHours() + 7) % 24).padStart(2, "0") + ".00 WIB";
+          var b = String(pt.bias || "netral").toUpperCase();
+          var sc = (+pt.score > 0 ? "+" : "") + pt.score;
+          cur.textContent = (prefix || "") + hhW + " · " + b + " (" + sc + ")";
+          cur.className = "gm-hist-cur " + (pt.bias === "long" ? "pos" : pt.bias === "short" ? "neg" : "");
+        }
+        fmtPt(H[n - 1], "Terakhir: ");
+        hh.appendChild(cur);
+        box.appendChild(hh);
+
         var NS = "http://www.w3.org/2000/svg";
         var svg = document.createElementNS(NS, "svg");
+        svg.setAttribute("class", "gm-hist-svg");
         svg.setAttribute("viewBox", "0 0 " + W + " " + Hh);
-        svg.setAttribute("width", W); svg.setAttribute("height", Hh);
-        svg.style.verticalAlign = "middle";
-        var n = H.length;
-        function cx(i) { return pad + i * (W - 2 * pad) / (n - 1); }
-        function cy(sc) { return Hh / 2 - Math.max(-1, Math.min(1, sc / 2)) * (Hh / 2 - pad); }
-        var pts = "", i;
-        for (i = 0; i < n; i++) pts += cx(i).toFixed(1) + "," + cy(H[i].score).toFixed(1) + " ";
-        var pl = document.createElementNS(NS, "polyline");
-        pl.setAttribute("points", pts);
-        pl.setAttribute("fill", "none");
-        pl.setAttribute("stroke", "rgba(139,150,143,.55)");
-        pl.setAttribute("stroke-width", "1.2");
-        svg.appendChild(pl);
-        var base = document.createElementNS(NS, "line");
-        base.setAttribute("x1", pad); base.setAttribute("x2", W - pad);
-        base.setAttribute("y1", Hh / 2); base.setAttribute("y2", Hh / 2);
-        base.setAttribute("stroke", "rgba(139,150,143,.25)");
-        base.setAttribute("stroke-dasharray", "2 3");
-        svg.appendChild(base);
-        for (i = 0; i < n; i++) {
-          var c = document.createElementNS(NS, "circle");
-          c.setAttribute("cx", cx(i).toFixed(1)); c.setAttribute("cy", cy(H[i].score).toFixed(1));
-          c.setAttribute("r", i === n - 1 ? 2.6 : 1.4);
-          c.setAttribute("fill", colmap[H[i].bias] || colmap.netral);
-          var tt = document.createElementNS(NS, "title");
-          var dt = new Date(H[i].t * 1000);
-          tt.textContent = (dt.getUTCHours() + 7) % 24 + ".00 WIB — " + H[i].bias.toUpperCase()
-            + " (skor " + H[i].score + ")";
-          c.appendChild(tt);
-          svg.appendChild(c);
+        svg.setAttribute("role", "img");
+        svg.setAttribute("tabindex", "0");
+        svg.setAttribute("aria-label", "Grafik riwayat arah " + n + " jam terakhir. Gunakan tombol panah kiri atau kanan untuk menelusuri jam.");
+
+        function cx(i) { return padX + i * (W - 2 * padX) / (n - 1); }
+        function cy(sc) {
+          var norm = Math.max(-1, Math.min(1, (+sc || 0) / maxAbs));
+          return midY - norm * (midY - padY);
         }
-        var x = el("div", "dr");
-        x.appendChild(el("span", "l", "riwayat " + n + " jam"));
-        x.appendChild(el("span", "d"));
-        var vs = el("span", "v mut");
-        vs.appendChild(svg);
-        x.appendChild(vs);
-        m.appendChild(x);
+
+        var uid = "gmh" + Math.floor(Math.random() * 1e6);
+        var defs = document.createElementNS(NS, "defs");
+        var cpUp = document.createElementNS(NS, "clipPath"); cpUp.id = uid + "u";
+        var rUp = document.createElementNS(NS, "rect");
+        rUp.setAttribute("x", 0); rUp.setAttribute("y", 0); rUp.setAttribute("width", W); rUp.setAttribute("height", midY);
+        cpUp.appendChild(rUp); defs.appendChild(cpUp);
+        var cpDn = document.createElementNS(NS, "clipPath"); cpDn.id = uid + "d";
+        var rDn = document.createElementNS(NS, "rect");
+        rDn.setAttribute("x", 0); rDn.setAttribute("y", midY); rDn.setAttribute("width", W); rDn.setAttribute("height", Hh - midY);
+        cpDn.appendChild(rDn); defs.appendChild(cpDn);
+        svg.appendChild(defs);
+
+        var pts = [], areaPts = cx(0).toFixed(1) + "," + midY + " ";
+        for (var i = 0; i < n; i++) {
+          var px = cx(i).toFixed(1), py = cy(H[i].score).toFixed(1);
+          pts.push(px + "," + py);
+          areaPts += px + "," + py + " ";
+        }
+        areaPts += cx(n - 1).toFixed(1) + "," + midY;
+
+        var polyUp = document.createElementNS(NS, "polygon");
+        polyUp.setAttribute("points", areaPts);
+        polyUp.setAttribute("fill", "rgba(45,212,167,0.16)");
+        polyUp.setAttribute("clip-path", "url(#" + uid + "u)");
+        svg.appendChild(polyUp);
+
+        var polyDn = document.createElementNS(NS, "polygon");
+        polyDn.setAttribute("points", areaPts);
+        polyDn.setAttribute("fill", "rgba(232,135,124,0.16)");
+        polyDn.setAttribute("clip-path", "url(#" + uid + "d)");
+        svg.appendChild(polyDn);
+
+        var base = document.createElementNS(NS, "line");
+        base.setAttribute("x1", padX); base.setAttribute("x2", W - padX);
+        base.setAttribute("y1", midY); base.setAttribute("y2", midY);
+        base.setAttribute("stroke", "rgba(139,150,143,.28)");
+        base.setAttribute("stroke-dasharray", "3 3");
+        svg.appendChild(base);
+
+        var pl = document.createElementNS(NS, "polyline");
+        pl.setAttribute("points", pts.join(" "));
+        pl.setAttribute("fill", "none");
+        pl.setAttribute("stroke", "rgba(217,226,221,.68)");
+        pl.setAttribute("stroke-width", "1.5");
+        pl.setAttribute("vector-effect", "non-scaling-stroke");
+        svg.appendChild(pl);
+
+        for (i = 0; i < n; i++) {
+          var isLast = i === n - 1;
+          var changed = i === 0 || H[i].bias !== H[i - 1].bias;
+          if (!isLast && !changed) continue;
+          var dot = document.createElementNS(NS, "circle");
+          dot.setAttribute("cx", cx(i).toFixed(1));
+          dot.setAttribute("cy", cy(H[i].score).toFixed(1));
+          dot.setAttribute("r", isLast ? 3.5 : 2.1);
+          dot.setAttribute("fill", colmap[H[i].bias] || colmap.netral);
+          svg.appendChild(dot);
+        }
+
+        var hLine = document.createElementNS(NS, "line");
+        hLine.setAttribute("y1", padY - 2); hLine.setAttribute("y2", Hh - padY + 2);
+        hLine.setAttribute("stroke", "rgba(238,244,241,.35)");
+        hLine.setAttribute("stroke-width", "1");
+        hLine.style.display = "none";
+        svg.appendChild(hLine);
+
+        var hDot = document.createElementNS(NS, "circle");
+        hDot.setAttribute("r", "4");
+        hDot.setAttribute("stroke", "#070B09");
+        hDot.setAttribute("stroke-width", "1.5");
+        hDot.style.display = "none";
+        svg.appendChild(hDot);
+
+        var step = (W - 2 * padX) / Math.max(1, n - 1);
+        var activeIdx = n - 1;
+        function showIdx(idx) {
+          idx = Math.max(0, Math.min(n - 1, idx));
+          activeIdx = idx;
+          var hx = cx(idx).toFixed(1), hy = cy(H[idx].score).toFixed(1);
+          hLine.setAttribute("x1", hx); hLine.setAttribute("x2", hx); hLine.style.display = "";
+          hDot.setAttribute("cx", hx); hDot.setAttribute("cy", hy);
+          hDot.setAttribute("fill", colmap[H[idx].bias] || colmap.netral);
+          hDot.style.display = "";
+          fmtPt(H[idx], "");
+        }
+        function resetIdx() {
+          hLine.style.display = "none";
+          hDot.style.display = "none";
+          activeIdx = n - 1;
+          fmtPt(H[n - 1], "Terakhir: ");
+        }
+        for (i = 0; i < n; i++) {
+          (function (idx) {
+            var hit = document.createElementNS(NS, "rect");
+            hit.setAttribute("class", "gm-hist-hit");
+            hit.setAttribute("x", Math.max(0, cx(idx) - step / 2).toFixed(1));
+            hit.setAttribute("y", 0);
+            hit.setAttribute("width", Math.max(4, step).toFixed(1));
+            hit.setAttribute("height", Hh);
+            hit.addEventListener("mouseenter", function () { showIdx(idx); });
+            hit.addEventListener("touchstart", function () { showIdx(idx); }, { passive: true });
+            svg.appendChild(hit);
+          })(i);
+        }
+        svg.addEventListener("mouseleave", resetIdx);
+        svg.addEventListener("blur", resetIdx);
+        svg.addEventListener("keydown", function (ev) {
+          if (ev.key === "ArrowLeft") { ev.preventDefault(); showIdx(activeIdx - 1); }
+          else if (ev.key === "ArrowRight") { ev.preventDefault(); showIdx(activeIdx + 1); }
+          else if (ev.key === "Escape") { resetIdx(); }
+        });
+
+        box.appendChild(svg);
+        m.appendChild(box);
       })();
-      r("reclaim terakhir",
-        "mayoritas " + sgn(V.maj, 0) + " + BTC " + ar(V.dirBtc)
-        + " − BTC.D " + ar(V.sBtcd || 0) + " − USDT.D " + ar(V.sUsdtd || 0)
-        + " → skor " + sgn(V.scoreRaw != null ? V.scoreRaw : V.score, 1),
-        V.bias === "long" ? "pos" : V.bias === "short" ? "neg" : "mut");
-      /* 21 Sep — momentum BTC 24 jam eksplisit: penyeimbang penalti dominan.
-         Dulu tidak dirinci, jadi BTC naik kencang + dominan bergerak terlihat
-         seperti "SHORT tanpa alasan" di panel. */
-      var btcMom = (V.btc24h != null) ? V.btc24h
-        : (isFinite(bp) ? bp : (A.btc_chg != null ? A.btc_chg : null));
-      if (btcMom != null && isFinite(btcMom))
-        r("momentum BTC", sgn(btcMom, 2) + "% (24 jam)", btcMom > 0 ? "pos" : btcMom < 0 ? "neg" : "mut");
-      /* 15 Okt (permintaan user): catatan panjang dihapus — panel bersih */
     }
-    /* 16 Okt — tombol preview ◀▶ (sekali per render; id-guard) */
     var gw = document.querySelector(".gwrap");
     if (gw) window.__gwrap = gw;
-    if (gw && !document.getElementById("gpv")) {
-      var pv = el("div", "gpv"); pv.id = "gpv";
-      var gl = el("button", "gpb"); gl.type = "button"; gl.textContent = "◀"; gl.title = "kondisi sebelumnya";
-      var gr = el("button", "gpb"); gr.type = "button"; gr.textContent = "▶"; gr.title = "kondisi berikutnya (LIVE→LONG→SHORT→ALTSEASON→CRASH)";
-      PVELbl = el("span", "gplab", PVF ? PVF.status.toUpperCase() : "LIVE");
-      gl.addEventListener("click", function () { pvStep(-1); });
-      gr.addEventListener("click", function () { pvStep(1); });
-      pv.appendChild(gl); pv.appendChild(PVELbl); pv.appendChild(gr);
-      var gnameEl = $("#gname");
-      (gnameEl && gnameEl.parentNode || gw).insertBefore(pv, gnameEl ? gnameEl.nextSibling : gw.firstChild);
-      gw.classList.toggle("pv-on", !!PVF);
-    }
     /* 20 Sep v28: nilai arah dihitung JUGA di engine (dashboard_data →
-       altdir_live, logika rcl identik) dan diterbitkan di data.json.
-       Semua device sekarang mulai dari nilai yang SAMA; device yang bisa
-       mencapai Binance/CoinGecko menyegarkan real-time di atasnya. */
+       altdir_live, logika rcl identik) dan diterbitkan di data.json. */
     var pub = DATA.altdir_live;
     if (pub && (pub.src && (pub.src.btc || pub.src.maj || pub.src.dom))) {
       var V0 = { dirBtc: pub.dirBtc || 0,
@@ -842,8 +1131,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
               degraded: !!pub.degraded, degrade_reason: pub.degrade_reason || "",
               majKosong: !!pub.majKosong, majNote: pub.majNote || "",
               ageBtc: pub.age_btc_s, ageMaj: pub.age_maj_s };
-      /* v33: dominan diambil browser (CoinGecko, cache 15 mnt) — bila gagal,
-         gauge tetap jalan 3 faktor dgn keterangan "tanpa data dominan". */
       domGlobal(function (D) {
         if (D) {
           V0.btcD = D.btcd; V0.sBtcd = D.btcd; V0.btcDNow = D.btcdNow;
