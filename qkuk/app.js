@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261130f";
+  var BUILD = "qkuk-bot-20261130g";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -4790,7 +4790,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (num(c.ke_sl_pct) != null) rinci.push("SL " + num(c.ke_sl_pct).toFixed(2) + "%");
       if (num(c.ke_tp_pct) != null) rinci.push("TP " + num(c.ke_tp_pct).toFixed(2) + "%");
       kanan.appendChild(el("div", "rk-f-rinci", rinci.join(" \u00b7 ") || "\u2014"));
-      if (fRow) kanan.appendChild(_rkSpark(fRow.spark, 120, 26));
+      if (fRow) {
+        var fsp = _rkSpark(fRow.spark, 120, 26);
+        if (fsp) kanan.appendChild(fsp);
+      }
       fm.appendChild(kanan);
       var pul = _rkPulse(focusSym, hrgNilai);
       if (pul) {
@@ -4807,7 +4810,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         : (fRow.status_antre === "Ditolak" || fRow.status_antre === "Dibatalkan")
           ? { t: "TOLAK", cls: "neg" } : { t: "TAHAN", cls: "warn" };
       var fsc = el("div", "rk-f-score");
-      if (skor != null) fsc.appendChild(_rkArc(skor, ambang));
+      if (skor != null) {
+        var farc = _rkArc(skor, ambang);
+        if (farc) fsc.appendChild(farc);
+      }
       var scKanan = el("div", "rk-f-score-k");
       scKanan.appendChild(el("div", "rk-f-score-t", "skor kandidat"));
       scKanan.appendChild(el("div", "rk-f-score-s",
@@ -8950,17 +8956,20 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      beda sendiri"): angkanya kini badge di strip backtest atas, detail
      risetnya di tooltip. */
   function render(first) {
-    /* 22 Nov (permintaan user) — "full agent sekarang": live score admin,
-       picked-by-you, kotak analisis, leaderboard admin & grafik live resolve
-       admin dihapus dari situs. Yang tersisa hanya data engine & bot. */
-    stamp(); gauge(); strip(); bigcaps(); botCard(); botDiag(DATA && DATA.diag);
-    applyPicks();
-    whatif();   // simulasi what-if tetap: sumbernya sinyal engine, bukan pick admin
-    scanNotif();
+    /* 30 Nov — Isolasi tiap modul render supaya bug data 1 panel (mis. botRadar
+       tanpa spark) tak pernah memutus render Gauge, Bubbles, atau Signals. */
+    function _safe(fn) { try { fn(); } catch (e) { console.error("render err:", e); } }
+    _safe(stamp); _safe(gauge); _safe(strip); _safe(bigcaps);
+    _safe(botCard); _safe(function () { botDiag(DATA && DATA.diag); });
+    _safe(applyPicks);
+    _safe(whatif);
+    _safe(scanNotif);
     if (!DATA || !DATA.live) return;
-    var _bsig = bubbleSig();                  // data segar bisa menambah sinyal baru
-    if (first || !bbBodies.length || _bsig !== bbSig) bubbleDraw();
-    rerenderTables();
+    _safe(function () {
+      var _bsig = bubbleSig();
+      if (first || !bbBodies.length || _bsig !== bbSig) bubbleDraw();
+    });
+    _safe(rerenderTables);
   }
   /* 8 Okt — render ulang tabel #s-table sesuai mode (sinyal / watchlist).
      Pemanggil lama "if (wTf) watch(wTf); if (sTf) signals(sTf);" memakai ini. */
