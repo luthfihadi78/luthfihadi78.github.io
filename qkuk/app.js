@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261130e";
+  var BUILD = "qkuk-bot-20261130f";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -7636,13 +7636,45 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      Watchlist juga masuk daftar signal, jadi bubbles wajib mengikutinya.
      Tab mode dihapus; bMode "semua" = sinyal + watchlist. */
   var bMode = "semua", bTf = null;
-  var BB = { up: { glow: "rgba(110,231,183,.32)", edge: "rgba(110,231,183,.85)",
-                   fill: "rgba(110,231,183,.10)", txt: "#8DF0C6" },
-             dn: { glow: "rgba(232,135,124,.30)", edge: "rgba(232,135,124,.85)",
-                   fill: "rgba(232,135,124,.10)", txt: "#F0A99F" },
-             id: { glow: "rgba(216,200,154,.28)", edge: "rgba(216,200,154,.80)",
-                   fill: "rgba(216,200,154,.10)", txt: "#E4D6AE" } };
-  var bbBodies = [];          // badan fisik: {el, x, y, vx, vy, r, ph}
+  var BB = {
+    up: { glow: "rgba(45,212,167,.34)", edge: "rgba(110,231,183,.82)",
+          fill: "rgba(16,84,62,.62)", core: "rgba(7,22,17,.88)",
+          line: "110,231,183", txt: "#B8F8DF" },
+    dn: { glow: "rgba(232,135,124,.32)", edge: "rgba(232,135,124,.82)",
+          fill: "rgba(96,34,30,.62)", core: "rgba(24,10,10,.88)",
+          line: "232,135,124", txt: "#FAD0C9" },
+    id: { glow: "rgba(216,200,154,.28)", edge: "rgba(216,200,154,.76)",
+          fill: "rgba(74,64,40,.56)", core: "rgba(18,16,11,.88)",
+          line: "216,200,154", txt: "#EDE2C2" }
+  };
+  var bbBodies = [];          // badan fisik: {el, inner, x, y, vx, vy, r, drag, sym, res, f1, f2, p1, p2, top}
+  var bbRipples = [];         // gelombang tumbukan/interaksi pada canvas #bb-bg
+  var bbStars = [];           // partikel halus latar panggung
+  var bbPtr = { x: -9999, y: -9999, on: false };
+  var bbReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function bbSpawnRipple(x, y, rgb, maxR) {
+    if (bbReduced || bbRipples.length > 26) return;
+    bbRipples.push({ x: x, y: y, r: 8, maxR: maxR || 72, rgb: rgb || "110,231,183", a: 0.48 });
+  }
+  function bbPaintOrb(body, C, dia, topOrb) {
+    var box = body.inner || body.el;
+    box.style.background = "radial-gradient(circle at 30% 26%, rgba(255,255,255,.18) 0%, "
+      + C.fill + " 44%, " + C.core + " 100%)";
+    box.style.border = "1.5px solid " + C.edge;
+    box.style.boxShadow = "0 6px " + Math.round(dia * .34) + "px rgba(0,0,0,.45)"
+      + ", 0 0 " + Math.round(dia * .28) + "px " + C.glow
+      + ", inset 0 0 " + Math.round(dia * .22) + "px rgba(255,255,255,.07)";
+    box.style.color = C.txt;
+    body.el.style.setProperty("--bb-rim", C.edge);
+    var orb = body.el.querySelector(".bb-orbit");
+    if (topOrb && !orb) {
+      orb = el("span", "bb-orbit");
+      orb.style.animationDuration = (11 + (Math.abs(body.p1 || 0) * 6 % 8)).toFixed(1) + "s";
+      body.el.appendChild(orb);
+    } else if (!topOrb && orb && orb.parentNode) {
+      orb.parentNode.removeChild(orb);
+    }
+  }
   /* ── koin yang diambil admin (live picks): bintang + garis emas di bubble ── */
   var bbPicked = {};
   function bbPickedSync() {
@@ -7689,46 +7721,42 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var plot = $("#bb-plot"); if (!plot) return;
     Array.prototype.forEach.call(plot.children, function (b) {
       var sym = b.dataset && b.dataset.sym; if (!sym) return;
+      var box = b.querySelector(".bb-in") || b;
       var pk = bbPicked[sym], on = !!pk;
-      b.classList.toggle("gerry-side", on && pk.by === "Gerry");   // tone CSS utk pick Gerry
+      b.classList.toggle("gerry-side", on && pk.by === "Gerry");
       b.classList.toggle("picked", on);
-      var st = b.querySelector(".bbstar");
-      if (on && !st) b.appendChild(el("span", "bbstar", "\u2605"));
+      var st = box.querySelector(".bbstar");
+      if (on && !st) box.appendChild(el("span", "bbstar", "\u2605"));
       else if (!on && st && st.parentNode) st.parentNode.removeChild(st);
-      /* 11 Okt — dua label DI DALAM bubble (terlihat semua pengunjung):
-         .bbfix = arah pilihan admin (long hijau / short merah; lama),
-         .bbadmin = SIAPA yang ambil (Qkuk / Gerry) + status pick
-         (Menunggu / Ambil Posisi / Take Profit). */
       var side = on && pk && pk.side ? pk.side : null;
-      var fx = b.querySelector(".bbfix");
+      var fx = box.querySelector(".bbfix");
       if (side) {
-        if (!fx) { fx = el("u", "bbfix " + side, side); fx.dataset.side = side; b.appendChild(fx); }
+        if (!fx) { fx = el("u", "bbfix " + side, side); fx.dataset.side = side; box.appendChild(fx); }
         else if (fx.dataset.side !== side) {
           fx.className = "bbfix " + side; fx.textContent = side; fx.dataset.side = side;
         }
       } else if (fx && fx.parentNode) fx.parentNode.removeChild(fx);
-      var adminEl = b.querySelector(".bbadmin");
+      var adminEl = box.querySelector(".bbadmin");
       if (on && pk) {
         var STT = { menunggu: "Menunggu", entry: "Ambil Posisi", tp: "Take Profit" };
         var txt = (pk.by || "Qkuk") + (pk.side ? " · " + pk.side : "") + " · " + (STT[pk.status] || "Menunggu");
-        /* 12 Okt — prioritas-6: dua admin pilih simbol sama → tampilkan keduanya dgn ⚔ */
         if ((pk.satu || []).length > 1) {
           txt = "\u2694 " + (pk.satu || []).map(function (x) {
             return (x.by || "?") + (x.side ? " " + x.side : "");
           }).join(" \u2694 ") + " \u00b7 " + (STT[pk.status] || "Menunggu");
           b.classList.add("duel");
         } else b.classList.remove("duel");
-        if (!adminEl) { adminEl = el("b", "bbadmin", txt); b.appendChild(adminEl); }
+        if (!adminEl) { adminEl = el("b", "bbadmin", txt); box.appendChild(adminEl); }
         else if (adminEl.textContent !== txt) adminEl.textContent = txt;
       } else if (adminEl && adminEl.parentNode) adminEl.parentNode.removeChild(adminEl);
       if (on) {
-        if (!b.dataset.ob) { b.dataset.ob = b.style.border || ""; b.dataset.os = b.style.boxShadow || ""; }
-        var dia = b.offsetWidth || 40;
-        b.style.border = "2px solid #ffd54f";
-        b.style.boxShadow = "0 0 " + Math.round(dia * .45) + "px rgba(255,213,84,.42)"
-          + ", inset 0 0 " + Math.round(dia * .22) + "px rgba(255,255,255,.06)";
-      } else if (b.dataset.ob) {
-        b.style.border = b.dataset.ob; b.style.boxShadow = b.dataset.os;
+        if (!box.dataset.ob) { box.dataset.ob = box.style.border || ""; box.dataset.os = box.style.boxShadow || ""; }
+        var dia = b.offsetWidth || 44;
+        box.style.border = "2px solid #ffd54f";
+        box.style.boxShadow = "0 0 " + Math.round(dia * .45) + "px rgba(255,213,84,.42)"
+          + ", inset 0 0 " + Math.round(dia * .22) + "px rgba(255,255,255,.08)";
+      } else if (box.dataset.ob) {
+        box.style.border = box.dataset.ob; box.style.boxShadow = box.dataset.os;
       }
     });
   }
@@ -7918,16 +7946,15 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   var bbNMax = 1;                             // fallback skala lama saat Binance tak terjangkau
   var bbFit = 1;                              // skala agar semua bubble muat di panggung
   var bbCompact = false;                      // layar sempit: sembunyikan detail kecil
-  /* ── 7 TINGKAT dikurangi 30% (revisi 19 Sep): 34 → 43 → 57 → 74 → 96 →
-     125 → 162px. Ambil 20/30/40% tetap terpisah jelas. */
+  /* 30 Nov — Panggung lebih luas (680px desktop): 7 tingkat diameter lapang & mudah dibaca */
   var BB_TIERS = [
-    { m: 0,  dia: 34,  lab: "~0%" },
-    { m: 1,  dia: 43,  lab: "±2%" },
-    { m: 3,  dia: 57,  lab: "±5%" },
-    { m: 7,  dia: 74,  lab: "±10%" },
-    { m: 15, dia: 96,  lab: "±20%" },
-    { m: 25, dia: 125, lab: "±30%" },
-    { m: 35, dia: 162, lab: "±40%+" }
+    { m: 0,  dia: 42,  lab: "~0%" },
+    { m: 1,  dia: 54,  lab: "±2%" },
+    { m: 3,  dia: 68,  lab: "±5%" },
+    { m: 7,  dia: 86,  lab: "±10%" },
+    { m: 15, dia: 108, lab: "±20%" },
+    { m: 25, dia: 134, lab: "±30%" },
+    { m: 35, dia: 168, lab: "±40%+" }
   ];
   function bbTier(c) {
     var a = Math.abs(c), t = 0;
@@ -7936,26 +7963,42 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     }
     return t;
   }
-  function bbDia(d) {                         // %24j -> diameter px (tier)
+  function bbDia(d) {
     var c = bb24 ? bubbleChg(d) : null;
     if (c !== null) return BB_TIERS[bbTier(c)].dia;
-    if (!bb24) {                              // offline: pakai skala jumlah engine (perilaku lama)
-      return 34 + Math.min(1, ((d.n || 1) - 1) / Math.max(1, bbNMax - 1)) * 34;
+    if (!bb24) {
+      return 42 + Math.min(1, ((d.n || 1) - 1) / Math.max(1, bbNMax - 1)) * 38;
     }
-    return BB_TIERS[0].dia;                   // sumber OK tapi koin tak terdaftar
+    return BB_TIERS[0].dia;
   }
   function bbFitCalc(list, W, H) {
     var area = 0;
     list.forEach(function (d) { var dia = bbDia(d); area += Math.PI * dia * dia / 4; });
-    var target = Math.max(0, (W - 16) * (H - 16)) * .62;
-    return Math.max(.3, Math.min(1, Math.sqrt(target / Math.max(1, area))));
+    var target = Math.max(0, (W - 28) * (H - 28)) * .56;
+    return Math.max(.38, Math.min(1.08, Math.sqrt(target / Math.max(1, area))));
   }
-  function bbApplyDia(body, dia) {            // tulis ukuran baru ke badan fisik
+  function bbApplyDia(body, dia) {
     body.r = dia / 2;
     body.el.style.width = body.el.style.height = dia.toFixed(1) + "px";
-    var fs = dia > 56 ? 11.5 : dia > 44 ? 10 : 8.5;
+    var fs = dia > 84 ? 13 : dia > 60 ? 11.5 : dia > 46 ? 10 : 8.8;
     body.el.style.fontSize = fs + "px";
-    body.el.classList.toggle("xs", dia < (bbCompact ? 42 : 28));
+    body.el.classList.toggle("xs", dia < (bbCompact ? 42 : 30));
+  }
+  function bbStatUpdate() {
+    var st = $("#bb-stat");
+    if (!st) return;
+    var up = 0, dn = 0, tot = bbBodies.length;
+    bbBodies.forEach(function (b) {
+      if (b.res === "up") up++;
+      else if (b.res === "dn") dn++;
+    });
+    st.innerHTML = "";
+    if (!tot) return;
+    st.appendChild(el("span", "bs-up", up + " naik"));
+    st.appendChild(el("span", "bs-sep", "·"));
+    st.appendChild(el("span", "bs-dn", dn + " turun"));
+    st.appendChild(el("span", "bs-sep", "·"));
+    st.appendChild(el("span", null, tot + " koin"));
   }
   /* ── chip koin teraktif: 6 koin dengan |%24j| terbesar di kanal aktif,
      satu klik = sorot bubble-nya (klik lagi = lepas sorot). Digenerate
@@ -8037,69 +8080,189 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     return (d.ts || "").slice(0, 10) === hariIni;
   }
   function bbStop() { if (bbRaf) { cancelAnimationFrame(bbRaf); bbRaf = null; } }
-  function bbTick() {
+  function bbDrawBg(W, H, nowSec) {
+    var cv = $("#bb-bg");
+    if (!cv) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    var ctx = cv.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    var cx = W / 2, cy = H / 2, maxRad = Math.min(W, H) * 0.46;
+
+    /* 1. Concentric orbital guide rings + quiet crosshair */
+    ctx.save();
+    ctx.strokeStyle = "rgba(110,231,183,0.055)";
+    ctx.lineWidth = 1;
+    [0.34, 0.66, 0.98].forEach(function (k) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, maxRad * k, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.strokeStyle = "rgba(110,231,183,0.035)";
+    ctx.beginPath();
+    ctx.moveTo(cx - maxRad * 1.05, cy); ctx.lineTo(cx + maxRad * 1.05, cy);
+    ctx.moveTo(cx, cy - maxRad * 1.05); ctx.lineTo(cx, cy + maxRad * 1.05);
+    ctx.stroke();
+
+    /* 2. Gentle slow radar sweep wedge */
+    if (!bbReduced) {
+      var ang = (nowSec * 0.24) % (Math.PI * 2);
+      var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxRad * 1.05);
+      grad.addColorStop(0, "rgba(110,231,183,0.00)");
+      grad.addColorStop(0.7, "rgba(110,231,183,0.032)");
+      grad.addColorStop(1, "rgba(110,231,183,0.00)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, maxRad * 1.05, ang, ang + 0.55);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    /* 3. Ambient deep-field micro particles */
+    for (var s = 0; s < bbStars.length; s++) {
+      var st = bbStars[s];
+      var sx = ((st.x * W + (bbReduced ? 0 : nowSec * st.vx)) % W + W) % W;
+      var sy = ((st.y * H + (bbReduced ? 0 : nowSec * st.vy)) % H + H) % H;
+      var al = 0.08 + 0.09 * Math.sin(nowSec * st.tw + st.ph);
+      ctx.fillStyle = "rgba(176,224,205," + al.toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    /* 4. Live constellation filaments between nearby same-direction orbs */
+    var maxLink = Math.min(185, Math.max(125, Math.min(W, H) * 0.28));
+    for (var i = 0; i < bbBodies.length; i++) {
+      var a = bbBodies[i], links = 0;
+      if (a.el.classList.contains("dim")) continue;
+      var rgbA = (BB[a.res] || BB.id).line;
+      for (var j = i + 1; j < bbBodies.length && links < 2; j++) {
+        var b2 = bbBodies[j];
+        if (b2.res !== a.res || b2.el.classList.contains("dim")) continue;
+        var dx = b2.x - a.x, dy = b2.y - a.y;
+        var dist = Math.hypot(dx, dy);
+        if (dist < maxLink && dist > (a.r + b2.r) * 0.85) {
+          var alpha = (1 - dist / maxLink) * 0.22;
+          ctx.strokeStyle = "rgba(" + rgbA + "," + alpha.toFixed(3) + ")";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b2.x, b2.y);
+          ctx.stroke();
+          links++;
+        }
+      }
+    }
+
+    /* 5. Collision & hover shockwave ripples */
+    for (var r = bbRipples.length - 1; r >= 0; r--) {
+      var rp = bbRipples[r];
+      rp.r += 1.65;
+      rp.a *= 0.945;
+      if (rp.r >= rp.maxR || rp.a < 0.015) { bbRipples.splice(r, 1); continue; }
+      ctx.strokeStyle = "rgba(" + rp.rgb + "," + rp.a.toFixed(3) + ")";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function bbTick(tsMs) {
     var plot = $("#bb-plot");
     if (!plot || !bbBodies.length) { bbRaf = null; return; }
     var W = plot.clientWidth, H = plot.clientHeight;
+    var nowSec = (tsMs || performance.now()) * 0.001;
     var i, j, a, b2, dx, dy, dist, min, ov, nx, ny, imp;
+    var cx = W / 2, cy = H / 2;
+    var speedCap = bbReduced ? 0.22 : 0.72;
+
     for (i = 0; i < bbBodies.length; i++) {
       a = bbBodies[i];
-      if (a.drag) continue;                   // yang dipegang tidak digerakkan fisika
-      a.vx += (Math.random() - .5) * .028;    // gaya melayang lembut
-      a.vy += (Math.random() - .5) * .028;    // tanpa gravitasi — targetnya
-      a.vx *= .992; a.vy *= .992;             // distribusi merata, bukan menggumpal
+      if (a.drag) continue;
+      /* Organic harmonic buoyancy (silky wave motion instead of random jitter) */
+      var drift = bbReduced ? 0.004 : 0.016;
+      a.vx += Math.sin(nowSec * a.f1 + a.p1) * drift;
+      a.vy += Math.cos(nowSec * a.f2 + a.p2) * drift;
+      /* Subtle center gravity for top movers so leaders anchor the stage */
+      if (a.top) {
+        a.vx += (cx - a.x) * 0.000055;
+        a.vy += (cy - a.y) * 0.000055;
+      }
+      /* Gentle interactive cursor wake field */
+      if (bbPtr.on && !bbReduced) {
+        var pdx = a.x - bbPtr.x, pdy = a.y - bbPtr.y;
+        var pdist = Math.hypot(pdx, pdy) || 1;
+        var prange = a.r + 74;
+        if (pdist < prange && pdist > a.r * 0.75) {
+          var push = (1 - pdist / prange) * 0.065;
+          a.vx += (pdx / pdist) * push;
+          a.vy += (pdy / pdist) * push;
+        }
+      }
+      a.vx *= 0.986; a.vy *= 0.986;
       var sp = Math.hypot(a.vx, a.vy);
-      if (sp > .55) { a.vx *= .55 / sp; a.vy *= .55 / sp; }
-      // jaga jarak dari dinding: di dekat tepi, dorong balik ke tengah secara halus
-      var cx = W / 2, cy = H / 2;
-      if (a.x < W * .18) a.vx += (W * .18 - a.x) / W * .12;
-      if (a.x > W * .82) a.vx -= (a.x - W * .82) / W * .12;
-      if (a.y < H * .22) a.vy += (H * .22 - a.y) / H * .12;
-      if (a.y > H * .78) a.vy -= (a.y - H * .78) / H * .12;
+      if (sp > speedCap) { a.vx *= speedCap / sp; a.vy *= speedCap / sp; }
+      /* Soft cushion near stage walls */
+      if (a.x < W * .14) a.vx += (W * .14 - a.x) / W * .09;
+      if (a.x > W * .86) a.vx -= (a.x - W * .86) / W * .09;
+      if (a.y < H * .16) a.vy += (H * .16 - a.y) / H * .09;
+      if (a.y > H * .84) a.vy -= (a.y - H * .84) / H * .09;
       a.x += a.vx; a.y += a.vy;
-      if (a.x < a.r) { a.x = a.r; a.vx = Math.abs(a.vx) * .8; }
-      if (a.x > W - a.r) { a.x = W - a.r; a.vx = -Math.abs(a.vx) * .8; }
-      if (a.y < a.r) { a.y = a.r; a.vy = Math.abs(a.vy) * .8; }
-      if (a.y > H - a.r) { a.y = H - a.r; a.vy = -Math.abs(a.vy) * .8; }
+      if (a.x < a.r + 4) { a.x = a.r + 4; a.vx = Math.abs(a.vx) * .78; }
+      if (a.x > W - a.r - 4) { a.x = W - a.r - 4; a.vx = -Math.abs(a.vx) * .78; }
+      if (a.y < a.r + 4) { a.y = a.r + 4; a.vy = Math.abs(a.vy) * .78; }
+      if (a.y > H - a.r - 4) { a.y = H - a.r - 4; a.vy = -Math.abs(a.vy) * .78; }
     }
     for (i = 0; i < bbBodies.length; i++) {
       for (j = i + 1; j < bbBodies.length; j++) {
         a = bbBodies[i]; b2 = bbBodies[j];
         dx = b2.x - a.x; dy = b2.y - a.y;
         dist = Math.hypot(dx, dy) || .01;
-        min = a.r + b2.r;
+        min = a.r + b2.r + 4;  // 4px airy cushion between glass orbs
         if (dist < min) {
           nx = dx / dist; ny = dy / dist;
           ov = (min - dist) / 2;
           if (!a.drag) { a.x -= nx * ov; a.y -= ny * ov; }
           if (!b2.drag) { b2.x += nx * ov; b2.y += ny * ov; }
-          imp = (a.vx - b2.vx) * nx + (a.vy - b2.vy) * ny;   // tumbukan elastis
+          imp = (a.vx - b2.vx) * nx + (a.vy - b2.vy) * ny;
           if (imp > 0) {
-            if (!a.drag) { a.vx -= imp * nx; a.vy -= imp * ny; }
-            if (!b2.drag) { b2.vx += imp * nx; b2.vy += imp * ny; }
+            var bounce = imp * 0.88;
+            if (!a.drag) { a.vx -= bounce * nx; a.vy -= bounce * ny; }
+            if (!b2.drag) { b2.vx += bounce * nx; b2.vy += bounce * ny; }
+            if (imp > 0.34) {
+              bbSpawnRipple(
+                a.x + nx * a.r, a.y + ny * a.r,
+                (BB[a.res] || BB.id).line,
+                Math.min(72, (a.r + b2.r) * 0.72)
+              );
+            }
           }
         }
       }
     }
     for (i = 0; i < bbBodies.length; i++) {
       a = bbBodies[i];
-      a.x = Math.max(a.r, Math.min(W - a.r, a.x));
-      a.y = Math.max(a.r, Math.min(H - a.r, a.y));
-      a.el.style.transform = "translate(" + (a.x - a.r).toFixed(1) + "px," + (a.y - a.r).toFixed(1) + "px)";
+      a.x = Math.max(a.r + 4, Math.min(W - a.r - 4, a.x));
+      a.y = Math.max(a.r + 4, Math.min(H - a.r - 4, a.y));
+      a.el.style.transform = "translate3d(" + (a.x - a.r).toFixed(1) + "px," + (a.y - a.r).toFixed(1) + "px,0)";
     }
+    bbDrawBg(W, H, nowSec);
     bbRaf = requestAnimationFrame(bbTick);
   }
   function bubbleDraw() {
     var plot = $("#bb-plot"), tip = $("#bb-tip");
-    if (!plot) return;   // 8 Okt: section Bubbles dihapus dari index.html — biarkan mati
-    bbStop(); bbBodies = [];
+    if (!plot) return;
+    bbStop(); bbBodies = []; bbRipples = [];
     plot.innerHTML = ""; tip.classList.remove("on");
-    /* 23 Okt — tab "SEMUA" = sinyal entry HARI INI semua engine (set baris
-       = tab SEMUA di Signals); tab lain = sinyal + watchlist seminggu. */
     var tf = bTf && (bTf === "all" || DATA.live[bTf]) ? bTf : "all";
     bTf = tf;
     var rows = bubbleData(bMode, tf);
-    bbSig = bubbleSig();                      // sidik jari untuk deteksi perubahan
+    bbSig = bubbleSig();
     var tabsEl = $("#b-tabs");
     if (tabsEl) {
       tabsEl.innerHTML = "";
@@ -8120,12 +8283,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     }
     if (!rows.length) {
       plot.appendChild(el("div", "empty", tf === "all" ? "Belum ada sinyal entry hari ini di semua engine." : kosong(tf, "sinyal")));
+      bbStatUpdate();
       return;
     }
     var nMax = Math.max.apply(null, rows.map(function (d) { return d.n || 1; }));
     bbNMax = nMax;
-    // koin unik diposisikan sekali; koin yang muncul berulang membesarkan
-    // gelembungnya, bukan menggandakannya (satu koin = satu gelembung).
     var uniq = {};
     rows.forEach(function (d) {
       var u = uniq[d.sym];
@@ -8139,101 +8301,147 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     });
     var list = Object.keys(uniq).map(function (k) { return uniq[k]; });
     if (plot.clientWidth <= 700) {
-      var needH = Math.round(Math.sqrt(list.length) * 62);
-      plot.style.height = Math.max(380, Math.min(760, needH)) + "px";
+      var needH = Math.round(Math.sqrt(list.length) * 76);
+      plot.style.height = Math.max(540, Math.min(860, needH)) + "px";
     } else {
       plot.style.height = "";
     }
-    var W = plot.clientWidth || 900, H = plot.clientHeight || 480;
+    var W = plot.clientWidth || 1080, H = plot.clientHeight || 680;
     bbCompact = W <= 700;
     bbFit = bbFitCalc(list, W, H);
-    list.sort(function (a, b) {                 // besar dulu; tie → |%| asli menentukan
+
+    /* Background atmospheric radar/constellation canvas */
+    var bgCv = document.createElement("canvas");
+    bgCv.id = "bb-bg"; bgCv.setAttribute("aria-hidden", "true");
+    plot.appendChild(bgCv);
+    if (!bbStars.length) {
+      for (var si = 0; si < 28; si++) {
+        bbStars.push({
+          x: (Math.sin(si * 78.233) * 43758.5453) % 1,
+          y: (Math.sin(si * 12.9898) * 19341.123) % 1,
+          r: 0.7 + (si % 3) * 0.45,
+          vx: ((si % 5) - 2) * 1.4,
+          vy: (((si + 2) % 5) - 2) * 1.1,
+          tw: 0.6 + (si % 4) * 0.35,
+          ph: si * 0.9
+        });
+      }
+    }
+    if (!plot.dataset.ptrBound) {
+      plot.dataset.ptrBound = "1";
+      plot.addEventListener("mousemove", function (ev) {
+        var rc = plot.getBoundingClientRect();
+        bbPtr.x = ev.clientX - rc.left; bbPtr.y = ev.clientY - rc.top; bbPtr.on = true;
+      });
+      plot.addEventListener("mouseleave", function () { bbPtr.on = false; });
+    }
+    var scBtn = $("#bb-scatter");
+    if (scBtn && !scBtn.dataset.bound) {
+      scBtn.dataset.bound = "1";
+      scBtn.addEventListener("click", function () {
+        var pl = $("#bb-plot");
+        var cx0 = (pl ? pl.clientWidth : 900) / 2, cy0 = (pl ? pl.clientHeight : 680) / 2;
+        bbSpawnRipple(cx0, cy0, "110,231,183", Math.min(cx0, cy0) * 0.95);
+        bbBodies.forEach(function (b) {
+          if (b.drag) return;
+          var ang = Math.random() * Math.PI * 2;
+          var mag = 1.6 + Math.random() * 1.8;
+          b.vx = Math.cos(ang) * mag;
+          b.vy = Math.sin(ang) * mag;
+        });
+      });
+    }
+
+    list.sort(function (a, b) {
       var ca = bb24 ? bubbleChg(a) : null, cb = bb24 ? bubbleChg(b) : null;
       return bbDia(b) - bbDia(a)
         || Math.abs(cb == null ? 0 : cb) - Math.abs(ca == null ? 0 : ca);
-    });  // → z stabil & bola panas selalu milik mover % tertinggi
+    });
     var placed = [];
-    /* ── permintaan 19 Sep: mover terbesar di tengah panggung supaya
-       langsung mencolok. Sel grid yang dekat tengah dicadangkan (tidak
-       dipakai koin lain), 3 terbesar diletakkan segitiga golden-angle
-       mengelilingi pusat; sisanya disebar ke sel luar seperti sebelumnya. */
-    var cols = Math.max(1, Math.floor(W / 90)), rowsN = Math.max(1, Math.floor(H / 90));
+    var cols = Math.max(1, Math.floor(W / 100)), rowsN = Math.max(1, Math.floor(H / 100));
     var cells = [];
     for (var ci = 0; ci < cols; ci++) for (var cj = 0; cj < rowsN; cj++)
       cells.push({ gx: (ci + .5) / cols, gy: (cj + .5) / rowsN });
-    var ccx = W / 2, ccy = H / 2, keep = Math.min(W, H) * .16;   // zona pusat kosong
+    var ccx = W / 2, ccy = H / 2, keep = Math.min(W, H) * .18;
     var outer = cells.filter(function (c) { return Math.hypot(c.gx * W - ccx, c.gy * H - ccy) > keep; });
     var slots = outer.length >= Math.max(0, list.length - 3) ? outer : cells;
     var TOPN = Math.min(3, list.length);
     list.forEach(function (d, li) {
-      var base = bbDia(d) * bbFit;                            // diameter dari %24j live (cache 60 dtk)
+      var base = bbDia(d) * bbFit;
       var r = base / 2;
       var x, y;
       if (li < TOPN) {
-        /* pusat panggung: #1 tepat di tengah, #2 & #3 mengapit golden-angle */
-        var ang = li * 2.39996 + .35, rad = li === 0 ? 0 : Math.min(W, H) * .09;
+        var ang = li * 2.39996 + .35, rad = li === 0 ? 0 : Math.min(W, H) * .11;
         x = ccx + Math.cos(ang) * rad;
         y = ccy + Math.sin(ang) * rad;
       } else {
         var c = slots[(li - TOPN) % slots.length];
-        x = c.gx * W + (Math.random() - .5) * 24;
-        y = c.gy * H + (Math.random() - .5) * 24;
+        x = c.gx * W + (Math.random() - .5) * 32;
+        y = c.gy * H + (Math.random() - .5) * 32;
       }
-      x = Math.max(r + 4, Math.min(W - r - 4, x));
-      y = Math.max(r + 4, Math.min(H - r - 4, y));
+      x = Math.max(r + 6, Math.min(W - r - 6, x));
+      y = Math.max(r + 6, Math.min(H - r - 6, y));
       var tries = 0, ok = false;
-      while (tries++ < 40 && !ok) {
-        ok = placed.every(function (p) { return Math.hypot(p.x - x, p.y - y) > (p.r + r) * 1.02; });
+      while (tries++ < 48 && !ok) {
+        ok = placed.every(function (p) { return Math.hypot(p.x - x, p.y - y) > (p.r + r + 5); });
         if (!ok) {
-          x = r + 4 + Math.random() * Math.max(1, W - 2 * (r + 4));
-          y = r + 4 + Math.random() * Math.max(1, H - 2 * (r + 4));
+          x = r + 6 + Math.random() * Math.max(1, W - 2 * (r + 6));
+          y = r + 6 + Math.random() * Math.max(1, H - 2 * (r + 6));
         }
       }
       placed.push({ x: x, y: y, r: r });
-      d._x = x; d._y = y; d._r = r; d._dia = base;   // _top tidak dipakai lagi (api dihapus)
+      d._x = x; d._y = y; d._r = r; d._dia = base; d._rank = li;
     });
-    var tsTerbaru = rows.length ? rows[0].ts : "";   // sinyal terbaru → animasi ping
-    list.forEach(function (d) {
+    var tsTerbaru = rows.length ? rows[0].ts : "";
+    list.forEach(function (d, idx) {
       var res = bubbleRes(d);
       var C = BB[res];
       var b = el("div", "bb" + (tsTerbaru && d.ts === tsTerbaru ? " baru" : ""));
       b.style.width = b.style.height = d._dia.toFixed(1) + "px";
-      b.style.background = "radial-gradient(circle at 32% 26%, rgba(255,255,255,.20), "
-        + C.fill + " 46%, rgba(255,255,255,.03) 100%)";
-      b.style.border = "1px solid " + C.edge;
-      b.style.boxShadow = "0 0 " + Math.round(d._dia * .3) + "px " + C.glow
-        + ", inset 0 0 " + Math.round(d._dia * .22) + "px rgba(255,255,255,.06)";
-      b.style.color = C.txt;
-      var fs = d._dia > 56 ? 11.5 : d._dia > 44 ? 10 : 8.5;
+      var fs = d._dia > 84 ? 13 : d._dia > 60 ? 11.5 : d._dia > 46 ? 10 : 8.8;
       b.style.fontSize = fs + "px";
-      b.dataset.sym = d.sym;                    // dipakai sorot pencarian & resize
-      b.classList.toggle("xs", d._dia < (bbCompact ? 42 : 28));
+      b.dataset.sym = d.sym;
+      b.classList.toggle("xs", d._dia < (bbCompact ? 42 : 30));
+
+      var inner = el("div", "bb-in");
+      inner.style.animationDelay = Math.min(480, idx * 18) + "ms";
+      var nm = d.sym.replace(/USDT$/, "");
+      inner.appendChild(el("b", null, nm));
+      var tag = el("em", "bb-tag");
+      var edot = el("span", "bb-edot");
+      edot.style.background = COLOR[d.tf] || "#6EE7B7";
+      tag.appendChild(edot);
+      tag.appendChild(document.createTextNode(d.tf.toUpperCase() + (d.jenis === "watch" ? " W" : "")));
+      inner.appendChild(tag);
+      var chg = bubbleChg(d);
+      inner.appendChild(el("i", "bb-pct",
+        chg === null ? "n/a" : (chg > 0 ? "+" : "") + chg.toFixed(2) + "%"));
+      b.appendChild(inner);
+
       if (bubbleAura(d)) {
         var au = el("span", "aura");
-        au.style.background = "radial-gradient(circle, " + C.glow + " 0%, transparent 70%)";
-        au.style.animationDelay = (Math.random() * 1200).toFixed(0) + "ms";
+        au.style.background = "radial-gradient(circle, " + C.glow + " 0%, transparent 72%)";
+        au.style.animationDelay = (Math.random() * 1400).toFixed(0) + "ms";
         b.appendChild(au);
       }
-      /* aura bola panas dihapus (revisi 19 Sep) — kanvas bersih tanpa api */
-      var nm = d.sym.replace(/USDT$/, "");
-      b.appendChild(el("b", null, nm));
-      b.appendChild(el("em", "bb-tag", d.tf.toUpperCase() + (d.jenis === "watch" ? " W" : "")));
-      var chg = bubbleChg(d);
-      b.appendChild(el("i", null,
-        chg === null ? "n/a" : (chg > 0 ? "+" : "") + chg.toFixed(2) + "%"));
+
+      var isTop = d._rank < 3 || (chg !== null && Math.abs(chg) >= 7);
+      var body = {
+        el: b, inner: inner, x: d._x, y: d._y,
+        vx: (Math.random() - .5) * .36, vy: (Math.random() - .5) * .36,
+        r: d._r, drag: false, sym: d.sym, res: res, top: d._rank < 3,
+        f1: 0.42 + (idx % 7) * 0.09, f2: 0.37 + ((idx + 3) % 7) * 0.08,
+        p1: idx * 1.13, p2: idx * 0.79
+      };
+      bbPaintOrb(body, C, d._dia, isTop);
       plot.appendChild(b);
-      var body = { el: b, x: d._x, y: d._y, vx: (Math.random() - .5) * .3,
-        vy: (Math.random() - .5) * .3, r: d._r, drag: false, sym: d.sym };
       bbBodies.push(body);
-      /* ── drag: tekan-tahan, mouse & sentuh ──
-         Lepas setelah MENGESER = tidak membuka apa pun (user cuma ingin
-         geser). TradingView hanya terbuka kalau gelembung DITEKAN SAJA
-         (total geseran < 6px) — jadi hold-and-drag aman dari buka-tab
-         tak sengaja. */
+
       function grab(ev) {
         body.drag = true; b.classList.add("drag");
         plot.classList.add("dragging");
         tip.classList.remove("on");
+        bbSpawnRipple(body.x, body.y, (BB[body.res] || BB.id).line, body.r * 1.85);
         var pt = ev.touches ? ev.touches[0] : ev;
         var lx = pt.clientX, ly = pt.clientY, movedPx = 0;
         function move(e2) {
@@ -8241,10 +8449,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           var vx = (p2.clientX - lx), vy = (p2.clientY - ly);
           movedPx += Math.hypot(vx, vy);
           lx = p2.clientX; ly = p2.clientY;
-          body.x = Math.max(body.r, Math.min(plot.clientWidth - body.r, body.x + vx));
-          body.y = Math.max(body.r, Math.min(plot.clientHeight - body.r, body.y + vy));
-          body.vx = Math.max(-2, Math.min(2, vx * .35));      // lempar saat dilepas
-          body.vy = Math.max(-2, Math.min(2, vy * .35));
+          body.x = Math.max(body.r + 4, Math.min(plot.clientWidth - body.r - 4, body.x + vx));
+          body.y = Math.max(body.r + 4, Math.min(plot.clientHeight - body.r - 4, body.y + vy));
+          body.vx = Math.max(-2.6, Math.min(2.6, vx * .38));
+          body.vy = Math.max(-2.6, Math.min(2.6, vy * .38));
           e2.preventDefault();
         }
         function up() {
@@ -8254,9 +8462,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           window.removeEventListener("mouseup", up);
           window.removeEventListener("touchmove", move);
           window.removeEventListener("touchend", up);
-          /* bubble yang sedang DISOROT pencarian langsung buka TradingView
-             walau sempat digeser (permintaan 19 Sep); sorotan dibersihkan
-             kalau tab-nya benar-benar terbuka. Tap biasa: aturan lama (<6px). */
           var tersorot = b.classList.contains("hit");
           if (movedPx < 6 || tersorot) {
             var w = null;
@@ -8275,13 +8480,19 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       }
       b.addEventListener("mousedown", grab);
       b.addEventListener("touchstart", grab, { passive: false });
-      /* tooltip detail engine */
-      b.addEventListener("mouseenter", function (ev) {
+
+      /* Tooltip detail engine (v2) */
+      b.addEventListener("mouseenter", function () {
         if (body.drag) return;
+        bbSpawnRipple(body.x, body.y, (BB[body.res] || BB.id).line, body.r * 1.65);
         tip.innerHTML = "";
-        var hd = el("div", "hd", nm + " · " + (d.dir || "").toUpperCase() + " · "
-          + ((d.egn || d.tf) + " · " + (d.tf || "").toUpperCase())
-          + (d.jenis === "watch" ? " · WATCHLIST" : ""));
+        var hd = el("div", "hd");
+        hd.appendChild(el("span", null, nm + " · " + ((d.egn || d.tf).toUpperCase())
+          + (d.jenis === "watch" ? " · WL" : "")));
+        if (d.dir) {
+          var sd = String(d.dir).toLowerCase();
+          hd.appendChild(el("span", "tside " + (sd === "long" ? "long" : "short"), sd.toUpperCase()));
+        }
         tip.appendChild(hd);
         var t = el("div", "t");
         function rw(l, v2, cls) {
@@ -8292,13 +8503,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         rw("24h", c24 === null ? "no data" : (c24 > 0 ? "+" : "") + c24.toFixed(2) + "%",
            c24 === null ? "" : c24 > 0 ? "pos" : c24 < 0 ? "neg" : "");
         rw("time", d.ts || "—");
-        {
-          rw("entry", fp(d.e)); rw("stop", fp(d.s)); rw("target", fp(d.t));
-          rw("stop width", num(d.slp) === null ? "—" : num(d.slp).toFixed(2) + "%");
-          var rr = (d.st === "fired") ? null : num(d.r);
-          rw("result", rr === null ? "open" : sgn(rr, 2) + "R",
-             rr === null ? "" : rr > 0 ? "pos" : "neg");
-        }
+        rw("entry", fp(d.e)); rw("stop", fp(d.s)); rw("target", fp(d.t));
+        rw("stop width", num(d.slp) === null ? "—" : num(d.slp).toFixed(2) + "%");
+        var rr = (d.st === "fired") ? null : num(d.r);
+        rw("result", rr === null ? "open" : sgn(rr, 2) + "R",
+           rr === null ? "" : rr > 0 ? "pos" : "neg");
         rw("seen", String(d.n || 1) + "x · " + (d.tf || "").toUpperCase());
         tip.appendChild(t);
         tip.classList.add("on");
@@ -8306,38 +8515,37 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       b.addEventListener("mousemove", function (ev) {
         if (body.drag) { tip.classList.remove("on"); return; }
         var rc = plot.getBoundingClientRect();
-        var tx = ev.clientX - rc.left + 14, ty = ev.clientY - rc.top + 14;
-        if (tx + 260 > rc.width) tx = ev.clientX - rc.left - 264;
-        if (ty + 150 > rc.height) ty = Math.max(4, ty - 160);
+        var tx = ev.clientX - rc.left + 16, ty = ev.clientY - rc.top + 16;
+        if (tx + 272 > rc.width) tx = ev.clientX - rc.left - 278;
+        if (ty + 175 > rc.height) ty = Math.max(6, ty - 180);
         tip.style.left = tx.toFixed(0) + "px"; tip.style.top = ty.toFixed(0) + "px";
       });
       b.addEventListener("mouseleave", function () { tip.classList.remove("on"); });
     });
+    bbStatUpdate();
     bbRaf = requestAnimationFrame(bbTick);
-    bbChips();                    // placeholder chip langsung tampil;
-    bbPickedMark();               // tanda admin untuk render awal (kalau picks sudah ada)
-                                  // digenerate ulang saat %24j tiba
-    bbSorot();                    // pertahankan sorotan saat data/tab berubah
-    bbLoad24(function () {        // angka %24j datang belakangan — pasang saat tiba
+    bbChips();
+    bbPickedMark();
+    bbSorot();
+    bbLoad24(function () {
       if (!DATA) return;
       bbFit = bbFitCalc(list, plot.clientWidth || W, plot.clientHeight || H);
       bbBodies.forEach(function (body) {
         var d2 = list.filter(function (q) { return q.sym === body.sym; })[0];
-        if (!d2) return;        var res = bubbleRes(d2), C = BB[res];
-        bbApplyDia(body, bbDia(d2) * bbFit);     // ukuran mengikuti %24j yang baru tiba
-        body.el.classList.remove("hot");         // api dihapus — tidak ada status hot lagi
-        body.el.style.background = "radial-gradient(circle at 32% 26%, rgba(255,255,255,.20), "
-          + C.fill + " 46%, rgba(255,255,255,.03) 100%)";
-        body.el.style.border = "1px solid " + C.edge;
-        body.el.style.boxShadow = "0 0 " + Math.round(body.r * 2 * .3) + "px " + C.glow
-          + ", inset 0 0 " + Math.round(body.r * 2 * .22) + "px rgba(255,255,255,.06)";
-        body.el.style.color = C.txt;
+        if (!d2) return;
+        var res = bubbleRes(d2), C = BB[res];
+        body.res = res;
+        var dia = bbDia(d2) * bbFit;
+        bbApplyDia(body, dia);
         var chg = bubbleChg(d2);
-        var iEl = body.el.querySelector("i");
+        var isTop = body.top || (chg !== null && Math.abs(chg) >= 7);
+        bbPaintOrb(body, C, dia, isTop);
+        var iEl = body.el.querySelector("i.bb-pct");
         if (iEl && chg !== null)
           iEl.textContent = (chg > 0 ? "+" : "") + chg.toFixed(2) + "%";
       });
-      bbPickedMark();           // border di-reset saat %24j tiba — tanda admin dipasang ulang
+      bbStatUpdate();
+      bbPickedMark();
     });
   }
 

@@ -516,58 +516,103 @@ svg.ch .z{stroke:var(--line-2);stroke-width:1;stroke-dasharray:3 4}
    melayang. Isi gelembung = perubahan harga 24 jam dari Binance (bukan
    hasil R). Warna: hijau naik, merah turun, kuning = koin engine yang
    tidak ditemukan di ticker 24 jam. Aura api = status koin di engine. */
+/* ── 30 Nov — Bubbles v2: panggung lebih tinggi/luas + orbital glass telemetry ── */
 .bb-stage{position:relative;background:var(--s1);border:1px solid var(--line);
-  border-radius:var(--r);padding:16px;overflow:hidden}
-.bb-bar{display:flex;align-items:center;margin-bottom:12px}
-.bb-legend{margin-left:auto;display:flex;gap:12px;flex-wrap:wrap}
-.bb-legend span{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:var(--fg-3)}
-.bb-legend i{width:10px;height:10px;border-radius:999px;display:inline-block}
-.bb-plot{position:relative;height:480px;overflow:hidden;touch-action:none;
-  cursor:grab}
+  border-radius:12px;padding:18px;overflow:hidden}
+.bb-bar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.bb-legend{display:flex;gap:12px;flex-wrap:wrap;margin-right:auto}
+.bb-legend span{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;color:var(--fg-3)}
+.bb-legend i{width:9px;height:9px;border-radius:999px;display:inline-block}
+.bb-stat{display:inline-flex;align-items:center;gap:8px;font-size:11px;
+  font-variant-numeric:tabular-nums;color:var(--fg-2);background:var(--s2);
+  border:1px solid var(--line);border-radius:6px;padding:4px 9px;white-space:nowrap}
+.bb-stat:empty{display:none}
+.bb-stat .bs-up{color:var(--up);font-weight:600}
+.bb-stat .bs-dn{color:var(--dn);font-weight:600}
+.bb-stat .bs-sep{color:var(--fg-3)}
+.bb-act{font:500 10.5px/1.2 var(--mono);color:var(--fg-2);background:var(--s2);
+  border:1px solid var(--line-2);border-radius:6px;padding:5px 10px;cursor:pointer;
+  transition:border-color .16s ease,color .16s ease,background-color .16s ease;white-space:nowrap}
+.bb-act:hover{border-color:var(--ac);color:var(--fg);background:var(--s3)}
+.bb-act:active{transform:scale(.96)}
+
+/* Panggung lebih tinggi & luas (desktop 680px, tablet 580px, mobile 540px+) */
+.bb-plot{position:relative;height:680px;overflow:hidden;touch-action:none;cursor:grab;
+  border-radius:10px;border:1px solid var(--line);
+  background:radial-gradient(ellipse 84% 76% at 50% 48%,rgba(16,28,22,.92) 0%,#070B09 100%)}
 .bb-plot.dragging{cursor:grabbing}
-@media(max-width:700px){.bb-plot{height:380px}}
-.bb{position:absolute;left:0;top:0;border-radius:999px;cursor:grab;
-  user-select:none;-webkit-user-select:none;touch-action:none;text-align:center;
+@media(max-width:960px){.bb-plot{height:580px}}
+@media(max-width:700px){.bb-plot{height:540px}}
+#bb-bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;display:block}
+
+/* Outer .bb = physics GPU transform; inner .bb-in = glass orb, hover scale, spawn spring */
+.bb{position:absolute;left:0;top:0;z-index:2;border-radius:999px;cursor:grab;
+  user-select:none;-webkit-user-select:none;touch-action:none;
+  will-change:transform;transition:opacity .24s ease,filter .24s ease}
+.bb:hover{z-index:24}
+.bb.drag{cursor:grabbing;z-index:32}
+.bb-in{position:relative;width:100%;height:100%;border-radius:999px;text-align:center;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:1px;font-variant-numeric:tabular-nums;line-height:1.12;
-  will-change:transform}
-.bb.drag{cursor:grabbing;z-index:30}
-.bb b{font-weight:600;letter-spacing:.02em;white-space:nowrap;overflow:hidden;
-  max-width:92%;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.45);
+  gap:2px;font-variant-numeric:tabular-nums;line-height:1.1;overflow:hidden;
+  transition:transform .24s cubic-bezier(.22,1,.36,1),box-shadow .24s ease,border-color .24s ease;
+  animation:bbspawn .52s cubic-bezier(.18,1.25,.35,1) both}
+.bb:hover .bb-in{transform:scale(1.09)}
+.bb.drag .bb-in{transform:scale(1.13)}
+@keyframes bbspawn{
+  from{opacity:0;transform:scale(.42)}
+  to{opacity:1;transform:scale(1)}}
+/* Specular glass crescent sheen */
+.bb-in::before{content:"";position:absolute;inset:2px 14% 56% 14%;border-radius:999px;
+  pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,0) 100%)}
+.bb b{position:relative;z-index:1;font-weight:600;letter-spacing:.015em;white-space:nowrap;
+  overflow:hidden;max-width:90%;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.65);
   text-overflow:ellipsis}
-.bb i{font-style:normal;font-weight:700;pointer-events:none;
-  text-shadow:0 1px 2px rgba(0,0,0,.45)}
-/* aura api: koin yang sedang ADA di catatan engine hari ini */
-.bb .aura{position:absolute;inset:-3px;border-radius:999px;pointer-events:none;
-  opacity:.5;filter:blur(3px);z-index:-1;
-  animation:bbflick 1.6s ease-in-out infinite alternate}
-@keyframes bbflick{from{opacity:.34;transform:scale(.985)}
-  to{opacity:.62;transform:scale(1.025)}}
-@media(prefers-reduced-motion:reduce){.bb .aura{animation:none;opacity:.4}}
-/* 15 Okt — tag engine di dalam bubble + animasi bubble baru (pop + ring ping) */
-.bb em.bb-tag{font-style:normal;font-weight:700;pointer-events:none;
-  font-size:7.5px;letter-spacing:.08em;opacity:.85;text-shadow:0 1px 2px rgba(0,0,0,.5)}
-.bb.xs i,.bb.xs em.bb-tag,.bb.xs .bbstar,.bb.xs .bbfix,.bb.xs .bbadmin{display:none}
-.bb.xs b{max-width:96%}
-/* ⚠ .bb diposisikan via inline transform (fisika) — animasi masuk HARUS
-   tanpa transform, cukup fade + filter, supaya tak menimpa translate */
-.bb.baru{animation:bbpop .55s cubic-bezier(.2,1.6,.4,1) both}
-@keyframes bbpop{from{opacity:0;filter:brightness(1.8)}
-  60%{opacity:1;filter:brightness(1.25)}to{opacity:1;filter:none}}
+.bb i.bb-pct{position:relative;z-index:1;font-style:normal;font-weight:700;pointer-events:none;
+  text-shadow:0 1px 3px rgba(0,0,0,.65)}
+/* Rotating orbital ring for top movers */
+.bb-orbit{position:absolute;inset:-5px;border-radius:999px;pointer-events:none;z-index:-1;
+  border:1.5px dashed var(--bb-rim,rgba(110,231,183,.55));opacity:.6;
+  animation:bbspin 14s linear infinite}
+@keyframes bbspin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+/* Aura lembut untuk koin aktif engine hari ini */
+.bb .aura{position:absolute;inset:-6px;border-radius:999px;pointer-events:none;
+  opacity:.42;filter:blur(5px);z-index:-2;
+  animation:bbflick 2.4s ease-in-out infinite alternate}
+@keyframes bbflick{from{opacity:.24;transform:scale(.96)}
+  to{opacity:.52;transform:scale(1.05)}}
+/* Tag engine dengan titik warna engine */
+.bb em.bb-tag{position:relative;z-index:1;display:inline-flex;align-items:center;gap:3px;
+  font-style:normal;font-weight:600;pointer-events:none;
+  font-size:8px;letter-spacing:.06em;opacity:.88;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.bb em.bb-tag span.bb-edot{width:4.5px;height:4.5px;border-radius:999px;display:inline-block;flex:none}
+.bb.xs i.bb-pct,.bb.xs em.bb-tag,.bb.xs .bbstar,.bb.xs .bbfix,.bb.xs .bbadmin{display:none}
+.bb.xs b{max-width:94%}
+/* Sinyal terbaru: ring ping mengembang bersih */
 .bb.baru::after{content:"";position:absolute;inset:-4px;border-radius:999px;
-  pointer-events:none;border:2px solid rgba(255,255,255,.75);
-  animation:bbping 1.5s ease-out 3}
-@keyframes bbping{from{transform:scale(.9);opacity:.9}
-  to{transform:scale(1.75);opacity:0}}
-@media(prefers-reduced-motion:reduce){.bb.baru,.bb.baru::after{animation:none}}
-.bb-tip{position:absolute;z-index:40;pointer-events:none;opacity:0;transition:opacity .15s;
-  background:var(--s3);border:1px solid var(--line-2);border-radius:6px;
-  padding:10px 12px;font-size:11px;min-width:200px;max-width:250px;color:var(--fg-2);
-  box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  pointer-events:none;border:2px solid rgba(255,255,255,.78);
+  animation:bbping 1.6s ease-out 3}
+@keyframes bbping{from{transform:scale(.92);opacity:.9}
+  to{transform:scale(1.65);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  .bb-in,.bb .aura,.bb-orbit,.bb.baru::after{animation:none}
+  .bb .aura{opacity:.3}}
+.bb-tip{position:absolute;z-index:45;pointer-events:none;opacity:0;
+  transition:opacity .16s ease,transform .16s ease;
+  background:rgba(12,19,16,.95);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border:1px solid var(--line-2);border-radius:8px;
+  padding:11px 13px;font-size:11px;min-width:216px;max-width:268px;color:var(--fg-2);
+  box-shadow:0 10px 30px rgba(0,0,0,.55)}
 .bb-tip.on{opacity:1}
-.bb-tip .hd{font-weight:700;color:var(--fg);margin-bottom:7px;letter-spacing:.02em}
-.bb-tip .t{display:grid;grid-template-columns:auto 1fr auto;gap:6px;font-size:11px}
-.bb-tip .t .l{color:var(--fg-3);font-size:10px;letter-spacing:.05em;text-transform:uppercase}
+.bb-tip .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-weight:600;color:var(--fg);margin-bottom:8px;padding-bottom:6px;
+  border-bottom:1px solid var(--line);letter-spacing:.01em}
+.bb-tip .hd .tside{font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:4px;letter-spacing:.06em}
+.bb-tip .hd .tside.long{color:var(--up);background:var(--up-w)}
+.bb-tip .hd .tside.short{color:var(--dn);background:var(--dn-w)}
+.bb-tip .t{display:grid;grid-template-columns:auto 1fr auto;gap:5px 8px;font-size:11px;
+  font-variant-numeric:tabular-nums}
+.bb-tip .t .l{color:var(--fg-3);font-size:10.5px}
 .bb-tip .t .d{border-bottom:1px dotted var(--line-2);transform:translateY(-3px)}
 .bb-tip .t .v{font-weight:600;white-space:nowrap;text-align:right}
 
@@ -672,9 +717,9 @@ td.dim{color:var(--line-2)}
 /* ── v6: highlight pencarian, sorot bubble, filter side, ukuran %24j ── */
 .hlmark{background:var(--gold-w);color:var(--gold);border-radius:3px;padding:0 1px}
 .s-tools select{min-width:110px}
-#b-q{background:var(--s1);border:1px solid var(--line-2);color:var(--fg);
-  font:11px/1 var(--mono);padding:6px 10px;border-radius:var(--r);width:190px;
-  margin-left:14px}
+#b-q{background:var(--s2);border:1px solid var(--line-2);color:var(--fg);
+  font:11px/1.2 var(--mono);padding:6px 10px;border-radius:6px;width:190px;
+  margin-left:0}
 #b-q::placeholder{color:var(--fg-3)}
 #b-q:focus{outline:none;border-color:var(--ac)}
 .bb-found{font-size:10px;color:var(--fg-3);margin-left:8px;white-space:nowrap}
@@ -1596,7 +1641,7 @@ body.mode-dinamis .tab{padding:4px 8px;font-size:10px}
 body.mode-dinamis h2{font-size:12px}
 body.mode-dinamis .ak-grid{grid-template-columns:1fr}
 /* bubble: kanvas lebih pendek di HP supaya layar tetap utk daftar kanal */
-body.mode-dinamis .bb-plot{height:330px}
+body.mode-dinamis .bb-plot{height:520px}
 body.mode-desktop{font-size:inherit}
 body.mode-desktop .tchip{display:block}
 @media(pointer:fine){body.mode-desktop .tchip{display:none}}
