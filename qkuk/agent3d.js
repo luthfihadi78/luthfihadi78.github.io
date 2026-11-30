@@ -43,6 +43,17 @@
     { id: "shield", lbl: "Shield SL / TP",     hint: "Radar harga live, Force-Field TP & Perisai Trailing SL" }
   ];
 
+  var DECISION_MODES = [
+    { id: "live",     cls: "m-live",     lbl: "● LIVE",       hint: "Ikuti tahap keputusan bot secara real-time" },
+    { id: "analisa",  cls: "m-analisa",  lbl: "⚡ Analisa",   hint: "Pratinjau animasi saat koin sedang dianalisa (radar sweep + target reticle)" },
+    { id: "eksekusi", cls: "m-eksekusi", lbl: "🚀 Eksekusi",  hint: "Pratinjau animasi saat order dieksekusi (emerald warp conduit → BROKER)" },
+    { id: "tolak",    cls: "m-tolak",    lbl: "🛡️ Tolak",     hint: "Pratinjau animasi saat sinyal ditolak/veto (perisai heksagonal merah + defleksi paket)" },
+    { id: "antre",    cls: "m-antre",    lbl: "⏳ Antre 15m", hint: "Pratinjau animasi saat menunggu pullback Fib 0.5 15m (orbit parkir PD ZONE)" },
+    { id: "hold",     cls: "m-hold",     lbl: "🟢 Hold",      hint: "Pratinjau animasi saat posisi LIVE dikawal POSISI AI + Exit Lock" }
+  ];
+
+  var ANALYST_IDS = ["technical", "microstructure", "structure", "pd_zone", "regime", "memory", "fade"];
+
   var C = {
     bg0:    "#050908",
     bg1:    "#0B1410",
@@ -50,8 +61,10 @@
     line:   "#1B2B24",
     line2:  "#263D33",
     mint:   "#6EE7B7",
+    cyan:   "#67E8F9",
     up:     "#2DD4A7",
     dn:     "#E8877C",
+    red:    "#F07D72",
     gold:   "#D8C89A",
     amber:  "#F5C45C",
     fg:     "#EEF4F1",
@@ -99,6 +112,33 @@
     if (st === "dn") return "neg";
     if (st === "warn") return "warn";
     return "mut";
+  }
+
+  function phaseColor(phase) {
+    if (phase === "analisa") return C.cyan;
+    if (phase === "eksekusi") return C.up;
+    if (phase === "tolak") return C.red;
+    if (phase === "antre") return C.amber;
+    if (phase === "hold") return C.mint;
+    return C.gold;
+  }
+
+  function phaseRgba(phase, a) {
+    if (phase === "analisa") return "rgba(103,232,249," + a + ")";
+    if (phase === "eksekusi") return "rgba(45,212,167," + a + ")";
+    if (phase === "tolak") return "rgba(240,125,114," + a + ")";
+    if (phase === "antre") return "rgba(245,196,92," + a + ")";
+    if (phase === "hold") return "rgba(110,231,183," + a + ")";
+    return "rgba(216,200,154," + a + ")";
+  }
+
+  function phaseLabel(phase) {
+    if (phase === "analisa") return "⚡ ANALISA";
+    if (phase === "eksekusi") return "🚀 EKSEKUSI";
+    if (phase === "tolak") return "🛡️ DITOLAK";
+    if (phase === "antre") return "⏳ ANTRE 15M";
+    if (phase === "hold") return "🟢 HOLD · LOCK";
+    return "◎ SIAGA";
   }
 
   function fmtPx(v) {
@@ -168,12 +208,16 @@
     hudTL: null,
     hudBR: null,
     badge: null,
+    modeBar: null,
+    modeTag: null,
     subBar: null,
     footer: null,
     w: 760,
     h: 540,
     dpr: 1,
     view: "solar",
+    previewMode: "live",
+    previewCoin: null,
     paused: REDUCED,
     visible: true,
     raf: 0,
@@ -190,6 +234,8 @@
     asteroids: [],
     pulses: [],
     ripples: [],
+    fxSparks: [],
+    coinHitboxes: [],
     dust: [],
     sparks: [],
     debClashRatio: 0.5,
@@ -215,6 +261,15 @@
       queueCount: 0,
       agentStatus: {},
       agentDetail: {},
+      liveDecision: {
+        phase: "siaga",
+        sym: "ETH",
+        dir: "",
+        reason: "Memantau sinyal 6 engine secara real-time",
+        approvers: {},
+        rejectors: {},
+        live: true
+      },
       coins: [],
       debate: {
         sym: "BTC",
@@ -577,6 +632,200 @@
         st.focusNote = "siaga penuh (" + st.mode.toUpperCase() + " · " + st.margin + ") · regime " + st.regimeLabel + " (" + Math.round(st.regimeSkor) + "/100)";
       }
     }
+
+    /* ── 30 Nov: Ekstrak Tahap Keputusan Live (Analisa / Eksekusi / Tolak / Antre / Hold) ── */
+    var decPhase = "siaga";
+    var decSym = st.focusSym ? st.focusSym.replace("USDT", "") : "";
+    var decDir = String(F.dir || "").toLowerCase();
+    var decReason = "";
+    var approvers = {}, rejectors = {};
+
+    /* Kumpulkan suara individual dari kandidat panel terbaru */
+    if (debK) {
+      var dDir = String(debK.dir || "").toLowerCase();
+      ((debK.panel || {}).klaim || []).forEach(function (c) {
+        var aid = c.analis;
+        if (!aid) return;
+        var sup = String(c.dukung || c.arah || "").toLowerCase();
+        if (sup === dDir || sup === "dukung" || sup === "setuju") approvers[aid] = 1;
+        else if ((dDir === "long" && sup === "short") || (dDir === "short" && sup === "long") || sup === "lawan" || sup === "tolak") rejectors[aid] = 1;
+      });
+    }
+
+    var alBaris = ((B.agent_log || {}).baris) || [];
+    var latestLog = alBaris[0] || null;
+    var latestNyata = (debK && debK.nyata) ? String(debK.nyata.aksi || "").toLowerCase() : "";
+    var latestLlmAksi = (debK && debK.llm) ? String(debK.llm.aksi || "").toLowerCase() : "";
+
+    if (st.focusAktif && st.focusTahap === "eksekusi") {
+      decPhase = "eksekusi";
+      decReason = st.focusNote || ("Menembak order LIVE " + (decSym || "SETUP") + " ke Binance CROSSED");
+    } else if (st.focusAktif && (st.focusTahap === "analisa" || st.focusTahap === "menimbang" || st.focusTahap === "memutus" || st.focusTahap === "siklus")) {
+      decPhase = "analisa";
+      decSym = decSym || (debK ? String(debK.sym || "").replace("USDT", "") : "") || (coins[0] ? coins[0].sym : "ETH");
+      decReason = st.focusNote || ("7 analis + ENTRY AI sedang memindai setup $" + decSym);
+    } else if (latestNyata.indexOf("eksekusi") >= 0 && debK) {
+      decPhase = "eksekusi";
+      decSym = String(debK.sym || "").replace("USDT", "") || decSym || "ETH";
+      decDir = String(debK.dir || decDir || "").toLowerCase();
+      decReason = (debK.nyata && debK.nyata.alasan) || (debK.llm && debK.llm.alasan) || ("Order $" + decSym + " dieksekusi ke BROKER");
+    } else if ((latestNyata.indexOf("tolak") >= 0 || latestNyata.indexOf("blokir") >= 0 || latestLlmAksi === "tolak") && debK) {
+      decPhase = "tolak";
+      decSym = String(debK.sym || "").replace("USDT", "") || decSym || "ETH";
+      decDir = String(debK.dir || decDir || "").toLowerCase();
+      decReason = (debK.nyata && debK.nyata.alasan) || (debK.llm && debK.llm.alasan) || ("Setup $" + decSym + " ditahan perisai veto");
+      if (!Object.keys(rejectors).length) { rejectors.trader = 1; rejectors.pd_zone = 1; }
+    } else if (st.openCount > 0) {
+      var op0 = open[0] || {};
+      decPhase = "hold";
+      decSym = String(op0.sym || "").replace("USDT", "") || decSym || "ETH";
+      decDir = String(op0.dir || "").toLowerCase();
+      decReason = "POSISI AI & Exit Lock mengawal $" + decSym + " " + decDir.toUpperCase()
+        + (op0.r_kini != null ? (" (" + (Number(op0.r_kini) >= 0 ? "+" : "") + Number(op0.r_kini).toFixed(2) + "R)") : "");
+    } else if (st.queueCount > 0) {
+      var q0 = queue[0] || {};
+      decPhase = "antre";
+      decSym = String(q0.sym || "").replace("USDT", "") || decSym || "ETH";
+      decDir = String(q0.dir || "").toLowerCase();
+      decReason = String(q0.alasan || ("Menunggu pullback 15m Fib 0.5 / retest pada $" + decSym)).slice(0, 96);
+    } else if (latestLog && latestLog.sym) {
+      var lTh = String(latestLog.tahap || "").toLowerCase();
+      decSym = String(latestLog.sym || "").replace("USDT", "") || "ETH";
+      decPhase = lTh.indexOf("tolak") >= 0 ? "tolak" : lTh.indexOf("eksekusi") >= 0 || lTh.indexOf("buka") >= 0 ? "eksekusi" : "analisa";
+      decReason = String(latestLog.pesan || "").slice(0, 96);
+    }
+    if (!decSym) decSym = (coins[0] && coins[0].sym) ? coins[0].sym : "ETH";
+
+    st.liveDecision = {
+      phase: decPhase,
+      sym: decSym,
+      dir: decDir,
+      reason: decReason || st.focusNote,
+      approvers: approvers,
+      rejectors: rejectors,
+      live: true
+    };
+  }
+
+  function getEffectiveDecision() {
+    var st = S.state;
+    var base = st.liveDecision || { phase: "siaga", sym: "ETH", dir: "", reason: "", approvers: {}, rejectors: {}, live: true };
+    var chosenSym = S.previewCoin || base.sym || "ETH";
+    if (S.previewMode === "live") {
+      if (S.previewCoin && S.previewCoin !== base.sym) {
+        return {
+          phase: base.phase, sym: S.previewCoin, dir: base.dir,
+          reason: base.reason, approvers: base.approvers, rejectors: base.rejectors, live: true
+        };
+      }
+      return base;
+    }
+    var m = S.previewMode;
+    if (m === "analisa") {
+      return {
+        phase: "analisa", sym: chosenSym, dir: "long", live: false,
+        reason: "PRATINJAU · Radar 7 analis (PD ZONE, STRUCTURE, REGIME, TM v3) memindai setup $" + chosenSym,
+        approvers: { technical: 1, structure: 1, pd_zone: 1 },
+        rejectors: {}
+      };
+    }
+    if (m === "eksekusi") {
+      return {
+        phase: "eksekusi", sym: chosenSym, dir: "long", live: false,
+        reason: "PRATINJAU · Konsensus kuat → Warp Conduit menembak order $" + chosenSym + " via ENTRY AI → BROKER",
+        approvers: { technical: 1, microstructure: 1, structure: 1, pd_zone: 1, regime: 1, memory: 1, trader: 1, broker: 1 },
+        rejectors: {}
+      };
+    }
+    if (m === "tolak") {
+      return {
+        phase: "tolak", sym: chosenSym, dir: "long", live: false,
+        reason: "PRATINJAU · VETO aktif (1h Premium + atap EQH) → perisai heksagonal menolak $" + chosenSym + ", BROKER standby",
+        approvers: { technical: 1 },
+        rejectors: { pd_zone: 1, regime: 1, fade: 1, trader: 1 }
+      };
+    }
+    if (m === "antre") {
+      return {
+        phase: "antre", sym: chosenSym, dir: "short", live: false,
+        reason: "PRATINJAU · Orbit parkir PD ZONE menunggu pullback 15m Fib 0.5 (maks 4 jam) untuk $" + chosenSym,
+        approvers: { technical: 1, structure: 1 },
+        rejectors: {}
+      };
+    }
+    return {
+      phase: "hold", sym: chosenSym, dir: "short", live: false,
+      reason: "PRATINJAU · POSISI AI + BROKER + PD ZONE mengawal posisi LIVE $" + chosenSym + " (Exit Lock +0.50R)",
+      approvers: { posisi_ai: 1, broker: 1, pd_zone: 1 },
+      rejectors: {}
+    };
+  }
+
+  function planetRoleFor(id, dec, aSt) {
+    var ph = dec.phase;
+    var isAnalyst = ANALYST_IDS.indexOf(id) >= 0;
+    if (ph === "analisa") {
+      if (isAnalyst || id === "trader" || id === "btc_agent" || id === "timemachine") return "scan";
+      if (id === "broker") return "standby";
+      return "idle";
+    }
+    if (ph === "eksekusi") {
+      if (id === "trader" || id === "broker") return "exec";
+      if (dec.rejectors && dec.rejectors[id]) return "veto";
+      if (id === "pd_zone" || id === "technical" || id === "structure" || (dec.approvers && dec.approvers[id])) return "exec_ok";
+      if (id === "posisi_ai") return "guard";
+      return "ok";
+    }
+    if (ph === "tolak") {
+      if ((dec.rejectors && dec.rejectors[id]) || id === "trader" || (id === "pd_zone" && !dec.approvers.pd_zone)) return "veto";
+      if (id === "broker") return "standby";
+      if (dec.approvers && dec.approvers[id]) return "ok";
+      return "idle";
+    }
+    if (ph === "antre") {
+      if (id === "pd_zone" || id === "trader") return "queue";
+      if (id === "structure" || id === "timemachine" || id === "btc_agent") return "scan";
+      if (id === "broker") return "standby";
+      return "idle";
+    }
+    if (ph === "hold") {
+      if (id === "posisi_ai" || id === "broker") return "guard";
+      if (id === "pd_zone" || id === "btc_agent") return "guard_sub";
+      return aSt === "dn" ? "idle" : "ok";
+    }
+    return "idle";
+  }
+
+  function spawnFxSparks(x, y, col, n, vxBias, vyBias) {
+    if (REDUCED || S.paused) return;
+    for (var i = 0; i < n; i++) {
+      if (S.fxSparks.length >= 64) S.fxSparks.shift();
+      var ang = Math.random() * Math.PI * 2;
+      var spd = 28 + Math.random() * 88;
+      S.fxSparks.push({
+        x: x, y: y,
+        vx: Math.cos(ang) * spd + (vxBias || 0),
+        vy: Math.sin(ang) * spd + (vyBias || 0),
+        col: col,
+        life: 0,
+        maxLife: 0.35 + Math.random() * 0.45,
+        r: 1.2 + Math.random() * 1.9
+      });
+    }
+  }
+
+  function setPreviewMode(m) {
+    S.previewMode = m || "live";
+    if (S.modeBar) {
+      Array.prototype.forEach.call(S.modeBar.querySelectorAll(".a3d-mode"), function (b) {
+        var on = b.getAttribute("data-m") === S.previewMode;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+    S.fxSparks = [];
+    refreshFooter();
+    if (S.paused) renderFrame(0.016);
   }
 
   /* ═══════════════════════════════════════════════════════════════════════════
@@ -592,6 +841,9 @@
         b.className = "a3d-tab" + (on ? " on" : "");
         b.setAttribute("aria-selected", on ? "true" : "false");
       });
+    }
+    if (S.modeBar) {
+      S.modeBar.style.display = (v === "solar") ? "flex" : "none";
     }
     refreshSubBar();
     refreshFooter();
@@ -643,6 +895,8 @@
       S.selectedAgent = null;
       S.hoveredAgent = null;
       S.selectedShieldIdx = 0;
+      S.previewCoin = null;
+      setPreviewMode("live");
       refreshSubBar();
       refreshFooter();
       if (S.paused) renderFrame(0.016);
@@ -652,6 +906,26 @@
     right.appendChild(bReset);
     head.appendChild(right);
     host.appendChild(head);
+
+    /* 30 Nov — Decision Stage Animation Bar (Live + Interactive Stage Previews) */
+    var modeBar = el("div", "a3d-modes");
+    modeBar.appendChild(el("span", "a3d-modes-lbl", "Tahap Agent:"));
+    DECISION_MODES.forEach(function (dm) {
+      var on = S.previewMode === dm.id;
+      var mb = el("button", "a3d-mode " + dm.cls + (on ? " on" : ""), dm.lbl);
+      mb.type = "button";
+      mb.setAttribute("data-m", dm.id);
+      mb.setAttribute("aria-pressed", on ? "true" : "false");
+      mb.title = dm.hint;
+      mb.addEventListener("click", function () { setPreviewMode(dm.id); });
+      modeBar.appendChild(mb);
+    });
+    var modeTag = el("span", "a3d-mode-tag", "● LIVE");
+    modeBar.appendChild(modeTag);
+    modeBar.style.display = (S.view === "solar") ? "flex" : "none";
+    host.appendChild(modeBar);
+    S.modeBar = modeBar;
+    S.modeTag = modeTag;
 
     var stage = el("div", "a3d-stage");
     stage.setAttribute("role", "img");
@@ -711,7 +985,19 @@
     stage.addEventListener("click", function (e) {
       if (S.view !== "solar") return;
       var rect = stage.getBoundingClientRect();
-      var hit = hitTestPlanet(e.clientX - rect.left, e.clientY - rect.top);
+      var cxClick = e.clientX - rect.left;
+      var cyClick = e.clientY - rect.top;
+      /* Klik pill koin di dock bawah untuk memfokuskan animasi keputusan ke koin itu */
+      for (var ci = 0; ci < (S.coinHitboxes || []).length; ci++) {
+        var hb = S.coinHitboxes[ci];
+        if (cxClick >= hb.x && cxClick <= hb.x + hb.w && cyClick >= hb.y && cyClick <= hb.y + hb.h) {
+          S.previewCoin = (S.previewCoin === hb.sym) ? null : hb.sym;
+          refreshFooter();
+          if (S.paused) renderFrame(0.016);
+          return;
+        }
+      }
+      var hit = hitTestPlanet(cxClick, cyClick);
       S.selectedAgent = (S.selectedAgent === hit) ? null : hit;
       refreshSubBar();
       refreshFooter();
@@ -805,19 +1091,34 @@
     }
 
     if (S.view === "solar") {
-      if (S.hudTL) S.hudTL.textContent = "TATA SURYA " + AGENTS.length + " · KLIK / HOVER PLANET UNTUK KUNCI ORBIT";
+      var dec = getEffectiveDecision();
+      if (S.modeTag) {
+        S.modeTag.textContent = phaseLabel(dec.phase) + " · $" + dec.sym
+          + (dec.dir ? (" " + dec.dir.toUpperCase()) : "")
+          + (dec.live ? "" : " (DEMO ANIMASI)");
+        S.modeTag.style.color = phaseColor(dec.phase);
+      }
+      if (S.hudTL) {
+        S.hudTL.textContent = phaseLabel(dec.phase) + " · $" + dec.sym
+          + " · TATA SURYA " + AGENTS.length + " · KLIK PLANET / KOIN";
+      }
       var focusId = S.hoveredAgent || S.selectedAgent;
       if (focusId) {
         var found = AGENTS.filter(function (a) { return a.id === focusId; })[0];
         if (found) {
-          S.footer.textContent = "[ORBIT #" + (found.orbit + 1) + " · " + found.nama + "] "
+          var roleNow = planetRoleFor(found.id, dec, st.agentStatus[found.id] || "idle");
+          var roleTxt = roleNow === "scan" ? "MEMINDAI" : roleNow === "exec" ? "EKSEKUSI" : roleNow === "exec_ok" ? "SETUJU"
+            : roleNow === "veto" ? "VETO / TOLAK" : roleNow === "queue" ? "ANTRE 15M" : roleNow === "guard" ? "KAWAL POSISI"
+            : roleNow === "standby" ? "STANDBY" : "SIAGA";
+          S.footer.textContent = "[ORBIT #" + (found.orbit + 1) + " · " + found.nama + " · " + roleTxt + "] "
             + (st.agentDetail[found.id] || found.peran)
-            + " · kelas: " + found.kind.toUpperCase() + " · peran: " + found.peran
+            + " · peran: " + found.peran
             + (S.selectedAgent === focusId ? " · (terkunci — klik lagi untuk lepas)" : "");
           return;
         }
       }
-      S.footer.textContent = st.focusNote || ("Tata Surya " + AGENTS.length + " planet agent aktif (" + st.mode.toUpperCase() + " · " + st.margin + ")");
+      S.footer.textContent = "[" + phaseLabel(dec.phase) + " · $" + dec.sym + "] "
+        + (dec.reason || st.focusNote || ("Tata Surya " + AGENTS.length + " planet agent aktif (" + st.mode.toUpperCase() + ")"));
     } else if (S.view === "debat") {
       var d = st.debate;
       if (S.hudTL) S.hudTL.textContent = "ARENA DEBAT · " + d.sym + " · BANTENG VS BERUANG";
@@ -947,41 +1248,113 @@
     };
   }
 
-  function drawSun(ctx, cx, cy, sunR, t, st) {
+  function drawHexShield(ctx, x, y, r, rot, col, fillCol, lw) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    for (var s = 0; s < 6; s++) {
+      var a = (s * Math.PI) / 3;
+      var vx = Math.cos(a) * r;
+      var vy = Math.sin(a) * r;
+      if (s === 0) ctx.moveTo(vx, vy);
+      else ctx.lineTo(vx, vy);
+    }
+    ctx.closePath();
+    if (fillCol) {
+      ctx.fillStyle = fillCol;
+      ctx.fill();
+    }
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw || 1.6;
+    ctx.stroke();
+    /* Bright glowing hexagonal corner nodes */
+    ctx.fillStyle = col;
+    for (var k = 0; k < 6; k++) {
+      var ka = (k * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.arc(Math.cos(ka) * r, Math.sin(ka) * r, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawSun(ctx, cx, cy, sunR, t, st, dec, maxRx, maxRy, sweepAng) {
+    var ph = (dec && dec.phase) || "siaga";
     var isOff = st.regimeSkor < 42;
     var isOn = st.regimeSkor >= 60;
     var cHot = "#FFF9E6";
-    var cMid = isOn ? "#6EE7B7" : (isOff ? "#F5A06C" : "#F5C45C");
-    var cRim = isOn ? "#2DD4A7" : (isOff ? "#E86D5F" : "#D98A2B");
+    var cMid = ph === "eksekusi" ? "#6EE7B7"
+      : ph === "tolak" ? "#F59C8F"
+      : ph === "analisa" ? "#67E8F9"
+      : ph === "antre" ? "#F5C45C"
+      : (isOn ? "#6EE7B7" : (isOff ? "#F5A06C" : "#F5C45C"));
+    var cRim = ph === "eksekusi" ? "#2DD4A7"
+      : ph === "tolak" ? "#E86D5F"
+      : ph === "analisa" ? "#22D3EE"
+      : ph === "antre" ? "#D99B2B"
+      : (isOn ? "#2DD4A7" : (isOff ? "#E86D5F" : "#D98A2B"));
 
-    /* Periodic expanding solar wind shockwaves */
-    for (var sw = 0; sw < 2; sw++) {
-      var sp = (t * 0.24 + sw * 0.5) % 1;
+    /* ANALISA: Rotating cyan-mint cybernetic radar sweep across 7 inner analyst orbits */
+    if (ph === "analisa" && maxRx && maxRy) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, maxRy / Math.max(1, maxRx));
+      var radR = maxRx * 0.585;
+      var coneW = 0.72;
+      var steps = 10;
+      for (var cs = 0; cs < steps; cs++) {
+        var f0 = cs / steps;
+        var f1 = (cs + 1) / steps;
+        var aStart = sweepAng - coneW * (1 - f0);
+        var aEnd = sweepAng - coneW * (1 - f1);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radR, aStart, aEnd);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(103,232,249," + (f1 * 0.10).toFixed(3) + ")";
+        ctx.fill();
+      }
+      /* Sharp leading radar laser beam */
       ctx.beginPath();
-      ctx.ellipse(cx, cy, sunR * (1.2 + sp * 4.4), sunR * (1.2 + sp * 4.4) * 0.44, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = isOn
-        ? "rgba(110,231,183," + ((1 - sp) * 0.16).toFixed(3) + ")"
-        : (isOff ? "rgba(232,135,124," + ((1 - sp) * 0.16).toFixed(3) + ")" : "rgba(245,196,92," + ((1 - sp) * 0.16).toFixed(3) + ")");
-      ctx.lineWidth = 1.2;
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(sweepAng) * radR, Math.sin(sweepAng) * radR);
+      ctx.strokeStyle = "rgba(103,232,249,0.62)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* Phase-reactive expanding solar wind / supernova / warning shockwaves */
+    var swCount = ph === "eksekusi" ? 3 : 2;
+    var swSpeed = ph === "eksekusi" ? 0.56 : (ph === "analisa" ? 0.36 : 0.24);
+    for (var sw = 0; sw < swCount; sw++) {
+      var sp = (t * swSpeed + sw / swCount) % 1;
+      var swMul = ph === "eksekusi" ? 5.6 : 4.4;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, sunR * (1.2 + sp * swMul), sunR * (1.2 + sp * swMul) * 0.44, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = phaseRgba(ph, ((1 - sp) * (ph === "eksekusi" ? 0.34 : 0.19)).toFixed(3));
+      ctx.lineWidth = ph === "eksekusi" ? 1.8 : 1.2;
       ctx.stroke();
     }
 
     /* Multi-layer volumetric solar corona */
-    var cor = ctx.createRadialGradient(cx, cy, sunR * 0.5, cx, cy, sunR * 3.1);
-    cor.addColorStop(0, isOn ? "rgba(110,231,183,0.42)" : (isOff ? "rgba(245,140,95,0.44)" : "rgba(245,196,92,0.42)"));
-    cor.addColorStop(0.38, isOn ? "rgba(45,212,167,0.14)" : (isOff ? "rgba(232,109,95,0.15)" : "rgba(217,138,43,0.14)"));
+    var corMul = ph === "eksekusi" ? 3.6 : 3.1;
+    var cor = ctx.createRadialGradient(cx, cy, sunR * 0.5, cx, cy, sunR * corMul);
+    cor.addColorStop(0, phaseRgba(ph, ph === "eksekusi" ? 0.52 : 0.42));
+    cor.addColorStop(0.38, phaseRgba(ph, 0.16));
     cor.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = cor;
     ctx.beginPath();
-    ctx.arc(cx, cy, sunR * 3.1, 0, Math.PI * 2);
+    ctx.arc(cx, cy, sunR * corMul, 0, Math.PI * 2);
     ctx.fill();
 
     /* 6 Animated arching magnetic solar flares / prominences */
     ctx.save();
     ctx.translate(cx, cy);
     for (var f = 0; f < 6; f++) {
-      var fa = f * (Math.PI / 3) + t * (0.18 + (f % 2) * 0.08);
-      var fH = sunR * (0.28 + 0.18 * Math.sin(t * 2.1 + f * 1.7));
+      var fa = f * (Math.PI / 3) + t * ((ph === "eksekusi" ? 0.36 : 0.18) + (f % 2) * 0.08);
+      var fH = sunR * ((ph === "eksekusi" ? 0.38 : 0.28) + 0.18 * Math.sin(t * 2.1 + f * 1.7));
       var a1 = fa - 0.22, a2 = fa + 0.22;
       ctx.beginPath();
       ctx.moveTo(Math.cos(a1) * sunR * 0.94, Math.sin(a1) * sunR * 0.94);
@@ -991,26 +1364,26 @@
       );
       ctx.strokeStyle = cMid;
       ctx.globalAlpha = 0.42 + 0.25 * Math.sin(t * 2.6 + f);
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = ph === "eksekusi" ? 2.0 : 1.6;
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
 
     /* Precision rotating astrolabe collar outside corona */
     ctx.save();
-    ctx.rotate(t * 0.28);
+    ctx.rotate(t * (ph === "analisa" ? 0.65 : 0.28));
     ctx.beginPath();
     ctx.arc(0, 0, sunR + 10, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(216,200,154,0.34)";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 6]);
+    ctx.strokeStyle = phaseRgba(ph, 0.42);
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash(ph === "tolak" ? [2, 4] : [4, 6]);
     ctx.stroke();
     ctx.restore();
 
     ctx.save();
-    ctx.rotate(-t * 0.42);
+    ctx.rotate(-t * (ph === "eksekusi" ? 0.85 : 0.42));
     ctx.strokeStyle = cRim;
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.9;
     for (var s = 0; s < 3; s++) {
       var sa = s * (Math.PI * 2 / 3);
       ctx.beginPath();
@@ -1035,8 +1408,8 @@
     ctx.beginPath();
     ctx.arc(0, 0, sunR - 1, 0, Math.PI * 2);
     ctx.clip();
-    ctx.rotate(t * 0.32);
-    ctx.strokeStyle = "rgba(255,250,230,0.32)";
+    ctx.rotate(t * (ph === "eksekusi" ? 0.68 : 0.32));
+    ctx.strokeStyle = "rgba(255,250,230,0.34)";
     ctx.lineWidth = 1.4;
     for (var p = 0; p < 4; p++) {
       ctx.beginPath();
@@ -1045,23 +1418,23 @@
     }
     ctx.restore();
 
-    /* Crisp dark center HUD core lens inside Sun for legibility of Regime Score */
+    /* Crisp dark center HUD core lens inside Sun for legibility of Regime Score + Active Coin */
     ctx.beginPath();
-    ctx.arc(0, 0, sunR * 0.66, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(7,12,10,0.82)";
+    ctx.arc(0, 0, sunR * 0.68, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(7,12,10,0.86)";
     ctx.fill();
     ctx.strokeStyle = cMid;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.15;
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "700 " + Math.round(sunR * 0.48) + "px " + FONT_MONO;
+    ctx.font = "700 " + Math.round(sunR * 0.46) + "px " + FONT_MONO;
     ctx.fillStyle = cHot;
-    ctx.fillText(String(Math.round(st.regimeSkor)), 0, -2);
-    ctx.font = "600 7.5px " + FONT_MONO;
+    ctx.fillText(String(Math.round(st.regimeSkor)), 0, -2.5);
+    ctx.font = "700 7.5px " + FONT_MONO;
     ctx.fillStyle = cMid;
-    var sub = st.focusAktif ? st.focusSym.replace("USDT", "").slice(0, 7) : st.regimeLabel.slice(0, 8);
+    var sub = (dec && dec.sym) ? ("$" + dec.sym.slice(0, 6)) : st.regimeLabel.slice(0, 8);
     ctx.fillText(sub, 0, sunR * 0.34);
 
     ctx.restore();
@@ -1123,16 +1496,69 @@
     ctx.restore();
   }
 
-  function drawComplexPlanet(ctx, item, cx, cy, t, spotlight) {
+  function drawComplexPlanet(ctx, item, cx, cy, t, spotlight, dec, sweepAng) {
     var ag = item.ag;
-    var x = item.x, y = item.y, r = item.r;
-    var stCol = statusColor(item.st);
+    var role = item.role || "idle";
+    var jitterX = (role === "veto" && !S.paused && !REDUCED) ? Math.sin(t * 28 + ag.orbit * 1.7) * 1.15 : 0;
+    var jitterY = (role === "veto" && !S.paused && !REDUCED) ? Math.cos(t * 24 + ag.orbit * 2.1) * 0.75 : 0;
+    var x = item.x + jitterX, y = item.y + jitterY;
+    var breathe = role === "exec" ? (1 + 0.09 * Math.sin(t * 6.5 + ag.orbit))
+      : role === "scan" ? (1 + 0.045 * Math.sin(t * 4.2 + ag.orbit))
+      : role === "queue" ? (1 + 0.05 * Math.sin(t * 2.2 + ag.orbit)) : 1.0;
+    var r = item.r * breathe;
+
+    var roleCol = role === "scan" ? C.cyan
+      : (role === "exec" || role === "exec_ok") ? C.up
+      : role === "veto" ? C.red
+      : role === "queue" ? C.amber
+      : (role === "guard" || role === "guard_sub") ? C.mint
+      : role === "standby" ? C.idle
+      : statusColor(item.st);
+    var stCol = role !== "idle" && role !== "ok" ? roleCol : statusColor(item.st);
     var isSpot = spotlight === ag.id;
-    var dimmed = spotlight && !isSpot;
-    var depthAlpha = dimmed ? 0.30 : lerp(0.76, 1.0, (item.z + 1) * 0.5);
+    var dimmed = (spotlight && !isSpot) || (role === "standby" && !isSpot);
+    var depthAlpha = dimmed ? (role === "standby" ? 0.46 : 0.30) : lerp(0.78, 1.0, (item.z + 1) * 0.5);
+
+    /* Radar sweep ping intensity when Sun radar cone crosses an analyzing planet */
+    var scanPing = 0;
+    if (role === "scan" && sweepAng != null) {
+      var pAng = Math.atan2((y - cy) / 0.46, x - cx);
+      var dA = Math.abs(Math.atan2(Math.sin(sweepAng - pAng), Math.cos(sweepAng - pAng)));
+      if (dA < 0.45) scanPing = 1 - dA / 0.45;
+    }
 
     ctx.save();
     ctx.globalAlpha = depthAlpha;
+
+    /* 0. Role-specific background aura behind planet */
+    if (role === "exec") {
+      for (var ew = 0; ew < 2; ew++) {
+        var ep = (t * 0.95 + ew * 0.5 + ag.orbit * 0.13) % 1;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 3 + ep * 26, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(45,212,167," + ((1 - ep) * 0.68).toFixed(3) + ")";
+        ctx.lineWidth = 2.0 * (1 - ep * 0.5);
+        ctx.stroke();
+      }
+    } else if (role === "queue") {
+      /* 3 breathing golden Fib 0 / 0.5 / 1 gravity rings */
+      for (var qr = 0; qr < 3; qr++) {
+        var qPulse = 0.5 + 0.5 * Math.sin(t * 2.4 - qr * 0.85);
+        ctx.beginPath();
+        ctx.ellipse(x, y, r * (1.85 + qr * 0.62), r * (1.85 + qr * 0.62) * 0.52, -0.18, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(245,196,92," + (0.16 + qPulse * 0.34).toFixed(3) + ")";
+        ctx.lineWidth = qr === 1 ? 1.5 : 1.0;
+        if (qr === 1) ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    } else if (role === "scan" && scanPing > 0.05) {
+      ctx.beginPath();
+      ctx.arc(x, y, r + 5 + (1 - scanPing) * 14, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(103,232,249," + (scanPing * 0.82).toFixed(3) + ")";
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+    }
 
     /* 1. Back half of planetary rings (drawn BEHIND planet sphere) */
     if (ag.ring) {
@@ -1277,13 +1703,78 @@
       }
     }
 
-    /* 8. Animated orbital targeting reticle when hovered or selected */
+    /* 8. Role-specific kinetic foreground overlays (Hex Shield / Scanner Reticle / Guard Arcs / Exec Flare) */
+    if (role === "veto") {
+      var hPulse = 0.72 + 0.28 * Math.sin(t * 7.5 + ag.orbit);
+      drawHexShield(ctx, x, y, r + 9.5, t * 0.65 + ag.orbit, "rgba(240,125,114," + hPulse.toFixed(2) + ")", "rgba(240,125,114,0.14)", 1.7);
+      drawHexShield(ctx, x, y, r + 14.5, -t * 0.45, "rgba(240,125,114," + (hPulse * 0.42).toFixed(2) + ")", null, 0.9);
+    } else if (role === "scan") {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * 1.9 + ag.orbit);
+      var sr = r + 7.5;
+      ctx.strokeStyle = scanPing > 0.2 ? "#FFFFFF" : "rgba(103,232,249,0.78)";
+      ctx.lineWidth = scanPing > 0.2 ? 1.8 : 1.25;
+      for (var sq = 0; sq < 3; sq++) {
+        var sqa = sq * ((Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, sr, sqa, sqa + 0.78);
+        ctx.stroke();
+      }
+      ctx.rotate(-t * 3.1);
+      ctx.strokeStyle = "rgba(110,231,183,0.45)";
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(0, 0, sr + 4, 0, Math.PI * 0.55);
+      ctx.arc(0, 0, sr + 4, Math.PI, Math.PI * 1.55);
+      ctx.stroke();
+      ctx.restore();
+    } else if (role === "exec" || role === "exec_ok") {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * 2.4);
+      var er = r + (role === "exec" ? 9.5 : 6.5);
+      ctx.strokeStyle = role === "exec" ? "#A7F3D0" : "rgba(45,212,167,0.75)";
+      ctx.lineWidth = role === "exec" ? 1.9 : 1.2;
+      for (var eq = 0; eq < 4; eq++) {
+        var eqa = eq * Math.PI * 0.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, er, eqa - 0.36, eqa + 0.36);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (role === "guard" || role === "guard_sub") {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(t * 0.9 + ag.orbit);
+      var gr = r + (role === "guard" ? 9 : 6.5);
+      ctx.strokeStyle = role === "guard" ? "rgba(110,231,183,0.88)" : "rgba(216,200,154,0.65)";
+      ctx.lineWidth = role === "guard" ? 2.1 : 1.3;
+      ctx.beginPath();
+      ctx.arc(0, 0, gr, -0.95, 0.95);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, gr, Math.PI - 0.95, Math.PI + 0.95);
+      ctx.stroke();
+      ctx.restore();
+    } else if (role === "standby") {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, r + 6.5, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(156,176,166,0.38)";
+      ctx.lineWidth = 1.0;
+      ctx.setLineDash([3, 4]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* Animated orbital targeting reticle when hovered or selected */
     if (isSpot) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(t * 1.4);
-      var tr = r + 10;
-      ctx.strokeStyle = C.mint;
+      var tr = r + 13;
+      ctx.strokeStyle = "#FFFFFF";
       ctx.lineWidth = 1.5;
       for (var q = 0; q < 4; q++) {
         var qa = q * Math.PI * 0.5;
@@ -1294,16 +1785,27 @@
       ctx.restore();
     }
 
-    /* 9. Crisp compact planet label tag right beneath planet */
-    var lblY = y + r + (ag.ring === "vertical" ? 17 : 13);
-    ctx.font = (isSpot ? "700 " : "600 ") + "9px " + FONT_MONO;
-    var tw = ctx.measureText(ag.nama).width;
+    /* 9. Crisp compact planet label tag right beneath planet + micro decision glyph */
+    var glyph = role === "scan" ? "◎"
+      : role === "exec" ? "⚡"
+      : role === "exec_ok" ? "✓"
+      : role === "veto" ? "✕"
+      : role === "queue" ? "◷"
+      : (role === "guard" || role === "guard_sub") ? "◈" : "";
+    var dispTxt = glyph ? (ag.nama + " " + glyph) : ag.nama;
+    var lblY = y + r + (ag.ring === "vertical" ? 18 : 14);
+    ctx.font = (isSpot || role === "exec" || role === "veto" ? "700 " : "600 ") + "9px " + FONT_MONO;
+    var tw = ctx.measureText(dispTxt).width;
     var pw = tw + 14;
     rrect(ctx, x - pw * 0.5, lblY - 7.5, pw, 15, 7.5);
-    ctx.fillStyle = isSpot ? "rgba(14,42,32,0.96)" : "rgba(5,10,8,0.82)";
+    ctx.fillStyle = isSpot ? "rgba(14,42,32,0.96)"
+      : role === "veto" ? "rgba(44,14,14,0.92)"
+      : role === "exec" ? "rgba(10,38,28,0.94)"
+      : "rgba(5,10,8,0.84)";
     ctx.fill();
-    ctx.strokeStyle = isSpot ? C.mint : statusRgba(item.st, 0.36);
-    ctx.lineWidth = isSpot ? 1.2 : 0.8;
+    ctx.strokeStyle = isSpot ? "#FFFFFF"
+      : (role !== "idle" && role !== "ok" ? stCol : statusRgba(item.st, 0.36));
+    ctx.lineWidth = isSpot || role === "exec" || role === "veto" ? 1.25 : 0.8;
     ctx.stroke();
 
     ctx.beginPath();
@@ -1311,10 +1813,10 @@
     ctx.fillStyle = stCol;
     ctx.fill();
 
-    ctx.fillStyle = isSpot ? "#FFFFFF" : C.fg;
+    ctx.fillStyle = isSpot ? "#FFFFFF" : (role === "veto" ? "#FFD6D2" : (role === "exec" ? "#D1FAE5" : C.fg));
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(ag.nama, x - pw * 0.5 + 11, lblY + 0.4);
+    ctx.fillText(dispTxt, x - pw * 0.5 + 11, lblY + 0.4);
 
     ctx.restore();
   }
@@ -1371,8 +1873,208 @@
     ctx.fill();
   }
 
+  function drawWarpConduit(ctx, nA, nB, col, glowCol, t, speed, reverse) {
+    if (!nA || !nB) return;
+    var mx = (nA.x + nB.x) * 0.5;
+    var my = (nA.y + nB.y) * 0.5 - 20;
+    /* Outer plasma glow */
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(nA.x, nA.y);
+    ctx.quadraticCurveTo(mx, my, nB.x, nB.y);
+    ctx.strokeStyle = glowCol;
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = "round";
+    ctx.stroke();
+    /* Crisp inner core conduit */
+    ctx.beginPath();
+    ctx.moveTo(nA.x, nA.y);
+    ctx.quadraticCurveTo(mx, my, nB.x, nB.y);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+    /* High-velocity energy bolts racing along conduit */
+    for (var k = 0; k < 3; k++) {
+      var u = (t * (speed || 1.1) + k / 3) % 1;
+      if (reverse) u = 1 - u;
+      var iu = 1 - u;
+      var bx = iu * iu * nA.x + 2 * iu * u * mx + u * u * nB.x;
+      var by = iu * iu * nA.y + 2 * iu * u * my + u * u * nB.y;
+      ctx.beginPath();
+      ctx.arc(bx, by, 4.4, 0, Math.PI * 2);
+      ctx.fillStyle = glowCol;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawDecisionChoreography(ctx, coords, cx, cy, w, h, dt, t, dec) {
+    var ph = dec.phase;
+    var symTag = "$" + (dec.sym || "ETH");
+    var trader = coords.trader;
+    var broker = coords.broker;
+    var pd = coords.pd_zone;
+    var pos = coords.posisi_ai;
+    var str = coords.structure;
+    var tech = coords.technical;
+    var btc = coords.btc_agent;
+
+    /* 1. Phase-specific energy conduits & floating Target Coin Probe */
+    if (ph === "analisa" && trader) {
+      /* Converging cyan scanning fibers from analysts into ENTRY AI */
+      [tech, str, pd, btc, coords.regime].forEach(function (src) {
+        if (!src) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(src.x, src.y);
+        ctx.quadraticCurveTo((src.x + trader.x) * 0.5, (src.y + trader.y) * 0.5 - 16, trader.x, trader.y);
+        ctx.strokeStyle = "rgba(103,232,249,0.34)";
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([4, 4]);
+        ctx.lineDashOffset = -t * 28;
+        ctx.stroke();
+        ctx.restore();
+      });
+      /* Orbiting holographic target coin probe right beside ENTRY AI */
+      var pAng = t * 1.45;
+      var px = trader.x + Math.cos(pAng) * (trader.r + 30);
+      var py = trader.y + Math.sin(pAng) * (trader.r + 17);
+      if (pd) {
+        ctx.beginPath();
+        ctx.moveTo(pd.x, pd.y);
+        ctx.lineTo(px, py);
+        ctx.strokeStyle = "rgba(103,232,249,0.28)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      drawPill(ctx, clamp(px, 68, w - 68), clamp(py, 58, h - 62), "⚡ " + symTag + " · ANALISA", {
+        align: "center", h: 19, padX: 8, font: "700 9.5px " + FONT_MONO,
+        dot: C.cyan, bg: "rgba(6,22,28,0.94)", border: "rgba(103,232,249,0.75)", color: "#CFFAFE"
+      });
+    } else if (ph === "eksekusi" && trader && broker) {
+      /* Blazing emerald warp highway: PD ZONE + TECHNICAL → ENTRY AI → BROKER */
+      if (pd) drawWarpConduit(ctx, pd, trader, "#6EE7B7", "rgba(45,212,167,0.22)", t, 1.15, false);
+      if (tech) drawWarpConduit(ctx, tech, trader, "#A7F3D0", "rgba(45,212,167,0.18)", t + 0.3, 1.05, false);
+      drawWarpConduit(ctx, trader, broker, "#A7F3D0", "rgba(45,212,167,0.34)", t, 1.65, false);
+      /* Periodic radial emerald launch sparks from BROKER */
+      if (!S.paused && !REDUCED && Math.random() < dt * 7.5) {
+        spawnFxSparks(broker.x, broker.y, Math.random() > 0.35 ? "#6EE7B7" : "#F5C45C", 3, 0, -14);
+      }
+      /* Launch beacon next to BROKER */
+      var lx = clamp(broker.x + (broker.x > cx ? -42 : 42), 78, w - 78);
+      var ly = clamp(broker.y - broker.r - 24, 58, h - 62);
+      ctx.beginPath();
+      ctx.moveTo(broker.x, broker.y);
+      ctx.lineTo(lx, ly);
+      ctx.strokeStyle = "rgba(45,212,167,0.65)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      drawPill(ctx, lx, ly, "🚀 " + symTag + " · EKSEKUSI", {
+        align: "center", h: 20, padX: 9, font: "700 9.5px " + FONT_MONO,
+        dot: C.up, bg: "rgba(7,30,22,0.96)", border: "rgba(45,212,167,0.88)", color: "#D1FAE5"
+      });
+    } else if (ph === "tolak" && trader) {
+      /* Blocked crimson barrier X between ENTRY AI and BROKER */
+      if (broker) {
+        var bx = (trader.x + broker.x) * 0.5;
+        var by = (trader.y + broker.y) * 0.5 - 12;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(trader.x, trader.y);
+        ctx.lineTo(bx, by);
+        ctx.strokeStyle = "rgba(240,125,114,0.62)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        /* Glowing crimson barrier cross */
+        ctx.translate(bx, by);
+        ctx.beginPath();
+        ctx.arc(0, 0, 9, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(46,12,12,0.92)";
+        ctx.fill();
+        ctx.strokeStyle = C.red;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-4, -4); ctx.lineTo(4, 4);
+        ctx.moveTo(4, -4); ctx.lineTo(-4, 4);
+        ctx.strokeStyle = "#FFD6D2";
+        ctx.lineWidth = 1.7;
+        ctx.stroke();
+        ctx.restore();
+      }
+      /* Ricocheting blocked coin tag beside ENTRY AI */
+      var bounce = Math.abs(Math.sin(t * 3.4)) * 11;
+      var rx = clamp(trader.x + (trader.x > cx ? -40 - bounce : 40 + bounce), 76, w - 76);
+      var ry = clamp(trader.y - trader.r - 22, 58, h - 62);
+      drawPill(ctx, rx, ry, "🛡️ " + symTag + " · DITOLAK", {
+        align: "center", h: 20, padX: 9, font: "700 9.5px " + FONT_MONO,
+        dot: C.red, bg: "rgba(42,12,12,0.95)", border: "rgba(240,125,114,0.85)", color: "#FFE4E1"
+      });
+    } else if (ph === "antre" && pd) {
+      /* Golden Fib 0.5 tether between PD ZONE ↔ ENTRY AI + parking orbit satellite */
+      if (trader) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(pd.x, pd.y);
+        ctx.quadraticCurveTo((pd.x + trader.x) * 0.5, (pd.y + trader.y) * 0.5 - 18, trader.x, trader.y);
+        ctx.strokeStyle = "rgba(245,196,92,0.58)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 5]);
+        ctx.lineDashOffset = -t * 16;
+        ctx.stroke();
+        ctx.restore();
+      }
+      var qAng = t * 0.95;
+      var qx = clamp(pd.x + Math.cos(qAng) * (pd.r + 34), 76, w - 76);
+      var qy = clamp(pd.y + Math.sin(qAng) * (pd.r + 18), 58, h - 62);
+      drawPill(ctx, qx, qy, "⏳ " + symTag + " · FIB 0.5", {
+        align: "center", h: 19, padX: 8, font: "700 9.5px " + FONT_MONO,
+        dot: C.amber, bg: "rgba(32,24,8,0.94)", border: "rgba(245,196,92,0.78)", color: "#FEF3C7"
+      });
+    } else if (ph === "hold" && pos && broker) {
+      /* Emerald-gold protection bridge POSISI AI ↔ BROKER ↔ PD ZONE */
+      drawWarpConduit(ctx, pos, broker, "#6EE7B7", "rgba(110,231,183,0.22)", t, 0.55, false);
+      if (pd) drawWarpConduit(ctx, pd, pos, "#D8C89A", "rgba(216,200,154,0.14)", t + 0.5, 0.42, false);
+      var gx = clamp((pos.x + broker.x) * 0.5, 76, w - 76);
+      var gy = clamp((pos.y + broker.y) * 0.5 - 24, 58, h - 62);
+      drawPill(ctx, gx, gy, "🟢 " + symTag + " · HOLD", {
+        align: "center", h: 19, padX: 8, font: "700 9.5px " + FONT_MONO,
+        dot: C.mint, bg: "rgba(7,26,20,0.95)", border: "rgba(110,231,183,0.72)", color: "#D1FAE5"
+      });
+    }
+
+    /* 2. Update & draw crisp kinetic FX sparks (launch sparks / crimson deflection sparks) */
+    for (var si = S.fxSparks.length - 1; si >= 0; si--) {
+      var spk = S.fxSparks[si];
+      if (!S.paused) {
+        spk.life += dt;
+        spk.x += spk.vx * dt;
+        spk.y += spk.vy * dt;
+        spk.vx *= 0.96;
+        spk.vy *= 0.96;
+      }
+      if (spk.life >= spk.maxLife) { S.fxSparks.splice(si, 1); continue; }
+      var al = 1 - spk.life / spk.maxLife;
+      ctx.save();
+      ctx.globalAlpha = al;
+      ctx.beginPath();
+      ctx.arc(spk.x, spk.y, spk.r * (0.5 + al * 0.7), 0, Math.PI * 2);
+      ctx.fillStyle = spk.col;
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function renderSolar(ctx, w, h, dt, t) {
     var st = S.state;
+    var dec = getEffectiveDecision();
+    var ph = dec.phase;
     var mobile = w < 580;
     var cx = w * 0.5;
     var cy = h * 0.485;
@@ -1380,22 +2082,40 @@
     var tiltRatio = mobile ? 0.52 : 0.45;
     var maxRy = Math.min(h * 0.39, maxRx * tiltRatio);
     var sunR = mobile ? 23 : 30;
+    var sweepAng = (t * 1.45) % (Math.PI * 2);
 
     drawCosmicBackdrop(ctx, w, h, t, st.regimeSkor);
 
-    /* Subtle zone legend top-left / top-right */
+    /* Subtle zone legend top-left / top-right (updated for 13 planets: 7 Analysts + 6 Execution) */
     ctx.font = "600 9px " + FONT_MONO;
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(110,231,183,0.48)";
+    ctx.fillStyle = phaseRgba(ph, 0.58);
     ctx.textAlign = "left";
-    ctx.fillText("ORBIT 1–6 · PLANET ANALIS", 18, 44);
+    ctx.fillText("ORBIT 1–7 · 7 PLANET ANALIS", 18, 44);
     ctx.textAlign = "right";
-    ctx.fillText("SABUK ASTEROID · ORBIT 7–12 EKSEKUSI", w - 18, 44);
+    ctx.fillText("SABUK ASTEROID · ORBIT 8–13 EKSEKUSI", w - 18, 44);
+
+    /* Top-center compact Decision Stage Telemetry Pill */
+    if (!mobile) {
+      var bannerTxt = phaseLabel(ph) + " · $" + dec.sym
+        + (dec.dir ? (" " + dec.dir.toUpperCase()) : "")
+        + (dec.live ? "" : " · PRATINJAU");
+      drawPill(ctx, cx, 24, bannerTxt, {
+        align: "center", h: 21, padX: 11, font: "700 10px " + FONT_MONO,
+        dot: phaseColor(ph), bg: "rgba(5,12,10,0.90)",
+        border: phaseRgba(ph, 0.62), color: phaseColor(ph)
+      });
+    }
 
     var spotlight = S.hoveredAgent || S.selectedAgent;
-    var speedMult = st.focusAktif ? 1.25 : 1.0;
+    var speedMult = ph === "eksekusi" ? 1.68
+      : ph === "analisa" ? 1.32
+      : ph === "tolak" ? 0.78
+      : ph === "antre" ? 0.86
+      : ph === "hold" ? 1.05
+      : (st.focusAktif ? 1.22 : 1.0);
 
-    /* 1. Draw all 12 tilted elliptical orbit tracks + Asteroid Belt subtle band */
+    /* 1. Draw all 13 tilted elliptical orbit tracks + Asteroid Belt subtle band */
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(cx, cy, maxRx * 0.613, maxRy * 0.613, 0, 0, Math.PI * 2);
@@ -1413,29 +2133,39 @@
       var ry = maxRy * ag.rFrac;
       var isSpot = spotlight === ag.id;
       var aSt = st.agentStatus[ag.id] || "idle";
+      var role = planetRoleFor(ag.id, dec, aSt);
 
-      /* Elliptical orbit track */
+      /* Elliptical orbit track colored subtly by role */
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(ag.tilt);
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = isSpot
-        ? statusRgba(aSt, 0.72)
-        : (spotlight ? "rgba(110,231,183,0.06)" : (i >= 6 ? "rgba(110,231,183,0.16)" : "rgba(110,231,183,0.12)"));
-      ctx.lineWidth = isSpot ? 1.8 : 0.9;
-      if (i === 5 || i === 11) ctx.setLineDash([4, 6]);
+      var orbStroke = isSpot
+        ? statusRgba(aSt, 0.78)
+        : (spotlight ? "rgba(110,231,183,0.06)"
+          : role === "veto" ? "rgba(240,125,114,0.34)"
+          : role === "exec" ? "rgba(45,212,167,0.42)"
+          : role === "scan" ? "rgba(103,232,249,0.22)"
+          : role === "queue" ? "rgba(245,196,92,0.34)"
+          : role === "guard" ? "rgba(110,231,183,0.32)"
+          : (i >= 7 ? "rgba(110,231,183,0.15)" : "rgba(110,231,183,0.11)"));
+      ctx.strokeStyle = orbStroke;
+      ctx.lineWidth = isSpot ? 1.8 : (role === "exec" || role === "veto" || role === "queue" ? 1.25 : 0.9);
+      if (i === 6 || i === 12) ctx.setLineDash([4, 6]);
       ctx.stroke();
       ctx.restore();
 
       /* Compute live orbital angle & 2.5D depth-projected coordinates */
-      var ang = ag.phase + t * ag.speed * speedMult;
+      var roleSpd = role === "exec" ? 1.25 : role === "veto" ? 0.72 : role === "standby" ? 0.65 : 1.0;
+      var ang = ag.phase + t * ag.speed * speedMult * roleSpd;
       var pt = orbitPoint(cx, cy, rx, ry, ang, ag.tilt);
       var depthScale = lerp(0.84, 1.15, (pt.z + 1) * 0.5);
-      var rad = ag.size * (mobile ? 0.80 : 1.0) * depthScale * (isSpot ? 1.24 : 1.0);
+      var roleBoost = (role === "exec" || role === "veto" || role === "queue") ? 1.12 : 1.0;
+      var rad = ag.size * (mobile ? 0.80 : 1.0) * depthScale * (isSpot ? 1.24 : roleBoost);
 
       /* Glowing fading orbital wake trail behind each planet */
-      var trailSegs = 14;
+      var trailSegs = role === "exec" ? 18 : 14;
       for (var ts = 0; ts < trailSegs; ts++) {
         var a0 = ang - (ts + 1) * 0.042;
         var a1 = ang - ts * 0.042;
@@ -1445,13 +2175,20 @@
         ctx.beginPath();
         ctx.moveTo(p0.x, p0.y);
         ctx.lineTo(p1.x, p1.y);
-        ctx.strokeStyle = statusRgba(aSt, (frac * (isSpot ? 0.75 : (spotlight ? 0.12 : 0.42))).toFixed(3));
-        ctx.lineWidth = (0.8 + frac * 1.9) * depthScale;
+        var trCol = role === "scan" ? "rgba(103,232,249,"
+          : (role === "exec" || role === "exec_ok") ? "rgba(45,212,167,"
+          : role === "veto" ? "rgba(240,125,114,"
+          : role === "queue" ? "rgba(245,196,92,"
+          : role === "guard" ? "rgba(110,231,183,"
+          : null;
+        var trAlpha = (frac * (isSpot ? 0.78 : (spotlight ? 0.12 : (role === "exec" || role === "veto" ? 0.62 : 0.40)))).toFixed(3);
+        ctx.strokeStyle = trCol ? (trCol + trAlpha + ")") : statusRgba(aSt, trAlpha);
+        ctx.lineWidth = (0.8 + frac * (role === "exec" ? 2.6 : 1.9)) * depthScale;
         ctx.lineCap = "round";
         ctx.stroke();
       }
 
-      var node = { kind: "planet", ag: ag, x: pt.x, y: pt.y, z: pt.z, r: rad, st: aSt };
+      var node = { kind: "planet", ag: ag, x: pt.x, y: pt.y, z: pt.z, r: rad, st: aSt, role: role };
       coords[ag.id] = node;
       renderQueue.push(node);
     }
@@ -1460,7 +2197,7 @@
     /* 2. Add Main Asteroid Belt pebbles to depth queue */
     for (var ai = 0; ai < S.asteroids.length; ai++) {
       var ast = S.asteroids[ai];
-      var aAng = ast.ang + t * ast.spd;
+      var aAng = ast.ang + t * ast.spd * (ph === "eksekusi" ? 1.35 : 1.0);
       var aPt = orbitPoint(cx, cy, maxRx * ast.rFrac, maxRy * ast.rFrac, aAng, ast.tiltY);
       renderQueue.push({
         kind: "asteroid",
@@ -1476,7 +2213,7 @@
     /* 3. Add central Sun at z = 0 for authentic behind/in-front occlusion! */
     renderQueue.push({ kind: "sun", z: 0 });
 
-    /* 4. Draw curved inter-planetary telemetry beams & moving signal pulses */
+    /* 4. Draw curved inter-planetary telemetry beams & phase-aware signal pulses */
     for (var li = 0; li < LINKS.length; li++) {
       var lk = LINKS[li];
       var nA = coords[lk[0]], nB = coords[lk[1]];
@@ -1489,7 +2226,10 @@
         ctx.beginPath();
         ctx.moveTo(nA.x, nA.y);
         ctx.quadraticCurveTo(mx, my, nB.x, nB.y);
-        ctx.strokeStyle = statusRgba(lkSt, spotlight ? 0.44 : 0.14);
+        var isVetoLink = ph === "tolak" && (lk[1] === "trader" || lk[1] === "broker");
+        ctx.strokeStyle = isVetoLink
+          ? "rgba(240,125,114,0.22)"
+          : (ph === "analisa" ? "rgba(103,232,249,0.20)" : statusRgba(lkSt, spotlight ? 0.44 : 0.14));
         ctx.lineWidth = spotlight ? 1.4 : 0.85;
         ctx.setLineDash([3, 5]);
         ctx.stroke();
@@ -1497,19 +2237,22 @@
       }
     }
 
-    /* Update & draw luminous telemetry pulses hopping between orbiting planets */
+    /* Update & draw luminous telemetry pulses (with kinetic deflection bounce on TOLAK!) */
+    var pulseTempo = ph === "eksekusi" ? 2.3 : (ph === "analisa" ? 1.55 : (ph === "tolak" ? 1.25 : 1.0));
     for (var pi = 0; pi < S.pulses.length; pi++) {
       var pm = S.pulses[pi];
       var pA = coords[pm.from], pB = coords[pm.to];
       if (!pA || !pB) continue;
       var pRel = !spotlight || pm.from === spotlight || pm.to === spotlight;
+      var isDeflected = ph === "tolak" && (pm.to === "trader" || pm.to === "broker");
       if (!S.paused) {
-        pm.p += dt * pm.speed * speedMult;
+        pm.p += dt * pm.speed * speedMult * pulseTempo;
         if (pm.p >= 1) {
           pm.p -= 1;
           var dest = pm.dir > 0 ? pm.to : pm.from;
-          var pSt2 = pm.from === "sun" ? (st.agentStatus[pm.to] || "active") : (st.agentStatus[pm.from] || "active");
-          if (pRel && dest !== "sun") spawnRipple(dest, statusColor(pSt2));
+          if (pRel && dest !== "sun" && !isDeflected) {
+            spawnRipple(dest, ph === "eksekusi" ? C.up : (ph === "analisa" ? C.cyan : statusColor(st.agentStatus[dest] || "active")));
+          }
         }
       }
       if (!pRel) continue;
@@ -1517,18 +2260,42 @@
       var en0 = pm.dir > 0 ? pB : pA;
       var qx = (st0.x + en0.x) * 0.5;
       var qy = (st0.y + en0.y) * 0.5 - 18;
-      var it = 1 - pm.p;
-      var hx = it * it * st0.x + 2 * it * pm.p * qx + pm.p * pm.p * en0.x;
-      var hy = it * it * st0.y + 2 * it * pm.p * qy + pm.p * pm.p * en0.y;
+
+      var effP = pm.p;
+      var deflectedNow = false;
+      if (isDeflected) {
+        /* Fly in up to 0.58 then hit red shield and ricochet backward! */
+        if (pm.p <= 0.58) {
+          effP = pm.p;
+        } else {
+          effP = Math.max(0.05, 0.58 - (pm.p - 0.58) * 1.15);
+          deflectedNow = true;
+          if (!S.paused && pm.p > 0.58 && pm.p < 0.63 && Math.random() < 0.35) {
+            var itI = 1 - 0.58;
+            var ix0 = itI * itI * st0.x + 2 * itI * 0.58 * qx + 0.58 * 0.58 * en0.x;
+            var iy0 = itI * itI * st0.y + 2 * itI * 0.58 * qy + 0.58 * 0.58 * en0.y;
+            spawnFxSparks(ix0, iy0, C.red, 3, (st0.x - en0.x) * 0.25, (st0.y - en0.y) * 0.25);
+          }
+        }
+      }
+
+      var it = 1 - effP;
+      var hx = it * it * st0.x + 2 * it * effP * qx + effP * effP * en0.x;
+      var hy = it * it * st0.y + 2 * it * effP * qy + effP * effP * en0.y;
       var pSt = pm.from === "sun" ? (st.agentStatus[pm.to] || "active") : (st.agentStatus[pm.from] || "active");
+      var pGlow = deflectedNow ? "rgba(240,125,114,0.52)"
+        : ph === "eksekusi" ? "rgba(45,212,167,0.45)"
+        : ph === "analisa" ? "rgba(103,232,249,0.40)"
+        : ph === "antre" ? "rgba(245,196,92,0.36)"
+        : statusRgba(pSt, 0.28);
 
       ctx.beginPath();
-      ctx.arc(hx, hy, 5.2, 0, Math.PI * 2);
-      ctx.fillStyle = statusRgba(pSt, 0.28);
+      ctx.arc(hx, hy, deflectedNow ? 6.2 : 5.2, 0, Math.PI * 2);
+      ctx.fillStyle = pGlow;
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(hx, hy, 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = "#FFFFFF";
+      ctx.arc(hx, hy, deflectedNow ? 2.6 : 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = deflectedNow ? "#FFD6D2" : "#FFFFFF";
       ctx.fill();
     }
 
@@ -1538,7 +2305,7 @@
     for (var qi = 0; qi < renderQueue.length; qi++) {
       var item = renderQueue[qi];
       if (item.kind === "sun") {
-        drawSun(ctx, cx, cy, sunR, t, st);
+        drawSun(ctx, cx, cy, sunR, t, st, dec, maxRx, maxRy, sweepAng);
       } else if (item.kind === "asteroid") {
         var aAl = lerp(0.20, 0.72, (item.z + 1) * 0.5) * (spotlight ? 0.45 : 1.0);
         if (item.glint) aAl *= (0.65 + 0.35 * Math.sin(t * 4.2 + item.ph));
@@ -1549,7 +2316,7 @@
         ctx.arc(item.x, item.y, item.size, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        drawComplexPlanet(ctx, item, cx, cy, t, spotlight);
+        drawComplexPlanet(ctx, item, cx, cy, t, spotlight, dec, ph === "analisa" ? sweepAng : null);
       }
     }
 
@@ -1569,37 +2336,49 @@
       ctx.globalAlpha = 1;
     }
 
+    /* 6b. Decision Choreography Overlay (Warp Conduit / Deflector X / Target Probe / Parking Orbit / Sparks) */
+    drawDecisionChoreography(ctx, coords, cx, cy, w, h, dt, t, dec);
+
     /* 7. Sweeping long-period Halley telemetry comet */
     drawHalleyComet(ctx, cx, cy, maxRx, maxRy, t);
 
-    /* 8. Bottom Active Live Coins / Queue Satellite Dock */
-    var coins = st.coins || [];
+    /* 8. Bottom Active Live Coins / Queue Satellite Dock (clickable to focus any coin!) */
+    var coins = (st.coins || []).slice();
+    if (!coins.some(function (c) { return c.sym === "ETH"; }) && coins.length < 6) {
+      coins.push({ sym: "ETH", full: "ETHUSDT", kind: "focus", dir: "", pnl: null });
+    }
+    S.coinHitboxes = [];
     if (coins.length) {
       var stripY = h - 36;
       var spacing = Math.min(118, (w - 40) / coins.length);
       var startX = cx - ((coins.length - 1) * spacing) * 0.5;
-      var brokerPt = coords.broker || coords.sun;
+      var anchorPt = ph === "antre" ? (coords.pd_zone || coords.sun)
+        : ph === "analisa" ? (coords.trader || coords.sun)
+        : (coords.broker || coords.sun);
       for (var k = 0; k < coins.length; k++) {
         var co = coins[k];
         var kx = startX + k * spacing;
-        var kCol = co.kind === "open" ? (co.pnl != null && co.pnl < 0 ? C.dn : C.up)
+        var isSelCoin = dec.sym === co.sym;
+        var kCol = isSelCoin ? phaseColor(ph)
+          : co.kind === "open" ? (co.pnl != null && co.pnl < 0 ? C.dn : C.up)
           : (co.kind === "focus" ? C.amber : C.fg2);
         ctx.beginPath();
         ctx.moveTo(kx, stripY - 10);
-        ctx.quadraticCurveTo(kx, stripY - 26, brokerPt.x, brokerPt.y);
-        ctx.strokeStyle = co.kind === "open" ? "rgba(45,212,167,0.16)" : "rgba(216,200,154,0.09)";
+        ctx.quadraticCurveTo(kx, stripY - 26, anchorPt.x, anchorPt.y);
+        ctx.strokeStyle = isSelCoin ? phaseRgba(ph, 0.36) : (co.kind === "open" ? "rgba(45,212,167,0.16)" : "rgba(216,200,154,0.09)");
         ctx.setLineDash([2, 4]);
-        ctx.lineWidth = 0.9;
+        ctx.lineWidth = isSelCoin ? 1.25 : 0.9;
         ctx.stroke();
         ctx.setLineDash([]);
 
         var tag = co.sym + (co.kind === "open" ? " LIVE" : co.kind === "focus" ? " FOKUS" : " ANTRE");
-        drawPill(ctx, kx, stripY, tag, {
-          align: "center", h: 19, padX: 8, font: "600 9.5px " + FONT_MONO,
-          dot: kCol, bg: "rgba(6,12,10,0.92)",
-          border: co.kind === "open" ? "rgba(45,212,167,0.48)" : (co.kind === "focus" ? "rgba(245,196,92,0.52)" : "rgba(156,176,166,0.26)"),
+        var box = drawPill(ctx, kx, stripY, tag, {
+          align: "center", h: 19, padX: 8, font: (isSelCoin ? "700 " : "600 ") + "9.5px " + FONT_MONO,
+          dot: kCol, bg: isSelCoin ? "rgba(10,24,19,0.96)" : "rgba(6,12,10,0.92)",
+          border: isSelCoin ? phaseRgba(ph, 0.85) : (co.kind === "open" ? "rgba(45,212,167,0.48)" : (co.kind === "focus" ? "rgba(245,196,92,0.52)" : "rgba(156,176,166,0.26)")),
           color: kCol
         });
+        S.coinHitboxes.push({ x: box.x, y: box.y, w: box.w, h: box.h, sym: co.sym });
       }
     }
 

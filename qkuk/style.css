@@ -2415,6 +2415,26 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
 .a3d-tab:hover{color:var(--fg);background:var(--s2)}
 .a3d-tab.on{color:#070B09;background:var(--ac);border-color:var(--ac);font-weight:700}
 
+/* ══ 30 Nov — DECISION STATE ANIMATION BAR (Tata Surya 13) ══════════════════ */
+.a3d-modes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;
+  padding:5px 8px;border-radius:7px;background:rgba(9,16,13,.88);border:1px solid var(--line)}
+.a3d-modes-lbl{font:600 9.5px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--fg-3);margin-right:2px}
+.a3d-mode{font:600 10px/1.25 var(--mono);letter-spacing:.05em;padding:3px 9px;border-radius:999px;
+  border:1px solid var(--line-2);background:var(--s1);color:var(--fg-2);cursor:pointer;
+  transition:border-color .15s,color .15s,background .15s,box-shadow .15s}
+.a3d-mode:hover{color:var(--fg);border-color:var(--fg-3)}
+.a3d-mode.on{color:#050B08;font-weight:700}
+.a3d-mode.m-live.on{background:var(--ac);border-color:var(--ac);box-shadow:0 0 10px rgba(110,231,183,.35)}
+.a3d-mode.m-analisa.on{background:#67E8F9;border-color:#67E8F9;box-shadow:0 0 10px rgba(103,232,249,.35)}
+.a3d-mode.m-eksekusi.on{background:#2DD4A7;border-color:#2DD4A7;box-shadow:0 0 12px rgba(45,212,167,.42)}
+.a3d-mode.m-tolak.on{background:#F07D72;border-color:#F07D72;box-shadow:0 0 10px rgba(240,125,114,.38)}
+.a3d-mode.m-antre.on{background:#F5C45C;border-color:#F5C45C;box-shadow:0 0 10px rgba(245,196,92,.35)}
+.a3d-mode.m-hold.on{background:#A7F3D0;border-color:#A7F3D0;box-shadow:0 0 10px rgba(167,243,208,.35)}
+.a3d-modes-sep{width:1px;height:14px;background:var(--line-2);margin:0 2px}
+.a3d-mode-tag{font:600 10px/1.2 var(--mono);letter-spacing:.05em;color:var(--fg-2);margin-left:auto}
+
 @media(max-width:680px){
   .a3d-tabs{width:100%;overflow-x:auto}
+  .a3d-mode-tag{width:100%;margin-left:0;margin-top:2px}
 }
