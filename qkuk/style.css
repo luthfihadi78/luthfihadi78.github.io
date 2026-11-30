@@ -2427,6 +2427,7 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
 .a3d-mode.on{color:#050B08;font-weight:700}
 .a3d-mode.m-live.on{background:var(--ac);border-color:var(--ac);box-shadow:0 0 10px rgba(110,231,183,.35)}
 .a3d-mode.m-analisa.on{background:#67E8F9;border-color:#67E8F9;box-shadow:0 0 10px rgba(103,232,249,.35)}
+.a3d-mode.m-burst.on{background:linear-gradient(90deg,#F5C45C,#2DD4A7);border-color:#FDE68A;box-shadow:0 0 14px rgba(245,196,92,.45)}
 .a3d-mode.m-eksekusi.on{background:#2DD4A7;border-color:#2DD4A7;box-shadow:0 0 12px rgba(45,212,167,.42)}
 .a3d-mode.m-tolak.on{background:#F07D72;border-color:#F07D72;box-shadow:0 0 10px rgba(240,125,114,.38)}
 .a3d-mode.m-antre.on{background:#F5C45C;border-color:#F5C45C;box-shadow:0 0 10px rgba(245,196,92,.35)}

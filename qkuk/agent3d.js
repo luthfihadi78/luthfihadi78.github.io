@@ -44,8 +44,9 @@
   ];
 
   var DECISION_MODES = [
-    { id: "live",     cls: "m-live",     lbl: "● LIVE",       hint: "Ikuti tahap keputusan bot secara real-time" },
-    { id: "analisa",  cls: "m-analisa",  lbl: "⚡ Analisa",   hint: "Pratinjau animasi saat koin sedang dianalisa (radar sweep + target reticle)" },
+    { id: "live",     cls: "m-live",     lbl: "● LIVE",       hint: "Ikuti tahap keputusan bot secara real-time (otomatis 5× paralel / 8× cluster burst)" },
+    { id: "analisa",  cls: "m-analisa",  lbl: "⚡ Analisa 5×", hint: "Pratinjau animasi scan paralel 5 koin serentak (twin radar sweep + 5 probe koin)" },
+    { id: "burst",    cls: "m-burst",    lbl: "☄️ Burst 8×",  hint: "Pratinjau animasi Cluster Quality Boost (8 koin serentak searah BTC + F-Pro)" },
     { id: "eksekusi", cls: "m-eksekusi", lbl: "🚀 Eksekusi",  hint: "Pratinjau animasi saat order dieksekusi (emerald warp conduit → BROKER)" },
     { id: "tolak",    cls: "m-tolak",    lbl: "🛡️ Tolak",     hint: "Pratinjau animasi saat sinyal ditolak/veto (perisai heksagonal merah + defleksi paket)" },
     { id: "antre",    cls: "m-antre",    lbl: "⏳ Antre 15m", hint: "Pratinjau animasi saat menunggu pullback Fib 0.5 15m (orbit parkir PD ZONE)" },
@@ -116,6 +117,7 @@
 
   function phaseColor(phase) {
     if (phase === "analisa") return C.cyan;
+    if (phase === "burst") return "#FDE68A";
     if (phase === "eksekusi") return C.up;
     if (phase === "tolak") return C.red;
     if (phase === "antre") return C.amber;
@@ -125,6 +127,7 @@
 
   function phaseRgba(phase, a) {
     if (phase === "analisa") return "rgba(103,232,249," + a + ")";
+    if (phase === "burst") return "rgba(253,230,138," + a + ")";
     if (phase === "eksekusi") return "rgba(45,212,167," + a + ")";
     if (phase === "tolak") return "rgba(240,125,114," + a + ")";
     if (phase === "antre") return "rgba(245,196,92," + a + ")";
@@ -132,9 +135,10 @@
     return "rgba(216,200,154," + a + ")";
   }
 
-  function phaseLabel(phase) {
-    if (phase === "analisa") return "⚡ ANALISA";
-    if (phase === "eksekusi") return "🚀 EKSEKUSI";
+  function phaseLabel(phase, workers) {
+    if (phase === "burst") return "☄️ BURST " + (workers && workers > 1 ? workers + "×" : "8×");
+    if (phase === "analisa") return workers && workers > 1 ? ("⚡ ANALISA " + workers + "×") : "⚡ ANALISA";
+    if (phase === "eksekusi") return workers && workers > 1 ? ("🚀 EKSEKUSI " + workers + "×") : "🚀 EKSEKUSI";
     if (phase === "tolak") return "🛡️ DITOLAK";
     if (phase === "antre") return "⏳ ANTRE 15M";
     if (phase === "hold") return "🟢 HOLD · LOCK";
@@ -696,9 +700,34 @@
     }
     if (!decSym) decSym = (coins[0] && coins[0].sym) ? coins[0].sym : "ETH";
 
+    /* 30 Nov — Kumpulkan seluruh koin yang sedang di-scan SERENTAK (5× paralel / 8× Cluster Burst) */
+    var rawSyms = Array.isArray(F.syms) ? F.syms : [];
+    var decSyms = [], seenS = {};
+    rawSyms.forEach(function (x) {
+      var u = String(x || "").toUpperCase().replace("USDT", "");
+      if (u && !seenS[u]) { seenS[u] = 1; decSyms.push(u); }
+    });
+    if (!decSyms.length && decSym) { decSyms.push(decSym); seenS[decSym] = 1; }
+    /* Bila fokus.syms belum berisi >1 koin tapi ada kandidat aktif di antrean/panel, tampilkan saat analisa */
+    if (decSyms.length <= 1 && (decPhase === "analisa" || decPhase === "antre") && queue.length > 1) {
+      queue.slice(0, 5).forEach(function (q) {
+        var u = String(q.sym || "").toUpperCase().replace("USDT", "");
+        if (u && !seenS[u]) { seenS[u] = 1; decSyms.push(u); }
+      });
+    }
+    var decWorkers = Number(F.workers || 0) || (decSyms.length > 1 ? Math.min(8, decSyms.length) : 1);
+    var decCluster = !!F.cluster || (decSyms.length >= 6 && (decPhase === "analisa" || decPhase === "eksekusi"));
+    if (decCluster && decPhase === "analisa") {
+      decPhase = "burst";
+      decWorkers = Math.max(decWorkers, Math.min(8, decSyms.length));
+    }
+
     st.liveDecision = {
       phase: decPhase,
       sym: decSym,
+      syms: decSyms.slice(0, 8),
+      workers: decWorkers,
+      cluster: decCluster,
       dir: decDir,
       reason: decReason || st.focusNote,
       approvers: approvers,
@@ -707,14 +736,30 @@
     };
   }
 
+  function buildSwarmList(leadSym, count) {
+    var pool = [];
+    var seen = {};
+    function pushS(x) {
+      var u = String(x || "").toUpperCase().replace("USDT", "");
+      if (u && !seen[u]) { seen[u] = 1; pool.push(u); }
+    }
+    pushS(leadSym);
+    ((S.state.liveDecision && S.state.liveDecision.syms) || []).forEach(pushS);
+    (S.state.coins || []).forEach(function (c) { pushS(c.sym); });
+    ["ETH", "FET", "ROBO", "APT", "DOGE", "HYPE", "SSV", "ARX", "LTC", "TIA"].forEach(pushS);
+    return pool.slice(0, count);
+  }
+
   function getEffectiveDecision() {
     var st = S.state;
-    var base = st.liveDecision || { phase: "siaga", sym: "ETH", dir: "", reason: "", approvers: {}, rejectors: {}, live: true };
+    var base = st.liveDecision || { phase: "siaga", sym: "ETH", syms: ["ETH"], workers: 1, cluster: false, dir: "", reason: "", approvers: {}, rejectors: {}, live: true };
     var chosenSym = S.previewCoin || base.sym || "ETH";
     if (S.previewMode === "live") {
       if (S.previewCoin && S.previewCoin !== base.sym) {
+        var reSyms = [S.previewCoin].concat((base.syms || []).filter(function (s) { return s !== S.previewCoin; })).slice(0, 8);
         return {
-          phase: base.phase, sym: S.previewCoin, dir: base.dir,
+          phase: base.phase, sym: S.previewCoin, syms: reSyms,
+          workers: base.workers || 1, cluster: !!base.cluster, dir: base.dir,
           reason: base.reason, approvers: base.approvers, rejectors: base.rejectors, live: true
         };
       }
@@ -722,24 +767,35 @@
     }
     var m = S.previewMode;
     if (m === "analisa") {
+      var s5 = buildSwarmList(chosenSym, 5);
       return {
-        phase: "analisa", sym: chosenSym, dir: "long", live: false,
-        reason: "PRATINJAU · Radar 7 analis (PD ZONE, STRUCTURE, REGIME, TM v3) memindai setup $" + chosenSym,
+        phase: "analisa", sym: s5[0], syms: s5, workers: 5, cluster: false, dir: "short", live: false,
+        reason: "PRATINJAU 5× PARALEL · 7 analis + ENTRY AI memindai 5 koin serentak: " + s5.map(function (x) { return "$" + x; }).join(", "),
         approvers: { technical: 1, structure: 1, pd_zone: 1 },
         rejectors: {}
       };
     }
-    if (m === "eksekusi") {
+    if (m === "burst") {
+      var s8 = buildSwarmList(chosenSym, 8);
       return {
-        phase: "eksekusi", sym: chosenSym, dir: "long", live: false,
-        reason: "PRATINJAU · Konsensus kuat → Warp Conduit menembak order $" + chosenSym + " via ENTRY AI → BROKER",
+        phase: "burst", sym: s8[0], syms: s8, workers: 8, cluster: true, dir: "short", live: false,
+        reason: "PRATINJAU CLUSTER BOOST 8× · 8 koin serentak searah BTC + lolos F-Pro (batas rugi ≤$2/trade): " + s8.map(function (x) { return "$" + x; }).join(", "),
+        approvers: { technical: 1, microstructure: 1, structure: 1, pd_zone: 1, regime: 1, memory: 1, btc_agent: 1, timemachine: 1, trader: 1, broker: 1 },
+        rejectors: {}
+      };
+    }
+    if (m === "eksekusi") {
+      var s3 = buildSwarmList(chosenSym, 3);
+      return {
+        phase: "eksekusi", sym: chosenSym, syms: s3, workers: 3, cluster: false, dir: "short", live: false,
+        reason: "PRATINJAU · Konsensus kuat → Warp Conduit menembak order serentak " + s3.map(function (x) { return "$" + x; }).join(", ") + " via ENTRY AI → BROKER",
         approvers: { technical: 1, microstructure: 1, structure: 1, pd_zone: 1, regime: 1, memory: 1, trader: 1, broker: 1 },
         rejectors: {}
       };
     }
     if (m === "tolak") {
       return {
-        phase: "tolak", sym: chosenSym, dir: "long", live: false,
+        phase: "tolak", sym: chosenSym, syms: [chosenSym], workers: 1, cluster: false, dir: "long", live: false,
         reason: "PRATINJAU · VETO aktif (1h Premium + atap EQH) → perisai heksagonal menolak $" + chosenSym + ", BROKER standby",
         approvers: { technical: 1 },
         rejectors: { pd_zone: 1, regime: 1, fade: 1, trader: 1 }
@@ -747,14 +803,14 @@
     }
     if (m === "antre") {
       return {
-        phase: "antre", sym: chosenSym, dir: "short", live: false,
+        phase: "antre", sym: chosenSym, syms: [chosenSym], workers: 1, cluster: false, dir: "short", live: false,
         reason: "PRATINJAU · Orbit parkir PD ZONE menunggu pullback 15m Fib 0.5 (maks 4 jam) untuk $" + chosenSym,
         approvers: { technical: 1, structure: 1 },
         rejectors: {}
       };
     }
     return {
-      phase: "hold", sym: chosenSym, dir: "short", live: false,
+      phase: "hold", sym: chosenSym, syms: [chosenSym], workers: 1, cluster: false, dir: "short", live: false,
       reason: "PRATINJAU · POSISI AI + BROKER + PD ZONE mengawal posisi LIVE $" + chosenSym + " (Exit Lock +0.50R)",
       approvers: { posisi_ai: 1, broker: 1, pd_zone: 1 },
       rejectors: {}
@@ -764,6 +820,12 @@
   function planetRoleFor(id, dec, aSt) {
     var ph = dec.phase;
     var isAnalyst = ANALYST_IDS.indexOf(id) >= 0;
+    if (ph === "burst") {
+      if (id === "trader" || id === "broker") return "exec";
+      if (isAnalyst || id === "btc_agent" || id === "timemachine") return "exec_ok";
+      if (id === "posisi_ai") return "guard";
+      return "scan";
+    }
     if (ph === "analisa") {
       if (isAnalyst || id === "trader" || id === "btc_agent" || id === "timemachine") return "scan";
       if (id === "broker") return "standby";
@@ -1092,14 +1154,17 @@
 
     if (S.view === "solar") {
       var dec = getEffectiveDecision();
+      var nSyms = (dec.syms && dec.syms.length) ? dec.syms.length : 1;
+      var symSummary = nSyms > 1 ? ("$" + dec.sym + " +" + (nSyms - 1) + " KOIN") : ("$" + dec.sym);
+      var lblNow = phaseLabel(dec.phase, dec.workers);
       if (S.modeTag) {
-        S.modeTag.textContent = phaseLabel(dec.phase) + " · $" + dec.sym
+        S.modeTag.textContent = lblNow + " · " + symSummary
           + (dec.dir ? (" " + dec.dir.toUpperCase()) : "")
           + (dec.live ? "" : " (DEMO ANIMASI)");
         S.modeTag.style.color = phaseColor(dec.phase);
       }
       if (S.hudTL) {
-        S.hudTL.textContent = phaseLabel(dec.phase) + " · $" + dec.sym
+        S.hudTL.textContent = lblNow + " · " + symSummary
           + " · TATA SURYA " + AGENTS.length + " · KLIK PLANET / KOIN";
       }
       var focusId = S.hoveredAgent || S.selectedAgent;
@@ -1117,7 +1182,7 @@
           return;
         }
       }
-      S.footer.textContent = "[" + phaseLabel(dec.phase) + " · $" + dec.sym + "] "
+      S.footer.textContent = "[" + lblNow + " · " + symSummary + "] "
         + (dec.reason || st.focusNote || ("Tata Surya " + AGENTS.length + " planet agent aktif (" + st.mode.toUpperCase() + ")"));
     } else if (S.view === "debat") {
       var d = st.debate;
@@ -1284,57 +1349,65 @@
     var isOff = st.regimeSkor < 42;
     var isOn = st.regimeSkor >= 60;
     var cHot = "#FFF9E6";
-    var cMid = ph === "eksekusi" ? "#6EE7B7"
+    var cMid = ph === "burst" ? "#FDE68A"
+      : ph === "eksekusi" ? "#6EE7B7"
       : ph === "tolak" ? "#F59C8F"
       : ph === "analisa" ? "#67E8F9"
       : ph === "antre" ? "#F5C45C"
       : (isOn ? "#6EE7B7" : (isOff ? "#F5A06C" : "#F5C45C"));
-    var cRim = ph === "eksekusi" ? "#2DD4A7"
+    var cRim = ph === "burst" ? "#2DD4A7"
+      : ph === "eksekusi" ? "#2DD4A7"
       : ph === "tolak" ? "#E86D5F"
       : ph === "analisa" ? "#22D3EE"
       : ph === "antre" ? "#D99B2B"
       : (isOn ? "#2DD4A7" : (isOff ? "#E86D5F" : "#D98A2B"));
 
-    /* ANALISA: Rotating cyan-mint cybernetic radar sweep across 7 inner analyst orbits */
-    if (ph === "analisa" && maxRx && maxRy) {
+    /* ANALISA (1×/5×) & BURST (8×): Multi-beam rotating radar sweep across 7 inner analyst orbits */
+    if ((ph === "analisa" || ph === "burst") && maxRx && maxRy) {
+      var nSymsS = (dec && dec.syms) ? dec.syms.length : 1;
+      var nBeams = ph === "burst" ? 3 : (nSymsS >= 3 ? 2 : 1);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(1, maxRy / Math.max(1, maxRx));
-      var radR = maxRx * 0.585;
-      var coneW = 0.72;
-      var steps = 10;
-      for (var cs = 0; cs < steps; cs++) {
-        var f0 = cs / steps;
-        var f1 = (cs + 1) / steps;
-        var aStart = sweepAng - coneW * (1 - f0);
-        var aEnd = sweepAng - coneW * (1 - f1);
+      var radR = maxRx * (ph === "burst" ? 0.65 : 0.585);
+      var coneW = ph === "burst" ? 0.52 : (nBeams > 1 ? 0.55 : 0.72);
+      var steps = 9;
+      for (var bm = 0; bm < nBeams; bm++) {
+        var bAng = sweepAng + (bm * Math.PI * 2) / nBeams;
+        for (var cs = 0; cs < steps; cs++) {
+          var f0 = cs / steps;
+          var f1 = (cs + 1) / steps;
+          var aStart = bAng - coneW * (1 - f0);
+          var aEnd = bAng - coneW * (1 - f1);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, radR, aStart, aEnd);
+          ctx.closePath();
+          ctx.fillStyle = ph === "burst"
+            ? "rgba(253,230,138," + (f1 * 0.11).toFixed(3) + ")"
+            : "rgba(103,232,249," + (f1 * 0.10).toFixed(3) + ")";
+          ctx.fill();
+        }
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.arc(0, 0, radR, aStart, aEnd);
-        ctx.closePath();
-        ctx.fillStyle = "rgba(103,232,249," + (f1 * 0.10).toFixed(3) + ")";
-        ctx.fill();
+        ctx.lineTo(Math.cos(bAng) * radR, Math.sin(bAng) * radR);
+        ctx.strokeStyle = ph === "burst" ? "rgba(110,231,183,0.72)" : "rgba(103,232,249,0.62)";
+        ctx.lineWidth = ph === "burst" ? 1.8 : 1.5;
+        ctx.stroke();
       }
-      /* Sharp leading radar laser beam */
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(sweepAng) * radR, Math.sin(sweepAng) * radR);
-      ctx.strokeStyle = "rgba(103,232,249,0.62)";
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
       ctx.restore();
     }
 
     /* Phase-reactive expanding solar wind / supernova / warning shockwaves */
-    var swCount = ph === "eksekusi" ? 3 : 2;
-    var swSpeed = ph === "eksekusi" ? 0.56 : (ph === "analisa" ? 0.36 : 0.24);
+    var swCount = (ph === "eksekusi" || ph === "burst") ? 3 : 2;
+    var swSpeed = (ph === "eksekusi" || ph === "burst") ? 0.58 : (ph === "analisa" ? 0.36 : 0.24);
     for (var sw = 0; sw < swCount; sw++) {
       var sp = (t * swSpeed + sw / swCount) % 1;
-      var swMul = ph === "eksekusi" ? 5.6 : 4.4;
+      var swMul = (ph === "eksekusi" || ph === "burst") ? 5.8 : 4.4;
       ctx.beginPath();
       ctx.ellipse(cx, cy, sunR * (1.2 + sp * swMul), sunR * (1.2 + sp * swMul) * 0.44, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = phaseRgba(ph, ((1 - sp) * (ph === "eksekusi" ? 0.34 : 0.19)).toFixed(3));
-      ctx.lineWidth = ph === "eksekusi" ? 1.8 : 1.2;
+      ctx.strokeStyle = phaseRgba(ph, ((1 - sp) * ((ph === "eksekusi" || ph === "burst") ? 0.34 : 0.19)).toFixed(3));
+      ctx.lineWidth = (ph === "eksekusi" || ph === "burst") ? 1.8 : 1.2;
       ctx.stroke();
     }
 
@@ -1434,7 +1507,10 @@
     ctx.fillText(String(Math.round(st.regimeSkor)), 0, -2.5);
     ctx.font = "700 7.5px " + FONT_MONO;
     ctx.fillStyle = cMid;
-    var sub = (dec && dec.sym) ? ("$" + dec.sym.slice(0, 6)) : st.regimeLabel.slice(0, 8);
+    var nSwarmSun = (dec && dec.syms) ? dec.syms.length : 1;
+    var sub = ph === "burst" ? ((dec.workers || 8) + "× BURST")
+      : (nSwarmSun > 1 && ph === "analisa") ? ((dec.workers || nSwarmSun) + "× SCAN")
+      : (dec && dec.sym) ? ("$" + dec.sym.slice(0, 6)) : st.regimeLabel.slice(0, 8);
     ctx.fillText(sub, 0, sunR * 0.34);
 
     ctx.restore();
@@ -1912,7 +1988,93 @@
     ctx.restore();
   }
 
-  function drawDecisionChoreography(ctx, coords, cx, cy, w, h, dt, t, dec) {
+  function drawSwarmProbes(ctx, coords, cx, cy, maxRx, maxRy, w, h, t, dec) {
+    /* 30 Nov — Visualisasi multi-koin SERENTAK (5× paralel / 8× Cluster Burst):
+       menampilkan seluruh koin yang sedang dipindai/dieksekusi bersamaan sebagai
+       formasi probe yang mengorbit sabuk asteroid + laser langsung ke ENTRY AI / BROKER */
+    var syms = (dec && Array.isArray(dec.syms) && dec.syms.length > 1) ? dec.syms : null;
+    if (!syms) return false;
+    var ph = dec.phase;
+    var trader = coords.trader || coords.sun;
+    var broker = coords.broker || trader;
+    var pd = coords.pd_zone;
+    var isBurst = ph === "burst";
+    var isExec = ph === "eksekusi";
+    var maxShow = w < 580 ? 4 : (isBurst ? 8 : 5);
+    var list = syms.slice(0, maxShow);
+    var ringRx = maxRx * (isExec ? 0.84 : 0.618);
+    var ringRy = maxRy * (isExec ? 0.84 : 0.618);
+    var col = isBurst ? "#FDE68A" : (isExec ? C.up : C.cyan);
+    var colRgba = isBurst ? "rgba(253,230,138," : (isExec ? "rgba(45,212,167," : "rgba(103,232,249,");
+
+    /* Glowing synchronized formation ring connecting all simultaneous coins */
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, ringRx, ringRy, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = colRgba + (isBurst ? "0.42)" : "0.26)");
+    ctx.lineWidth = isBurst ? 1.8 : 1.15;
+    ctx.setLineDash(isBurst ? [6, 4] : [3, 5]);
+    ctx.lineDashOffset = -t * (isBurst ? 34 : 22);
+    ctx.stroke();
+    ctx.restore();
+
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      var baseAng = (i / list.length) * Math.PI * 2 + t * (isBurst ? 0.42 : (isExec ? 0.52 : 0.28));
+      var px = clamp(cx + Math.cos(baseAng) * ringRx, 44, w - 44);
+      var py = clamp(cy + Math.sin(baseAng) * ringRy, 56, h - 62);
+      var isLead = s === dec.sym;
+      var targetPt = isExec ? broker : trader;
+
+      /* Live converging laser tether from each parallel coin -> ENTRY AI / BROKER */
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.quadraticCurveTo((px + targetPt.x) * 0.5, (py + targetPt.y) * 0.5 - 12, targetPt.x, targetPt.y);
+      ctx.strokeStyle = colRgba + (isLead ? "0.62)" : (isBurst ? "0.38)" : "0.28)"));
+      ctx.lineWidth = isLead ? 1.5 : 1.0;
+      ctx.setLineDash([4, 4]);
+      ctx.lineDashOffset = -t * (isBurst ? 42 : 28);
+      ctx.stroke();
+      ctx.restore();
+
+      /* Moving micro data bolt traveling from coin probe into target planet */
+      var u = (t * (isBurst ? 1.25 : 0.85) + i * 0.19) % 1;
+      var iu = 1 - u;
+      var qx = (px + targetPt.x) * 0.5;
+      var qy = (py + targetPt.y) * 0.5 - 12;
+      var bx = iu * iu * px + 2 * iu * u * qx + u * u * targetPt.x;
+      var by = iu * iu * py + 2 * iu * u * qy + u * u * targetPt.y;
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+
+      /* Link primary lead coin to PD ZONE too */
+      if (isLead && pd) {
+        ctx.beginPath();
+        ctx.moveTo(pd.x, pd.y);
+        ctx.lineTo(px, py);
+        ctx.strokeStyle = colRgba + "0.34)";
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+      }
+
+      /* Crisp coin probe pill */
+      var pIcon = isBurst ? "☄" : (isExec ? "🚀" : "⚡");
+      drawPill(ctx, px, py, pIcon + " $" + s, {
+        align: "center", h: isLead ? 19 : 16, padX: isLead ? 7 : 6,
+        font: (isLead ? "700 9px " : "600 8.5px ") + FONT_MONO,
+        dot: isBurst ? (i % 2 === 0 ? C.up : "#FDE68A") : col,
+        bg: isBurst ? "rgba(18,26,14,0.95)" : (isExec ? "rgba(7,30,22,0.95)" : "rgba(6,22,28,0.92)"),
+        border: colRgba + (isLead ? "0.90)" : "0.52)"),
+        color: isBurst ? "#FEF3C7" : (isExec ? "#D1FAE5" : "#CFFAFE")
+      });
+    }
+    return true;
+  }
+
+  function drawDecisionChoreography(ctx, coords, cx, cy, maxRx, maxRy, w, h, dt, t, dec) {
     var ph = dec.phase;
     var symTag = "$" + (dec.sym || "ETH");
     var trader = coords.trader;
@@ -1923,8 +2085,19 @@
     var tech = coords.technical;
     var btc = coords.btc_agent;
 
-    /* 1. Phase-specific energy conduits & floating Target Coin Probe */
-    if (ph === "analisa" && trader) {
+    /* 1. Phase-specific energy conduits & floating Target Coin Probe(s) */
+    if (ph === "burst" && trader && broker) {
+      /* CLUSTER QUALITY BOOST 8×: Multi-lane warp highway + synchronized 8-coin swarm! */
+      if (pd) drawWarpConduit(ctx, pd, trader, "#FDE68A", "rgba(253,230,138,0.24)", t, 1.35, false);
+      if (tech) drawWarpConduit(ctx, tech, trader, "#6EE7B7", "rgba(45,212,167,0.20)", t + 0.25, 1.25, false);
+      if (str) drawWarpConduit(ctx, str, trader, "#67E8F9", "rgba(103,232,249,0.18)", t + 0.5, 1.20, false);
+      if (btc) drawWarpConduit(ctx, btc, trader, "#F5C45C", "rgba(245,196,92,0.22)", t + 0.7, 1.30, false);
+      drawWarpConduit(ctx, trader, broker, "#A7F3D0", "rgba(45,212,167,0.38)", t, 1.85, false);
+      if (!S.paused && !REDUCED && Math.random() < dt * 9.0) {
+        spawnFxSparks(broker.x, broker.y, Math.random() > 0.45 ? "#FDE68A" : "#6EE7B7", 3, 0, -12);
+      }
+      drawSwarmProbes(ctx, coords, cx, cy, maxRx, maxRy, w, h, t, dec);
+    } else if (ph === "analisa" && trader) {
       /* Converging cyan scanning fibers from analysts into ENTRY AI */
       [tech, str, pd, btc, coords.regime].forEach(function (src) {
         if (!src) return;
@@ -1939,22 +2112,24 @@
         ctx.stroke();
         ctx.restore();
       });
-      /* Orbiting holographic target coin probe right beside ENTRY AI */
-      var pAng = t * 1.45;
-      var px = trader.x + Math.cos(pAng) * (trader.r + 30);
-      var py = trader.y + Math.sin(pAng) * (trader.r + 17);
-      if (pd) {
-        ctx.beginPath();
-        ctx.moveTo(pd.x, pd.y);
-        ctx.lineTo(px, py);
-        ctx.strokeStyle = "rgba(103,232,249,0.28)";
-        ctx.lineWidth = 1;
-        ctx.stroke();
+      /* Multi-coin parallel 5× swarm OR single coin probe */
+      if (!drawSwarmProbes(ctx, coords, cx, cy, maxRx, maxRy, w, h, t, dec)) {
+        var pAng = t * 1.45;
+        var px = trader.x + Math.cos(pAng) * (trader.r + 30);
+        var py = trader.y + Math.sin(pAng) * (trader.r + 17);
+        if (pd) {
+          ctx.beginPath();
+          ctx.moveTo(pd.x, pd.y);
+          ctx.lineTo(px, py);
+          ctx.strokeStyle = "rgba(103,232,249,0.28)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        drawPill(ctx, clamp(px, 68, w - 68), clamp(py, 58, h - 62), "⚡ " + symTag + " · ANALISA", {
+          align: "center", h: 19, padX: 8, font: "700 9.5px " + FONT_MONO,
+          dot: C.cyan, bg: "rgba(6,22,28,0.94)", border: "rgba(103,232,249,0.75)", color: "#CFFAFE"
+        });
       }
-      drawPill(ctx, clamp(px, 68, w - 68), clamp(py, 58, h - 62), "⚡ " + symTag + " · ANALISA", {
-        align: "center", h: 19, padX: 8, font: "700 9.5px " + FONT_MONO,
-        dot: C.cyan, bg: "rgba(6,22,28,0.94)", border: "rgba(103,232,249,0.75)", color: "#CFFAFE"
-      });
     } else if (ph === "eksekusi" && trader && broker) {
       /* Blazing emerald warp highway: PD ZONE + TECHNICAL → ENTRY AI → BROKER */
       if (pd) drawWarpConduit(ctx, pd, trader, "#6EE7B7", "rgba(45,212,167,0.22)", t, 1.15, false);
@@ -1964,19 +2139,20 @@
       if (!S.paused && !REDUCED && Math.random() < dt * 7.5) {
         spawnFxSparks(broker.x, broker.y, Math.random() > 0.35 ? "#6EE7B7" : "#F5C45C", 3, 0, -14);
       }
-      /* Launch beacon next to BROKER */
-      var lx = clamp(broker.x + (broker.x > cx ? -42 : 42), 78, w - 78);
-      var ly = clamp(broker.y - broker.r - 24, 58, h - 62);
-      ctx.beginPath();
-      ctx.moveTo(broker.x, broker.y);
-      ctx.lineTo(lx, ly);
-      ctx.strokeStyle = "rgba(45,212,167,0.65)";
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      drawPill(ctx, lx, ly, "🚀 " + symTag + " · EKSEKUSI", {
-        align: "center", h: 20, padX: 9, font: "700 9.5px " + FONT_MONO,
-        dot: C.up, bg: "rgba(7,30,22,0.96)", border: "rgba(45,212,167,0.88)", color: "#D1FAE5"
-      });
+      if (!drawSwarmProbes(ctx, coords, cx, cy, maxRx, maxRy, w, h, t, dec)) {
+        var lx = clamp(broker.x + (broker.x > cx ? -42 : 42), 78, w - 78);
+        var ly = clamp(broker.y - broker.r - 24, 58, h - 62);
+        ctx.beginPath();
+        ctx.moveTo(broker.x, broker.y);
+        ctx.lineTo(lx, ly);
+        ctx.strokeStyle = "rgba(45,212,167,0.65)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        drawPill(ctx, lx, ly, "🚀 " + symTag + " · EKSEKUSI", {
+          align: "center", h: 20, padX: 9, font: "700 9.5px " + FONT_MONO,
+          dot: C.up, bg: "rgba(7,30,22,0.96)", border: "rgba(45,212,167,0.88)", color: "#D1FAE5"
+        });
+      }
     } else if (ph === "tolak" && trader) {
       /* Blocked crimson barrier X between ENTRY AI and BROKER */
       if (broker) {
@@ -2095,9 +2271,11 @@
     ctx.textAlign = "right";
     ctx.fillText("SABUK ASTEROID · ORBIT 8–13 EKSEKUSI", w - 18, 44);
 
-    /* Top-center compact Decision Stage Telemetry Pill */
+    /* Top-center compact Decision Stage Telemetry Pill (shows 5× / 8× simultaneous swarm count!) */
     if (!mobile) {
-      var bannerTxt = phaseLabel(ph) + " · $" + dec.sym
+      var nSwarmB = (dec.syms && dec.syms.length) ? dec.syms.length : 1;
+      var symB = nSwarmB > 1 ? (nSwarmB + " KOIN ($" + dec.sym + " +" + (nSwarmB - 1) + ")") : ("$" + dec.sym);
+      var bannerTxt = phaseLabel(ph, dec.workers) + " · " + symB
         + (dec.dir ? (" " + dec.dir.toUpperCase()) : "")
         + (dec.live ? "" : " · PRATINJAU");
       drawPill(ctx, cx, 24, bannerTxt, {
@@ -2108,8 +2286,9 @@
     }
 
     var spotlight = S.hoveredAgent || S.selectedAgent;
-    var speedMult = ph === "eksekusi" ? 1.68
-      : ph === "analisa" ? 1.32
+    var speedMult = ph === "burst" ? 1.85
+      : ph === "eksekusi" ? 1.68
+      : ph === "analisa" ? 1.38
       : ph === "tolak" ? 0.78
       : ph === "antre" ? 0.86
       : ph === "hold" ? 1.05
@@ -2238,7 +2417,7 @@
     }
 
     /* Update & draw luminous telemetry pulses (with kinetic deflection bounce on TOLAK!) */
-    var pulseTempo = ph === "eksekusi" ? 2.3 : (ph === "analisa" ? 1.55 : (ph === "tolak" ? 1.25 : 1.0));
+    var pulseTempo = ph === "burst" ? 2.55 : (ph === "eksekusi" ? 2.3 : (ph === "analisa" ? 1.55 : (ph === "tolak" ? 1.25 : 1.0)));
     for (var pi = 0; pi < S.pulses.length; pi++) {
       var pm = S.pulses[pi];
       var pA = coords[pm.from], pB = coords[pm.to];
@@ -2336,46 +2515,57 @@
       ctx.globalAlpha = 1;
     }
 
-    /* 6b. Decision Choreography Overlay (Warp Conduit / Deflector X / Target Probe / Parking Orbit / Sparks) */
-    drawDecisionChoreography(ctx, coords, cx, cy, w, h, dt, t, dec);
+    /* 6b. Decision Choreography Overlay (Swarm 5×/8× / Warp Conduit / Deflector X / Target Probe / Sparks) */
+    drawDecisionChoreography(ctx, coords, cx, cy, maxRx, maxRy, w, h, dt, t, dec);
 
     /* 7. Sweeping long-period Halley telemetry comet */
     drawHalleyComet(ctx, cx, cy, maxRx, maxRy, t);
 
-    /* 8. Bottom Active Live Coins / Queue Satellite Dock (clickable to focus any coin!) */
+    /* 8. Bottom Active Live Coins / Parallel Batch Satellite Dock (clickable to focus any coin!) */
     var coins = (st.coins || []).slice();
+    var swarmSet = {};
+    (dec.syms || []).forEach(function (s) { swarmSet[s] = 1; });
+    (dec.syms || []).forEach(function (s) {
+      if (coins.length < 8 && !coins.some(function (c) { return c.sym === s; })) {
+        coins.push({ sym: s, full: s + "USDT", kind: "focus", dir: dec.dir || "", pnl: null });
+      }
+    });
     if (!coins.some(function (c) { return c.sym === "ETH"; }) && coins.length < 6) {
       coins.push({ sym: "ETH", full: "ETHUSDT", kind: "focus", dir: "", pnl: null });
     }
+    coins = coins.slice(0, mobile ? 5 : 8);
     S.coinHitboxes = [];
     if (coins.length) {
       var stripY = h - 36;
-      var spacing = Math.min(118, (w - 40) / coins.length);
+      var spacing = Math.min(110, (w - 36) / coins.length);
       var startX = cx - ((coins.length - 1) * spacing) * 0.5;
       var anchorPt = ph === "antre" ? (coords.pd_zone || coords.sun)
-        : ph === "analisa" ? (coords.trader || coords.sun)
+        : (ph === "analisa" || ph === "burst") ? (coords.trader || coords.sun)
         : (coords.broker || coords.sun);
       for (var k = 0; k < coins.length; k++) {
         var co = coins[k];
         var kx = startX + k * spacing;
         var isSelCoin = dec.sym === co.sym;
-        var kCol = isSelCoin ? phaseColor(ph)
+        var inSwarm = !!swarmSet[co.sym] && (dec.syms || []).length > 1;
+        var kCol = (isSelCoin || inSwarm) ? phaseColor(ph)
           : co.kind === "open" ? (co.pnl != null && co.pnl < 0 ? C.dn : C.up)
           : (co.kind === "focus" ? C.amber : C.fg2);
         ctx.beginPath();
         ctx.moveTo(kx, stripY - 10);
         ctx.quadraticCurveTo(kx, stripY - 26, anchorPt.x, anchorPt.y);
-        ctx.strokeStyle = isSelCoin ? phaseRgba(ph, 0.36) : (co.kind === "open" ? "rgba(45,212,167,0.16)" : "rgba(216,200,154,0.09)");
+        ctx.strokeStyle = isSelCoin ? phaseRgba(ph, 0.44)
+          : inSwarm ? phaseRgba(ph, 0.24)
+          : (co.kind === "open" ? "rgba(45,212,167,0.16)" : "rgba(216,200,154,0.09)");
         ctx.setLineDash([2, 4]);
-        ctx.lineWidth = isSelCoin ? 1.25 : 0.9;
+        ctx.lineWidth = isSelCoin ? 1.35 : (inSwarm ? 1.05 : 0.9);
         ctx.stroke();
         ctx.setLineDash([]);
 
-        var tag = co.sym + (co.kind === "open" ? " LIVE" : co.kind === "focus" ? " FOKUS" : " ANTRE");
+        var tag = co.sym + (co.kind === "open" ? " LIVE" : inSwarm ? (ph === "burst" ? " 8×" : " SCAN") : co.kind === "focus" ? " FOKUS" : " ANTRE");
         var box = drawPill(ctx, kx, stripY, tag, {
-          align: "center", h: 19, padX: 8, font: (isSelCoin ? "700 " : "600 ") + "9.5px " + FONT_MONO,
-          dot: kCol, bg: isSelCoin ? "rgba(10,24,19,0.96)" : "rgba(6,12,10,0.92)",
-          border: isSelCoin ? phaseRgba(ph, 0.85) : (co.kind === "open" ? "rgba(45,212,167,0.48)" : (co.kind === "focus" ? "rgba(245,196,92,0.52)" : "rgba(156,176,166,0.26)")),
+          align: "center", h: 19, padX: 7, font: (isSelCoin || inSwarm ? "700 " : "600 ") + "9px " + FONT_MONO,
+          dot: kCol, bg: (isSelCoin || inSwarm) ? "rgba(10,24,19,0.96)" : "rgba(6,12,10,0.92)",
+          border: isSelCoin ? phaseRgba(ph, 0.90) : inSwarm ? phaseRgba(ph, 0.56) : (co.kind === "open" ? "rgba(45,212,167,0.48)" : (co.kind === "focus" ? "rgba(245,196,92,0.52)" : "rgba(156,176,166,0.26)")),
           color: kCol
         });
         S.coinHitboxes.push({ x: box.x, y: box.y, w: box.w, h: box.h, sym: co.sym });
