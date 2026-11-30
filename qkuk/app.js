@@ -1966,6 +1966,18 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           if (pd.eql) {
             tip += "\nEQL (Equal Low · " + pd.eql.st + ", " + pd.eql.n + "×): " + fp(pd.eql.lv) + " (" + pd.eql.jr + "%)";
           }
+          if (pd.ote) {
+            tip += "\nOTE (Fib 0.618–0.786): " + (pd.ote === "L" ? "Discount OTE Long" : "Premium OTE Short");
+          }
+          if (pd.vwap != null) {
+            tip += "\nVWAP 24j: " + fp(pd.vwap) + " (z=" + (pd.vwz != null ? Number(pd.vwz).toFixed(2) : "—") + "σ)";
+          }
+          if (pd.pdh != null && pd.pdl != null) {
+            tip += "\nPDH / PDL: " + fp(pd.pdh) + (pd.pdhs ? " ⚡SWEPT" : "") + " / " + fp(pd.pdl) + (pd.pdls ? " ⚡SWEPT" : "");
+          }
+          if (pd.dol) {
+            tip += "\nDraw on Liquidity: " + pd.dol;
+          }
           if (pd.tp_z) {
             tip += "\nTarget TP di " + pd.tp_z + " (Fib " + pd.tp_pos + ")";
           }
