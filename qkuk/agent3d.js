@@ -7,37 +7,38 @@
 (function () {
   "use strict";
 
-  /* 12 Planet Agent — 6 Planet Dalam (Analis Panel) + Sabuk Asteroid + 6 Planet Luar (Eksekusi) */
+  /* 13 Planet Agent — 7 Planet Dalam (Analis Panel, termasuk PD Zone Fib 0/0.5/1) + Sabuk Asteroid + 6 Planet Luar (Eksekusi) */
   var AGENTS = [
-    /* Inner System — 6 Analyst Worlds */
-    { id: "technical",      nama: "TECHNICAL",  orbit: 0,  rFrac: 0.21, speed:  0.42, phase: 0.3,  size:  6.4, kind: "mercury",  colA: "#A7F3D0", colB: "#2D5B4E", moons: 0, ring: null,      tilt:  0.04, peran: "skor QKUK & lantai arah" },
-    { id: "microstructure", nama: "MICRO",      orbit: 1,  rFrac: 0.275, speed: 0.34, phase: 1.9,  size:  7.8, kind: "venus",    colA: "#6EE7B7", colB: "#195341", moons: 0, ring: null,      tilt: -0.03, peran: "footprint / CVD / OI" },
-    { id: "structure",      nama: "STRUCTURE",  orbit: 2,  rFrac: 0.345, speed: 0.28, phase: 3.5,  size:  8.8, kind: "terra",    colA: "#34D399", colB: "#0E3F42", moons: 1, ring: null,      tilt:  0.02, peran: "OB / FVG / iFVG / S-R" },
-    { id: "regime",         nama: "REGIME",     orbit: 3,  rFrac: 0.415, speed: 0.23, phase: 5.1,  size:  8.0, kind: "mars",     colA: "#F29C8F", colB: "#682924", moons: 2, ring: null,      tilt: -0.04, peran: "skor regime 0–100" },
-    { id: "memory",         nama: "MEMORY",     orbit: 4,  rFrac: 0.485, speed: 0.19, phase: 0.9,  size:  8.4, kind: "crystal",  colA: "#F5C45C", colB: "#5C4314", moons: 1, ring: "thin",    tilt:  0.03, peran: "histori trade serupa" },
-    { id: "fade",           nama: "FADE",       orbit: 5,  rFrac: 0.55,  speed: 0.16, phase: 2.7,  size:  7.4, kind: "volcanic", colA: "#E8877C", colB: "#3A1718", moons: 0, ring: null,      tilt: -0.02, peran: "deteksi crowding" },
+    /* Inner System — 7 Analyst Worlds */
+    { id: "technical",      nama: "TECHNICAL",  orbit: 0,  rFrac: 0.195, speed: 0.43, phase: 0.3,  size:  6.2, kind: "mercury",  colA: "#A7F3D0", colB: "#2D5B4E", moons: 0, ring: null,      tilt:  0.04, peran: "skor QKUK & lantai arah" },
+    { id: "microstructure", nama: "MICRO",      orbit: 1,  rFrac: 0.255, speed: 0.35, phase: 1.8,  size:  7.4, kind: "venus",    colA: "#6EE7B7", colB: "#195341", moons: 0, ring: null,      tilt: -0.03, peran: "footprint / CVD / OI" },
+    { id: "structure",      nama: "STRUCTURE",  orbit: 2,  rFrac: 0.315, speed: 0.29, phase: 3.3,  size:  8.4, kind: "terra",    colA: "#34D399", colB: "#0E3F42", moons: 1, ring: null,      tilt:  0.02, peran: "OB / FVG / iFVG / S-R" },
+    { id: "pd_zone",        nama: "PD ZONE",    orbit: 3,  rFrac: 0.375, speed: 0.25, phase: 4.8,  size:  8.6, kind: "crystal",  colA: "#E7D39F", colB: "#205B4B", moons: 1, ring: "halo",    tilt: -0.02, peran: "Fib 0 / 0.5 EQL / 1 · Premium & Discount" },
+    { id: "regime",         nama: "REGIME",     orbit: 4,  rFrac: 0.435, speed: 0.21, phase: 0.7,  size:  7.8, kind: "mars",     colA: "#F29C8F", colB: "#682924", moons: 2, ring: null,      tilt: -0.04, peran: "skor regime 0–100" },
+    { id: "memory",         nama: "MEMORY",     orbit: 5,  rFrac: 0.495, speed: 0.18, phase: 2.1,  size:  8.0, kind: "crystal",  colA: "#F5C45C", colB: "#5C4314", moons: 1, ring: "thin",    tilt:  0.03, peran: "histori trade serupa" },
+    { id: "fade",           nama: "FADE",       orbit: 6,  rFrac: 0.555, speed: 0.155,phase: 3.8,  size:  7.2, kind: "volcanic", colA: "#E8877C", colB: "#3A1718", moons: 0, ring: null,      tilt: -0.02, peran: "deteksi crowding" },
     /* Outer System — 6 Giant Execution & System Worlds (beyond Main Asteroid Belt at rFrac ~0.61) */
-    { id: "trader",         nama: "ENTRY AI",   orbit: 6,  rFrac: 0.675, speed: 0.135, phase: 4.2, size: 13.0, kind: "jupiter",  colA: "#6EE7B7", colB: "#134738", moons: 2, ring: null,      tilt:  0.03, peran: "setuju / tolak / tunggu" },
-    { id: "posisi_ai",      nama: "POSISI AI",  orbit: 7,  rFrac: 0.745, speed: 0.112, phase: 1.1, size: 11.6, kind: "saturn",   colA: "#E7D39F", colB: "#5E4D27", moons: 1, ring: "saturn",  tilt: -0.03, peran: "trail / SL / tahan" },
-    { id: "btc_agent",      nama: "BTC MON",    orbit: 8,  rFrac: 0.815, speed: 0.095, phase: 5.6, size: 11.2, kind: "gold",     colA: "#F5C45C", colB: "#6E4A11", moons: 1, ring: "halo",    tilt:  0.04, peran: "bias BTC 5m–4h" },
-    { id: "timemachine",    nama: "TM v3",      orbit: 9,  rFrac: 0.88,  speed: 0.080, phase: 2.4, size: 10.2, kind: "uranus",   colA: "#7CE8DC", colB: "#174E52", moons: 1, ring: "vertical",tilt: -0.02, peran: "replay 5m + biaya 0,20%" },
-    { id: "riset",          nama: "RISET",      orbit: 10, rFrac: 0.94,  speed: 0.068, phase: 3.9, size:  9.8, kind: "neptune",  colA: "#5CC8B8", colB: "#103242", moons: 1, ring: null,      tilt:  0.02, peran: "audit harian & OOS 30%" },
-    { id: "broker",         nama: "BROKER",     orbit: 11, rFrac: 1.00,  speed: 0.056, phase: 0.4, size: 11.0, kind: "station",  colA: "#2DD4A7", colB: "#0B3A2E", moons: 3, ring: "double",  tilt: -0.03, peran: "eksekusi Binance CROSSED" }
+    { id: "trader",         nama: "ENTRY AI",   orbit: 7,  rFrac: 0.675, speed: 0.135, phase: 4.2, size: 13.0, kind: "jupiter",  colA: "#6EE7B7", colB: "#134738", moons: 2, ring: null,      tilt:  0.03, peran: "setuju / tolak / tunggu" },
+    { id: "posisi_ai",      nama: "POSISI AI",  orbit: 8,  rFrac: 0.745, speed: 0.112, phase: 1.1, size: 11.6, kind: "saturn",   colA: "#E7D39F", colB: "#5E4D27", moons: 1, ring: "saturn",  tilt: -0.03, peran: "trail / SL / tahan" },
+    { id: "btc_agent",      nama: "BTC MON",    orbit: 9,  rFrac: 0.815, speed: 0.095, phase: 5.6, size: 11.2, kind: "gold",     colA: "#F5C45C", colB: "#6E4A11", moons: 1, ring: "halo",    tilt:  0.04, peran: "bias BTC 5m–4h" },
+    { id: "timemachine",    nama: "TM v3",      orbit: 10, rFrac: 0.88,  speed: 0.080, phase: 2.4, size: 10.2, kind: "uranus",   colA: "#7CE8DC", colB: "#174E52", moons: 1, ring: "vertical",tilt: -0.02, peran: "replay 5m + biaya 0,20%" },
+    { id: "riset",          nama: "RISET",      orbit: 11, rFrac: 0.94,  speed: 0.068, phase: 3.9, size:  9.8, kind: "neptune",  colA: "#5CC8B8", colB: "#103242", moons: 1, ring: null,      tilt:  0.02, peran: "audit harian & OOS 30%" },
+    { id: "broker",         nama: "BROKER",     orbit: 12, rFrac: 1.00,  speed: 0.056, phase: 0.4, size: 11.0, kind: "station",  colA: "#2DD4A7", colB: "#0B3A2E", moons: 3, ring: "double",  tilt: -0.03, peran: "eksekusi Binance CROSSED" }
   ];
 
   /* Inter-planetary telemetry data links (live animated signal packets flying between orbiting planets) */
   var LINKS = [
-    ["sun", "technical"], ["sun", "structure"], ["sun", "regime"],
+    ["sun", "technical"], ["sun", "structure"], ["sun", "pd_zone"], ["sun", "regime"],
     ["sun", "trader"], ["sun", "btc_agent"], ["sun", "broker"],
     ["technical", "trader"], ["microstructure", "posisi_ai"],
-    ["structure", "timemachine"], ["regime", "btc_agent"],
-    ["memory", "riset"], ["fade", "trader"],
+    ["structure", "timemachine"], ["pd_zone", "trader"], ["pd_zone", "posisi_ai"],
+    ["regime", "btc_agent"], ["memory", "riset"], ["fade", "trader"],
     ["btc_agent", "trader"], ["timemachine", "trader"],
     ["trader", "broker"], ["posisi_ai", "broker"]
   ];
 
   var VIEW_TABS = [
-    { id: "solar",  lbl: "Tata Surya 12",      hint: "Sistem tata surya 12 planet agent dengan bulan, cincin, sabuk asteroid & komet" },
+    { id: "solar",  lbl: "Tata Surya 13",      hint: "Sistem tata surya 13 planet agent (termasuk PD Zone Fib 0/0.5 EQL/1)" },
     { id: "debat",  lbl: "Banteng vs Beruang", hint: "Pertarungan taktis Banteng (Bull) vs Beruang (Bear)" },
     { id: "shield", lbl: "Shield SL / TP",     hint: "Radar harga live, Force-Field TP & Perisai Trailing SL" }
   ];

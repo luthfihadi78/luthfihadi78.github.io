@@ -210,7 +210,7 @@
     <!-- 24 Nov — PROFIL AGENT (versi ringkas): siapa memutus apa, supaya
          kalau ada yang keliru bisa langsung menunjuk agentnya. -->
     <div class="bot-eq" id="bot-agents-grid">
-      <div class="bot-eq-h"><span>agent harness · siapa memutus apa</span><b>12 peran</b></div>
+      <div class="bot-eq-h"><span>agent harness · siapa memutus apa</span><b>13 peran</b></div>
       <div class="ag-grid">
         <div class="ag-card"><span class="ag-st on">AKTIF</span><b>Agent ENTRY</b><span>setuju / tolak / tunggu / kecilkan</span></div>
         <div class="ag-card"><span class="ag-st on">AKTIF</span><b>Agent POSISI</b><span>tahan / tutup + usul SL</span></div>
@@ -219,13 +219,15 @@
         <div class="ag-card"><span class="ag-st on">AKTIF</span><b>regime</b><span>TRENDING / RANGING / HIGH_VOL</span></div>
         <div class="ag-card"><span class="ag-st on">AKTIF</span><b>memory</b><span>trade serupa → WR &amp; EV</span></div>
         <div class="ag-card"><span class="ag-st on">AKTIF</span><b>fade</b><span>crowding saat RANGING</span></div>
-        <div class="ag-card"><span class="ag-st on">BARU</span><b>structure</b><span>IFVG / imbalance / S-R</span></div>
+        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>structure</b><span>IFVG / imbalance / S-R</span></div>
+        <div class="ag-card"><span class="ag-st on">BARU</span><b>pd_zone</b><span>Fib 0 / 0.5 EQL / 1 · Premium &amp; Discount</span></div>
         <div class="ag-card"><span class="ag-st shadow">BAYANGAN</span><b>debat &amp; risiko</b><span>bull/bear → trader → risk gate</span></div>
         <div class="ag-card"><span class="ag-st on">AKTIF</span><b>BTC monitor</b><span>arah BTC 5m–4h</span></div>
         <div class="ag-card"><span class="ag-st on">AKTIF</span><b>riset harian</b><span>bedah sinyal + ilmu komposisi</span></div>
         <div class="ag-card"><span class="ag-st on">AKTIF</span><b>notifikasi</b><span>suara + alarm duplikat</span></div>
       </div>
-      <p class="cap">Enam analis dikirim ke LLM lewat field <b>panel</b>. Agent hanya boleh
+      <p class="cap">Tujuh analis deterministik (termasuk <b>pd_zone</b>: Fib 0 / 0,5 EQL / 1 · Harga Premium &amp; Discount)
+        dikirim ke LLM lewat field <b>panel</b> dan dicatat di setiap entry &amp; sell. Agent hanya boleh
         <b>mengurangi</b> — tidak bikin trade baru, membalik arah, atau naikkan ukuran &gt;100%.
         <b>harness.py</b> = meja konteks, bukan pemutus.</p>
     </div>
@@ -424,7 +426,7 @@
   </footer>
 </div>
 
-<script src="agent3d.js?v=20261129e" defer></script>
-<script src="app.js?v=20261129e" defer></script>
+<script src="agent3d.js?v=20261130a" defer></script>
+<script src="app.js?v=20261130a" defer></script>
 </body>
 </html>

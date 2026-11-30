@@ -1944,6 +1944,25 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             + "\nskor komposisi historis (bukan probabilitas menang)";
           td.appendChild(b);
           return td; } },
+      /* 30 Nov — zona Premium / Discount / EQL (Fibonacci 0 / 0.5 / 1) pada semua sinyal */
+      { h: "P/D Fib", c: function (r) {
+          var pd = r.pd;
+          if (!pd || !pd.z) return txt("—", "dim");
+          var td = el("td", "st");
+          var z = String(pd.z).toUpperCase();
+          var lbl = z === "DISCOUNT" ? "DISC" : z === "PREMIUM" ? "PREM" : "EQL";
+          var cls = pd.ev === "ideal" ? "pos" : (pd.ev === "mahal" || pd.ev === "murah") ? "neg" : "warn";
+          var ch = el("span", "bc-chip " + cls, lbl + (pd.pos != null ? " " + Number(pd.pos).toFixed(2) : ""));
+          ch.title = z + " [" + (pd.tf || "1h") + "] · Fib pos " + (pd.pos != null ? pd.pos : "—")
+            + " (" + (pd.ev || "netral") + ")"
+            + "\nFib 0 (Low): " + fp(pd.f0)
+            + "\nEQL (Fib 0.5): " + fp(pd.eql)
+            + "\nFib 1 (High): " + fp(pd.f1)
+            + "\nDiscount: " + fp(pd.f0) + " – " + fp(pd.eql)
+            + "\nPremium: " + fp(pd.eql) + " – " + fp(pd.f1)
+            + (pd.tp_z ? ("\nTarget TP di " + pd.tp_z + " (Fib " + pd.tp_pos + ")") : "");
+          td.appendChild(ch);
+          return td; } },
       { h: "koreksi admin", c: function (r) { return corrCell(r, r._tf, r._jenis); } });
     if (gabung) kolom.push({ h: "jenis", c: function (r) {
       var td = el("td", "st", r._jenis === "sig" ? "⚡ sinyal" : "👁 watchlist");
@@ -6170,7 +6189,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var PNJ = B.panel || {};
       var SIK = (PNJ.siklus || [])[0];
       var hPn = el("div", "bot-eq-h");
-      hPn.appendChild(el("span", null, "panel analis · 5 suara deterministik (0 token) — trader LLM memutuskan, BTC monitor memberi konteks"));
+      hPn.appendChild(el("span", null, "panel analis · 7 suara deterministik (0 token) — trader LLM memutuskan, BTC monitor memberi konteks"));
       hPn.appendChild(el("b", "n mut", SIK ? (SIK.n + " kandidat · " + String(SIK.ts || "").replace("T", " ").slice(0, 16)) : "belum ada siklus"));
       var lnkPn = el("a", "mut", "riwayat debat →");
       lnkPn.href = "panel.html";
@@ -6182,7 +6201,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       } else {
         var kapPn = el("div", "cap");
         kapPn.appendChild(el("span", null,
-          "T teknis · µ microstructure · R regime · M memori · F fade — hijau searah sinyal, merah melawan, abu netral. "
+          "T teknis · µ microstructure · R regime · M memori · F fade · S struktur · P PD-zone (Fib 0/0.5 EQL/1) — hijau searah sinyal, merah melawan, abu netral. "
           + "Agent = putusan LLM; Nyata = yang benar-benar dilakukan bot. "
           + (SIK.sumber ? "Sumber LLM: " + SIK.sumber + ". " : "")
           + (SIK.catatan ? "Catatan: " + SIK.catatan : "")));
@@ -6211,9 +6230,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
                 td.appendChild(el("span", "mut", " " + (r.kanal || "") + " · " + (r.dir || "") + " · skor " + (r.skor == null ? "—" : r.skor)));
                 return td;
               } },
-            { h: "5 analis", c: function (r) {
+            { h: "7 analis", c: function (r) {
                 var td = el("td");
-                var singkat = { technical: "T", microstructure: "µ", regime: "R", memory: "M", fade: "F" };
+                var singkat = { technical: "T", microstructure: "µ", regime: "R", memory: "M", fade: "F", structure: "S", pd_zone: "P" };
                 var klaim = (r.panel && r.panel.klaim) || [];
                 klaim.forEach(function (c) {
                   var cls = "mut";

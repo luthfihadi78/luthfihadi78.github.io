@@ -38,7 +38,7 @@
     if (!rows.length) { tbl.appendChild(el("div", "kosong", "tidak ada baris yang cocok")); return; }
     var table = el("table");
     var thead = el("thead"), tr = el("tr");
-    ["waktu", "pair", "engine / arah", "skor", "7 agent", "debat", "agent (LLM)", "nyata"].forEach(function (h) {
+    ["waktu", "pair", "engine / arah", "skor", "7 analis", "debat", "agent (LLM)", "nyata"].forEach(function (h) {
       tr.appendChild(el("th", null, h));
     });
     thead.appendChild(tr); table.appendChild(thead);
@@ -52,7 +52,7 @@
       var tdA = el("td");
       (r.klaim || []).forEach(function (c) {
         var ch = el("span", "pill " + (c.dukung === r.dir ? "pos" : c.dukung ? "neg" : "dim"),
-          ({ technical: "T", microstructure: "µ", regime: "R", memory: "M", fade: "F" }[c.analis] || "?")
+          ({ technical: "T", microstructure: "µ", regime: "R", memory: "M", fade: "F", structure: "S", pd_zone: "P" }[c.analis] || "?")
           + (c.dukung ? (c.dukung === r.dir ? "✓" : "✗") : "·"));
         ch.title = c.analis + " · yakin " + (c.yakin == null ? "—" : c.yakin) + " · " + (c.ringkas || "");
         tdA.appendChild(ch);
