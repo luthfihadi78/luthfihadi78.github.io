@@ -2038,8 +2038,136 @@ td.bcw{color:var(--gold)}
 .rk-sweep{position:absolute;inset:-60%;pointer-events:none;z-index:0;
   background:conic-gradient(from 0deg,rgba(245,196,92,.09) 0deg,rgba(245,196,92,.035) 9deg,rgba(245,196,92,0) 20deg,rgba(245,196,92,0) 360deg);
   animation:rk-sapu 11s linear infinite;opacity:.75;filter:blur(2px)}
+.rk-sweep.paralel{
+  background:conic-gradient(from 0deg,
+    rgba(103,232,249,.11) 0deg,rgba(103,232,249,0) 22deg,
+    transparent 180deg,
+    rgba(103,232,249,.10) 180deg,rgba(103,232,249,0) 202deg,
+    transparent 360deg);
+  animation:rk-sapu 5.8s linear infinite}
+.rk-sweep.burst{
+  background:conic-gradient(from 0deg,
+    rgba(253,230,138,.13) 0deg,rgba(45,212,167,0) 24deg,
+    transparent 120deg,
+    rgba(45,212,167,.13) 120deg,rgba(45,212,167,0) 144deg,
+    transparent 240deg,
+    rgba(253,230,138,.12) 240deg,rgba(253,230,138,0) 264deg,
+    transparent 360deg);
+  animation:rk-sapu 3.6s linear infinite}
 @keyframes rk-sapu{to{transform:rotate(360deg)}}
 .rk-grid{position:relative;z-index:1}
+
+/* ══ 30 Nov — RADAR AGENT v4: PARALEL 5× / CLUSTER BURST 8× ════════════════ */
+/* #4 Mini Multi-Sweep Radar Scope di header */
+.rk-head>span:first-child::before{display:none}
+.rk-scope{position:relative;width:32px;height:32px;border-radius:999px;flex:none;
+  border:1px solid rgba(216,200,154,.30);background:radial-gradient(circle,rgba(12,26,21,.95),rgba(5,10,8,.98));
+  overflow:hidden;box-shadow:inset 0 0 8px rgba(0,0,0,.6)}
+.rk-scope::before,.rk-scope::after{content:"";position:absolute;inset:0;pointer-events:none}
+.rk-scope::before{inset:6px;border-radius:999px;border:1px dashed rgba(156,176,166,.20)}
+.rk-scope::after{background:linear-gradient(90deg,transparent 49%,rgba(156,176,166,.14) 50%,transparent 51%),
+  linear-gradient(0deg,transparent 49%,rgba(156,176,166,.14) 50%,transparent 51%)}
+.rk-scope-arm{position:absolute;inset:0;border-radius:999px;
+  background:conic-gradient(from 0deg,rgba(216,200,154,.38) 0deg,rgba(216,200,154,0) 48deg,transparent 360deg);
+  animation:rk-sapu 8s linear infinite}
+.rk-scope.paralel{border-color:rgba(103,232,249,.55);box-shadow:0 0 10px rgba(103,232,249,.18)}
+.rk-scope.paralel .rk-scope-arm{
+  background:conic-gradient(from 0deg,rgba(103,232,249,.62) 0deg,rgba(103,232,249,0) 44deg,
+    transparent 180deg,rgba(110,231,183,.55) 180deg,rgba(110,231,183,0) 224deg,transparent 360deg);
+  animation:rk-sapu 3.0s linear infinite}
+.rk-scope.burst{border-color:rgba(253,230,138,.72);box-shadow:0 0 14px rgba(245,196,92,.28)}
+.rk-scope.burst .rk-scope-arm{
+  background:conic-gradient(from 0deg,rgba(253,230,138,.75) 0deg,rgba(253,230,138,0) 36deg,
+    transparent 120deg,rgba(45,212,167,.72) 120deg,rgba(45,212,167,0) 156deg,
+    transparent 240deg,rgba(253,230,138,.70) 240deg,rgba(253,230,138,0) 276deg,transparent 360deg);
+  animation:rk-sapu 2.0s linear infinite}
+.rk-blip{position:absolute;width:3.5px;height:3.5px;border-radius:999px;
+  background:#67E8F9;box-shadow:0 0 5px #67E8F9;transform:translate(-50%,-50%);
+  animation:rk-blip 1.6s ease-in-out infinite}
+.rk-scope.burst .rk-blip{background:#FDE68A;box-shadow:0 0 6px #2DD4A7;animation-duration:1.05s}
+@keyframes rk-blip{0%,100%{opacity:.28;transform:translate(-50%,-50%) scale(.75)}
+  50%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}}
+
+/* Badge warna mode paralel & burst */
+.rk-badge.paralel{background:linear-gradient(90deg,#67E8F9,#6EE7B7);color:#041c20;font-weight:700}
+.rk-badge.burst{background:linear-gradient(90deg,#F5C45C,#2DD4A7);color:#08160e;font-weight:700;
+  box-shadow:0 0 12px rgba(245,196,92,.35)}
+
+/* #2 Multi-Packet Pipeline Accelerator */
+.rk-pipe.paralel .rk-pipe-line{background:linear-gradient(90deg,rgba(103,232,249,.08),rgba(103,232,249,.42),rgba(110,231,183,.10))}
+.rk-pipe.burst .rk-pipe-line{background:linear-gradient(90deg,rgba(245,196,92,.14),rgba(45,212,167,.58),rgba(245,196,92,.14));height:2px}
+.rk-pipe.paralel .rk-pipe-dot{background:#67E8F9;box-shadow:0 0 8px 2px rgba(103,232,249,.65);
+  animation:rk-jalan 2.3s cubic-bezier(.4,0,.6,1) infinite}
+.rk-pipe.burst .rk-pipe-dot{background:#FDE68A;box-shadow:0 0 10px 2px rgba(45,212,167,.78);width:6px;height:6px;margin-top:-3px;
+  animation:rk-jalan 1.55s cubic-bezier(.4,0,.6,1) infinite}
+.rk-pipe.paralel .rk-stage.kini{background:linear-gradient(90deg,#67E8F9,#6EE7B7);color:#051c20;border-color:rgba(103,232,249,.75)}
+.rk-pipe.burst .rk-stage.kini{background:linear-gradient(90deg,#F5C45C,#2DD4A7);color:#06170f;border-color:rgba(253,230,138,.85);
+  animation:rk-kini-burst 1.5s ease-in-out infinite}
+@keyframes rk-kini-burst{0%,100%{box-shadow:0 0 0 0 rgba(45,212,167,.45)}50%{box-shadow:0 0 16px 3px rgba(253,230,138,.42)}}
+
+/* #1 Multi-Lane Parallel Scanner Deck (5× / 8× Live Worker Slots) */
+.rk-lanes-wrap{margin:0 0 10px;padding:8px 10px 9px;border-radius:10px;
+  border:1px solid rgba(103,232,249,.26);background:rgba(6,18,22,.56)}
+.rk-lanes-wrap.burst{border-color:rgba(253,230,138,.44);
+  background:linear-gradient(135deg,rgba(32,26,10,.55),rgba(8,28,20,.65))}
+.rk-lanes-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  margin-bottom:7px;font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase}
+.rk-lanes-t{color:#67E8F9;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.rk-lanes-wrap.burst .rk-lanes-t{color:#FDE68A}
+.rk-lanes-sub{color:var(--fg-3);letter-spacing:.06em;text-transform:none}
+.rk-lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:7px}
+.rk-lane{position:relative;overflow:hidden;border:1px solid rgba(103,232,249,.26);border-radius:8px;
+  padding:7px 9px 6px;background:rgba(7,15,16,.88);cursor:pointer;text-align:left;
+  transition:border-color .2s,transform .2s,background .2s,box-shadow .2s}
+.rk-lane:hover{transform:translateY(-1px);border-color:rgba(103,232,249,.65);background:rgba(10,24,26,.95)}
+.rk-lane.sel{border-color:#67E8F9;background:rgba(10,30,34,.96);box-shadow:0 0 12px rgba(103,232,249,.22)}
+.rk-lanes-wrap.burst .rk-lane{border-color:rgba(245,196,92,.35);background:rgba(12,20,14,.90)}
+.rk-lanes-wrap.burst .rk-lane.sel{border-color:#FDE68A;box-shadow:0 0 14px rgba(45,212,167,.28)}
+.rk-lane-scan{position:absolute;left:0;right:0;height:2px;top:-4px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(103,232,249,.85),transparent);
+  box-shadow:0 0 8px rgba(103,232,249,.55);
+  animation:rk-scanline 2.2s ease-in-out infinite}
+.rk-lanes-wrap.burst .rk-lane-scan{
+  background:linear-gradient(90deg,transparent,rgba(253,230,138,.95),rgba(45,212,167,.9),transparent);
+  animation-duration:1.45s}
+@keyframes rk-scanline{0%{top:-4px;opacity:0}12%{opacity:1}88%{opacity:1}100%{top:calc(100% + 4px);opacity:0}}
+.rk-lane-top{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.rk-lane-sym{font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--fg-1);letter-spacing:.04em}
+.rk-lane-tag{font-family:var(--mono);font-size:8px;letter-spacing:.06em;padding:1px 5px;border-radius:999px;
+  background:rgba(103,232,249,.14);color:#67E8F9;border:1px solid rgba(103,232,249,.35)}
+.rk-lanes-wrap.burst .rk-lane-tag{background:rgba(45,212,167,.16);color:#FDE68A;border-color:rgba(253,230,138,.45)}
+.rk-lane-mid{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:4px;
+  font-family:var(--mono);font-size:8.5px;color:var(--fg-3)}
+.rk-lane-bar{height:2px;margin-top:5px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}
+.rk-lane-bar i{display:block;height:100%;width:45%;border-radius:999px;
+  background:linear-gradient(90deg,transparent,#67E8F9,#6EE7B7);
+  animation:rk-lane-prog 1.8s ease-in-out infinite}
+.rk-lanes-wrap.burst .rk-lane-bar i{background:linear-gradient(90deg,transparent,#F5C45C,#2DD4A7);animation-duration:1.2s}
+@keyframes rk-lane-prog{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+
+/* #3 Holographic Scan-Wave, Open-Skip & Vonis Flash di Grid Bawah */
+.rk-card.rk-scanning{border-color:rgba(103,232,249,.44);background:rgba(10,24,28,.45);overflow:hidden}
+.rk-card.rk-bursting{border-color:rgba(253,230,138,.52);background:rgba(16,28,18,.48);overflow:hidden}
+.rk-card.rk-scanning::after,.rk-card.rk-bursting::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 28%,rgba(103,232,249,.16) 50%,transparent 72%);
+  transform:translateX(-120%);animation:rk-sheen 2.6s ease-in-out infinite}
+.rk-card.rk-bursting::after{
+  background:linear-gradient(115deg,transparent 25%,rgba(253,230,138,.20) 48%,rgba(45,212,167,.16) 55%,transparent 75%);
+  animation-duration:1.7s}
+@keyframes rk-sheen{0%{transform:translateX(-120%)}55%,100%{transform:translateX(130%)}}
+.rk-card.rk-open-skip{border-color:rgba(45,212,167,.48);background:rgba(10,28,22,.42);opacity:1 !important}
+.rk-pill.scan{color:#67E8F9;border-color:rgba(103,232,249,.50);background:rgba(103,232,249,.10)}
+.rk-pill.burst{color:#FDE68A;border-color:rgba(253,230,138,.55);background:rgba(45,212,167,.14)}
+.rk-card.rk-flash-ok{animation:rk-fl-ok .95s ease both}
+.rk-card.rk-flash-no{animation:rk-fl-no .7s ease both}
+.rk-card.rk-flash-wait{animation:rk-fl-wt .85s ease both}
+@keyframes rk-fl-ok{0%{box-shadow:0 0 0 0 rgba(45,212,167,.7)}40%{box-shadow:0 0 0 2px rgba(45,212,167,.65),0 0 18px rgba(45,212,167,.35)}100%{box-shadow:none}}
+@keyframes rk-fl-no{0%,100%{transform:translateX(0)}18%{transform:translateX(-3px);box-shadow:0 0 0 2px rgba(240,125,114,.65)}36%{transform:translateX(3px)}54%{transform:translateX(-2px)}72%{transform:translateX(1px)}}
+@keyframes rk-fl-wt{0%{box-shadow:0 0 0 0 rgba(245,196,92,.55)}45%{box-shadow:0 0 0 2px rgba(245,196,92,.45)}100%{box-shadow:none}}
+
+@media(prefers-reduced-motion:reduce){
+  .rk-scope-arm,.rk-blip,.rk-lane-scan,.rk-lane-bar i,.rk-card.rk-scanning::after,.rk-card.rk-bursting::after{animation:none !important}
+}
 
 /* 7 — popover alasan */
 .rk-pop{position:fixed;z-index:80;padding:11px 12px;border-radius:10px;

@@ -4031,20 +4031,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      sebagai kartu fokus besar, koin lain sebagai kartu kecil. Semua perpindahan
      dianimasikan: kartu bergeser halus (FLIP), kartu baru muncul berurutan,
      kartu yang ditinggal berkedip, dan angka yang berubah menyala sebentar. */
-  var _rkFokusLalu = null, _rkAngkaLalu = {}, _rkType = null, _rkPop = null;
-  /* 19 Nov (permintaan user) — RADAR AGENT v3: kartu ini sekarang menampilkan
-     PROSES, bukan daftar. Enam tahap kerja, satu baris "apa yang dipikirkan",
-     skor dibandingkan ambang nyata, hitung mundur, dan alasan yang bisa dibuka.
-     Semua angka di sini berasal dari data bot — tidak ada yang dikarang. */
-  var RK_TAHAP = { menimbang: "menimbang", memutus: "berpikir",
-                   eksekusi: "eksekusi", istirahat: "istirahat" };
+  var _rkFokusLalu = null, _rkAngkaLalu = {}, _rkStatLalu = {}, _rkManualSym = null, _rkLastB = null, _rkType = null, _rkPop = null;
+  /* 19 Nov + 30 Nov — RADAR AGENT v4: Multi-Lane Parallel 5× / Cluster Burst 8× */
+  var RK_TAHAP = { siklus: "siklus", analisa: "memindai", menimbang: "menimbang",
+                   memutus: "berpikir", eksekusi: "eksekusi", istirahat: "istirahat" };
   var RK_PRI = { "Open Posisi": 0, "Menunggu": 1, "Ditolak": 2 };
   var RK_STAGE = ["pindai", "regime", "likuiditas", "time machine", "gate", "keputusan"];
-  /* Tahap yang dilaporkan bot hanya kasar (menimbang/memutus/eksekusi). Kandidat
-     yang sudah sampai `memutus` berarti sudah lolos pindai, regime, likuiditas,
-     dan time machine — itu syarat ia ada di daftar — jadi chip 1–4 tampil
-     "beres" dan chip gate yang menyala. */
-  var RK_STAGE_IDX = { menimbang: 0, memutus: 4, eksekusi: 5 };
+  var RK_STAGE_IDX = { siklus: 0, analisa: 0, menimbang: 3, memutus: 4, eksekusi: 5 };
 
   function _rkNum(v) {
     var n = num(v);
@@ -4056,9 +4049,28 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             : s === "Ditolak" ? "neg" : s === "Dibatalkan" ? "warn" : "mut";
     var t = s === "Open Posisi" ? "open" : s === "Menunggu" ? "antre"
           : s === "Ditolak" ? "ditolak" : s === "Dibatalkan" ? "batal"
-          : s === "Selesai" ? "selesai" : "Dieksekusi" ? "eksekusi"
+          : s === "Selesai" ? "selesai" : s === "Dieksekusi" ? "eksekusi"
           : (s || "pantau").toLowerCase();
     return { t: t, cls: cls };
+  }
+  /* #4 Mini Multi-Sweep Radar Scope (32×32px murni CSS — 1/2/3 jarum + blip koin) */
+  function _rkScope(aktif, isParalel, isBurst, nBlips) {
+    var sc = el("span", "rk-scope" + (isBurst ? " burst" : isParalel ? " paralel" : ""));
+    sc.setAttribute("aria-hidden", "true");
+    sc.appendChild(el("i", "rk-scope-arm"));
+    var cnt = aktif ? Math.max(1, Math.min(8, nBlips || 1)) : 0;
+    for (var i = 0; i < cnt; i++) {
+      var ang = (i / cnt) * Math.PI * 2 - 0.5;
+      var rad = 24 + (i % 2) * 14;
+      var bx = 50 + Math.cos(ang) * rad;
+      var by = 50 + Math.sin(ang) * rad;
+      var bl = el("i", "rk-blip");
+      bl.style.left = bx.toFixed(1) + "%";
+      bl.style.top = by.toFixed(1) + "%";
+      bl.style.animationDelay = (i * 190) + "ms";
+      sc.appendChild(bl);
+    }
+    return sc;
   }
   /* Id pendek deterministik untuk footer kartu. Sumbernya field yang MEMANG
      ada (sym+kanal+arah+sejak) — bukan hash on-chain karangan. */
@@ -4123,11 +4135,18 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     box.appendChild(el("b", "rk-arc-n", skor == null ? "—" : Math.round(num(skor))));
     return box;
   }
-  /* Baris tahap. Aktif: titik cahaya berjalan di garis + chip menyala. */
-  function _rkPipe(idx, hidup, redup) {
-    var wrap = el("div", "rk-pipe" + (hidup ? " on" : "") + (redup ? " redup" : ""));
+  /* #2 Multi-Packet Pipeline Accelerator (1 titik normal · 5 cyan paralel · 8 emas-emerald burst) */
+  function _rkPipe(idx, hidup, redup, workers, isBurst) {
+    var nDot = hidup ? (isBurst ? 8 : (workers > 1 ? Math.min(5, workers) : 1)) : 0;
+    var modeCls = hidup ? (isBurst ? " burst" : (nDot > 1 ? " paralel" : "")) : "";
+    var wrap = el("div", "rk-pipe" + (hidup ? " on" : "") + (redup ? " redup" : "") + modeCls);
     var line = el("div", "rk-pipe-line");
-    if (hidup) { line.appendChild(el("i", "rk-pipe-dot")); }
+    var dur = isBurst ? 1.55 : (nDot > 1 ? 2.3 : 5.6);
+    for (var d = 0; d < nDot; d++) {
+      var dot = el("i", "rk-pipe-dot");
+      if (nDot > 1) dot.style.animationDelay = (-(d / nDot) * dur).toFixed(2) + "s";
+      line.appendChild(dot);
+    }
     wrap.appendChild(line);
     RK_STAGE.forEach(function (nm, i) {
       var st = !hidup ? (redup && idx >= 0 ? (i < idx ? "lewat" : i === idx ? "kini" : "nanti") : "")
@@ -4268,20 +4287,17 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function botRadar(B) {
     var host = $("#bot-radar");
     if (!host) return;
+    _rkLastB = B;
     var F = ((B && B.ai) || {}).fokus || {};
     var rows = ((B && B.antrean) || {}).baris || [];
     var ambang = ((B && B.antrean) || {}).gate || {};
     ambang = num(ambang.ambang);
     if (!rows.length && !F.sym) { host.innerHTML = ""; return; }
     var tahap = String(F.tahap || "").toLowerCase();
-    var aktif = !!F.aktif && !!F.sym && tahap !== "istirahat";
-    var lbl = RK_TAHAP[tahap] || (F.sym ? "bekerja" : "idle");
+    var aktif = !!F.aktif && (!!F.sym || (Array.isArray(F.syms) && F.syms.length > 0)) && tahap !== "istirahat";
+    var lbl = RK_TAHAP[tahap] || (F.sym ? "memindai" : "idle");
     var idx = RK_STAGE_IDX[tahap];
     if (idx == null) idx = aktif ? 4 : -1;
-    /* Idle bukan berarti kosong: pipeline tetap tampil (redup) dengan tahap
-       terakhir yang benar-benar dikerjakan. Tebakannya dari data yang ada —
-       ada kandidat yang sudah ditolak → agent sudah sampai keputusan; semua
-       masih antre → ia berhenti di gate. Tanpa kandidat: tidak ada jejak. */
     var idxIdle = -1;
     if (!aktif) {
       var sudahVonis = rows.some(function (r) {
@@ -4290,94 +4306,186 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (sudahVonis) idxIdle = 5;
       else if (rows.length) idxIdle = 4;
     }
-    /* tinjauan terdekat dari antrean — dipakai ticker + hitung mundur saat
-       idle, supaya kartu tetap menunjukkan denyut kerja, bukan jeda kosong. */
     var tinjau = null;
     rows.forEach(function (r) {
       var u = num(r.sisa_until);
       if (u == null || u <= Date.now() / 1000) return;
       if (tinjau == null || u < tinjau) tinjau = u;
     });
-    var koin = [], lihat = {};
+    var koin = [], lihat = {}, rowBySym = {};
     rows.forEach(function (r) {
       var s = String(r.sym || "").toUpperCase();
       if (!s || lihat[s]) return;
-      lihat[s] = 1; koin.push(r);
+      lihat[s] = 1; koin.push(r); rowBySym[s] = r;
     });
+
+    /* 30 Nov — Kumpulkan daftar koin batch paralel (5× normal / 8× Cluster Burst) */
+    var batchSyms = [], batchSet = {};
+    var rawSyms = Array.isArray(F.syms) ? F.syms : [];
+    rawSyms.forEach(function (x) {
+      var u = String(x || "").toUpperCase();
+      if (u && !batchSet[u]) { batchSet[u] = 1; batchSyms.push(u); }
+    });
+    if (F.sym) {
+      var fu = String(F.sym).toUpperCase();
+      if (!batchSet[fu]) { batchSet[fu] = 1; batchSyms.unshift(fu); }
+    }
+    /* Jika fokus.syms baru punya 1 item tapi sedang scan paralel & antrean punya kandidat Menunggu, tampilkan hingga 5 slot aktif */
+    if (aktif && batchSyms.length <= 1) {
+      koin.forEach(function (r) {
+        if (batchSyms.length >= 5) return;
+        if (r.status_antre === "Open Posisi") return;
+        var u = String(r.sym || "").toUpperCase();
+        if (u && !batchSet[u]) { batchSet[u] = 1; batchSyms.push(u); }
+      });
+    }
+    var nWorkers = Number(F.workers || 0) || (batchSyms.length > 1 ? Math.min(8, batchSyms.length) : 1);
+    var isBurst = !!F.cluster || (aktif && batchSyms.length >= 6);
+    var isParalel = aktif && (batchSyms.length > 1 || nWorkers > 1);
+    if (isBurst && nWorkers < 6) nWorkers = Math.min(8, Math.max(6, batchSyms.length));
+    batchSyms = batchSyms.slice(0, isBurst ? 8 : 5);
+    batchSet = {};
+    batchSyms.forEach(function (s) { batchSet[s] = 1; });
+
+    /* Koin yang dipilih untuk kartu fokus detail (klik kartu lane bisa ganti fokus!) */
+    var focusSym = (_rkManualSym && (rowBySym[_rkManualSym] || batchSet[_rkManualSym]))
+      ? _rkManualSym : (F.sym ? String(F.sym).toUpperCase() : (batchSyms[0] || null));
+
     koin.sort(function (a, b) {
-      if (a.sym === F.sym) return -1;
-      if (b.sym === F.sym) return 1;
+      if (a.sym === focusSym) return -1;
+      if (b.sym === focusSym) return 1;
+      var ba = batchSet[a.sym] ? 0 : 1, bb = batchSet[b.sym] ? 0 : 1;
+      if (ba !== bb) return ba - bb;
       var pa = RK_PRI[a.status_antre] == null ? 3 : RK_PRI[a.status_antre];
       var pb = RK_PRI[b.status_antre] == null ? 3 : RK_PRI[b.status_antre];
       if (pa !== pb) return pa - pb;
       return (num(a.umur) || 0) - (num(b.umur) || 0);
     });
-    /* FLIP — rekam posisi kartu SEBELUM digambar ulang, supaya kartu yang
-       berpindah urutan bisa meluncur ke tempat barunya, bukan melompat. */
     var _rect = {};
     Array.prototype.forEach.call(host.querySelectorAll("[data-rk]"), function (c) {
       _rect[c.getAttribute("data-rk")] = c.getBoundingClientRect();
     });
-    var ganti = _rkFokusLalu !== (F.sym || null);
+    var ganti = _rkFokusLalu !== (focusSym || null);
     host.className = "radar-kartu";
     host.innerHTML = "";
 
+    var ep = (typeof DATA === "object" && DATA) ? num(DATA.epoch) : null;
+    var jamSiklus = "";
+    if (ep) {
+      var dEp = new Date(ep * 1000);
+      var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+      jamSiklus = p2(dEp.getHours()) + ":" + p2(dEp.getMinutes());
+    }
+
     var head = el("div", "rk-head");
     var judul = el("span", null, "radar agent \u00b7 apa yang sedang dikerjakan");
-    judul.insertBefore(_rkChain(), judul.firstChild);
+    judul.insertBefore(_rkScope(aktif, isParalel, isBurst, batchSyms.length), judul.firstChild);
     head.appendChild(judul);
     var kananHead = el("div", "rk-head-kanan");
-    var ep = (typeof DATA === "object" && DATA) ? num(DATA.epoch) : null;
-    if (ep) {
-      var d = new Date(ep * 1000);
-      var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
-      kananHead.appendChild(el("span", "rk-epoch",
-        "siklus " + p2(d.getHours()) + ":" + p2(d.getMinutes())));
+    if (jamSiklus) {
+      kananHead.appendChild(el("span", "rk-epoch", "siklus " + jamSiklus));
     }
-    var bdg = el("b", "rk-badge" + (aktif ? " on" : ""),
-                 F.sym ? lbl + " \u00b7 " + String(F.sym).replace("USDT", "") : "idle");
-    bdg.title = F.sym
-      ? "fokus " + F.sym + (F.kanal ? " \u00b7 engine " + String(F.kanal).toUpperCase() : "")
-        + (F.dir ? " \u00b7 " + String(F.dir).toUpperCase() : "")
-        + (F.sejak ? "\nsejak " + F.sejak : "") + (F.catatan ? "\n" + F.catatan : "")
+    var bdgCls = "rk-badge" + (aktif ? (isBurst ? " on burst" : isParalel ? " on paralel" : " on") : "");
+    var bdgTxt = !aktif ? "idle"
+      : isBurst ? ("\u2604\ufe0f burst " + nWorkers + "\u00d7 \u00b7 " + batchSyms.length + " koin")
+      : isParalel ? ("\u26a1 " + nWorkers + "\u00d7 paralel \u00b7 " + batchSyms.length + " koin")
+      : (focusSym ? lbl + " \u00b7 " + focusSym.replace("USDT", "") : "aktif");
+    var bdg = el("b", bdgCls, bdgTxt);
+    bdg.title = batchSyms.length
+      ? "batch: " + batchSyms.map(function (s) { return s.replace("USDT", ""); }).join(", ")
+        + (F.sejak ? "\nsinkron " + F.sejak : "") + (F.catatan ? "\n" + F.catatan : "")
       : "agent tidak sedang memegang koin";
     kananHead.appendChild(bdg);
     head.appendChild(kananHead);
     host.appendChild(head);
 
-    /* ── 1. jalur berpikir ──────────────────────────────────────────── */
-    host.appendChild(_rkPipe(aktif ? idx : idxIdle, aktif, !aktif));
+    /* ── 1. #2 Multi-Packet Pipeline Accelerator ────────────────────── */
+    host.appendChild(_rkPipe(aktif ? idx : idxIdle, aktif, !aktif, nWorkers, isBurst));
 
     /* ── 2. reasoning ticker ────────────────────────────────────────── */
-    var fRow = null;
-    koin.forEach(function (r) { if (r.sym === F.sym) fRow = r; });
+    var fRow = focusSym ? (rowBySym[focusSym] || null) : null;
     var pikir = F.catatan
       || (fRow && fRow.alasan)
-      || (aktif ? "membaca " + String(F.sym).replace("USDT", "")
-                : rows.length
-                  ? "antrean " + rows.length + " kandidat belum lolos gate " + (ambang == null ? "" : ambang)
-                    + (tinjau == null ? "" : " \u00b7 tinjauan berikutnya " + _rkHms(tinjau))
-                  : "menunggu kandidat berikutnya");
+      || (isBurst ? "CLUSTER QUALITY BOOST: memindai " + batchSyms.length + " koin serentak searah BTC + F-Pro (cap SL \u2264$2)"
+          : isParalel ? "scan paralel " + nWorkers + "\u00d7 memindai " + batchSyms.map(function (s) { return s.replace("USDT", ""); }).join(", ")
+          : aktif && focusSym ? "membaca " + focusSym.replace("USDT", "")
+          : rows.length
+            ? "antrean " + rows.length + " kandidat belum lolos gate " + (ambang == null ? "" : ambang)
+              + (tinjau == null ? "" : " \u00b7 tinjauan berikutnya " + _rkHms(tinjau))
+            : "menunggu kandidat berikutnya");
     host.appendChild(_rkThink(pikir, aktif));
 
-    /* ── kartu fokus ─────────────────────────────────────────────────── */
+    /* ── 2b. #1 Multi-Lane Parallel Scanner Deck (5× / 8× Live Worker Slots) ── */
+    if (aktif && batchSyms.length > 1) {
+      var lw = el("div", "rk-lanes-wrap" + (isBurst ? " burst" : ""));
+      var lh = el("div", "rk-lanes-h");
+      lh.appendChild(el("span", "rk-lanes-t",
+        isBurst ? ("\u2604\ufe0f cluster burst " + nWorkers + "\u00d7 \u00b7 " + batchSyms.length + " koin serentak")
+                : ("\u26a1 scan paralel " + nWorkers + "\u00d7 \u00b7 " + batchSyms.length + " slot aktif")));
+      lh.appendChild(el("span", "rk-lanes-sub", "klik kartu untuk inspeksi detail" + (jamSiklus ? " \u00b7 siklus " + jamSiklus : "")));
+      lw.appendChild(lh);
+      var lgrid = el("div", "rk-lanes");
+      batchSyms.forEach(function (symU, li) {
+        var rL = rowBySym[symU] || null;
+        var sel = symU === focusSym;
+        var lane = el("button", "rk-lane" + (sel ? " sel" : ""));
+        lane.type = "button";
+        var sl = el("i", "rk-lane-scan");
+        sl.style.animationDelay = (li * 240) + "ms";
+        lane.appendChild(sl);
+        var lt = el("div", "rk-lane-top");
+        lt.appendChild(el("span", "rk-lane-sym", symU.replace("USDT", "")));
+        lt.appendChild(el("span", "rk-lane-tag", isBurst ? "8\u00d7" : "W" + (li + 1)));
+        lane.appendChild(lt);
+        var lm = el("div", "rk-lane-mid");
+        var dL = String((rL && rL.dir) || F.dir || "").toLowerCase();
+        var knL = String((rL && rL.kanal) || F.kanal || "SCAN").toUpperCase();
+        var skL = rL && rL.skor != null ? Math.round(num(rL.skor)) + "/100" : (isBurst ? "CLUSTER" : "SCAN");
+        lm.appendChild(el("span", dL === "long" ? "pos" : dL === "short" ? "neg" : "mut",
+          (dL ? dL.toUpperCase() + " \u00b7 " : "") + knL));
+        lm.appendChild(el("span", null, skL));
+        lane.appendChild(lm);
+        var lb = el("div", "rk-lane-bar");
+        var lbi = el("i");
+        lbi.style.animationDelay = (li * 210) + "ms";
+        lb.appendChild(lbi);
+        lane.appendChild(lb);
+        lane.addEventListener("click", function () {
+          _rkManualSym = symU;
+          if (_rkLastB) botRadar(_rkLastB);
+        });
+        lgrid.appendChild(lane);
+      });
+      lw.appendChild(lgrid);
+      host.appendChild(lw);
+    }
+
+    /* ── kartu fokus detail (label bersih: ⚡ 5× paralel · 5 koin · siklus HH:MM) ── */
     var fk = el("div", "rk-fokus" + (aktif ? " aktif" : " idle")
                 + (ganti && aktif ? " ganti" : ""));
     var fh = el("div", "rk-f-head");
-    fh.appendChild(el("span", "rk-f-lbl", aktif ? "sedang dibaca" : "agent"));
-    fh.appendChild(el("b", "rk-f-tahap" + (aktif ? " on" : ""),
-      aktif ? lbl + (F.umur_s == null ? "" : " \u00b7 " + Math.round(F.umur_s) + " dtk")
-            : (F.sym ? "terakhir " + String(F.sym).replace("USDT", "") : "istirahat")));
+    fh.appendChild(el("span", "rk-f-lbl",
+      aktif ? (isParalel ? "inspeksi slot aktif" : "sedang dibaca") : "agent"));
+    var tahapTxt = !aktif
+      ? (focusSym ? "terakhir " + focusSym.replace("USDT", "") : "istirahat")
+      : isBurst
+        ? ("\u2604\ufe0f burst " + nWorkers + "\u00d7 \u00b7 " + batchSyms.length + " koin" + (jamSiklus ? " \u00b7 siklus " + jamSiklus : ""))
+      : isParalel
+        ? ("\u26a1 " + nWorkers + "\u00d7 paralel \u00b7 " + batchSyms.length + " koin" + (jamSiklus ? " \u00b7 siklus " + jamSiklus : ""))
+      : (lbl + (jamSiklus ? " \u00b7 siklus " + jamSiklus : ""));
+    fh.appendChild(el("b", "rk-f-tahap" + (aktif ? " on" : ""), tahapTxt));
     fk.appendChild(fh);
-    if (aktif) {
+    if (aktif && focusSym) {
       var fm = el("div", "rk-f-main");
       var kiri = el("div", "rk-f-kiri");
-      var symTxt = el("div", "rk-f-sym", String(F.sym).replace("USDT", ""));
+      var symTxt = el("div", "rk-f-sym", focusSym.replace("USDT", ""));
       kiri.appendChild(symTxt);
       var meta = el("div", "rk-f-meta");
-      if (F.kanal) meta.appendChild(el("span", "rk-hex", String(F.kanal).toUpperCase()));
-      if (F.dir) meta.appendChild(el("span", "rk-dir " + (String(F.dir).toLowerCase() === "long" ? "pos" : "neg"),
-        String(F.dir).toUpperCase()));
+      var kKanal = (fRow && fRow.kanal) || F.kanal;
+      var kDir = (fRow && fRow.dir) || F.dir;
+      if (kKanal) meta.appendChild(el("span", "rk-hex", String(kKanal).toUpperCase()));
+      if (kDir) meta.appendChild(el("span", "rk-dir " + (String(kDir).toLowerCase() === "long" ? "pos" : "neg"),
+        String(kDir).toUpperCase()));
       kiri.appendChild(meta);
       fm.appendChild(kiri);
       var kanan = el("div", "rk-f-kanan");
@@ -4397,8 +4505,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       kanan.appendChild(el("div", "rk-f-rinci", rinci.join(" \u00b7 ") || "\u2014"));
       if (fRow) kanan.appendChild(_rkSpark(fRow.spark, 120, 26));
       fm.appendChild(kanan);
-      /* denyut harga: bandingkan dengan render sebelumnya */
-      var pul = _rkPulse(F.sym, hrgNilai);
+      var pul = _rkPulse(focusSym, hrgNilai);
       if (pul) {
         hrg.className += " " + pul;
         setTimeout(function () { hrg.classList.remove(pul); }, 450);
@@ -4468,34 +4575,52 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     }
     host.appendChild(fk);
 
-    /* ── grid kartu koin lain ────────────────────────────────────────── */
-    var lain = koin.filter(function (r) { return r.sym !== F.sym; });
+    /* ── #3 grid kartu koin lain (Holographic Scan-Wave + Open-Skip + Vonis Flash) ── */
+    var lain = koin.filter(function (r) { return r.sym !== focusSym; });
     var MAKS = 8, sisaKoin = Math.max(0, lain.length - MAKS);
     lain = lain.slice(0, MAKS);
     if (lain.length) {
       var wrapGrid = el("div", "rk-gridwrap" + (aktif ? " on" : ""));
-      /* ── 4. sapuan radar di belakang grid ───────────────────────── */
-      if (aktif) wrapGrid.appendChild(el("i", "rk-sweep"));
+      /* ── 4. sapuan radar di belakang grid (twin cyan / triple gold-emerald) ── */
+      if (aktif) {
+        wrapGrid.appendChild(el("i", "rk-sweep" + (isBurst ? " burst" : isParalel ? " paralel" : "")));
+      }
       var grid = el("div", "rk-grid");
       lain.forEach(function (r, i) {
         var st = _rkStat(r.status_antre);
+        var isOpenPos = r.status_antre === "Open Posisi";
+        var inBatch = aktif && !isOpenPos && !!batchSet[r.sym];
         var c = r.candle || {};
         var chg = num(c.chg_pct);
         var d = String(r.dir || "").toLowerCase();
-        var k = el("div", "rk-card " + st.cls);
+        var kCls = "rk-card " + st.cls
+          + (isOpenPos ? " rk-open-skip" : inBatch ? (isBurst ? " rk-bursting" : " rk-scanning") : "");
+        /* Vonis transition flash (SETUJU / TOLAK / TAHAN) */
+        var stPrev = _rkStatLalu[r.sym];
+        _rkStatLalu[r.sym] = r.status_antre;
+        if (stPrev && stPrev !== r.status_antre) {
+          kCls += (r.status_antre === "Open Posisi" || r.status_antre === "Dieksekusi") ? " rk-flash-ok"
+            : (r.status_antre === "Ditolak" || r.status_antre === "Dibatalkan") ? " rk-flash-no"
+            : " rk-flash-wait";
+        }
+        var k = el("div", kCls);
         k.setAttribute("data-rk", r.sym);
         k.setAttribute("role", "button");
         k.setAttribute("tabindex", "0");
-        k.title = "klik untuk alasan keputusan";
-        /* ── 5. kesegaran: makin lama tak tersentuh, makin pudar ──── */
+        k.title = isOpenPos ? "posisi terbuka — dilewati oleh scan antrean (klik untuk detail)" : "klik untuk alasan keputusan";
+        /* ── 5. kesegaran: makin lama tak tersentuh, makin pudar (kecuali batch aktif / open) ── */
         var umurK = num(r.umur);
-        if (umurK != null) {
+        if (umurK != null && !inBatch && !isOpenPos) {
           k.style.opacity = Math.max(0.55, 1 - Math.min(180, umurK) / 180 * 0.45).toFixed(2);
         }
         if (ganti && r.sym === _rkFokusLalu) k.className += " ditinggal";
         var top = el("div", "rk-c-top");
         top.appendChild(el("b", "rk-c-sym", String(r.sym || "").replace("USDT", "")));
-        top.appendChild(el("span", "rk-pill " + st.cls, st.t));
+        var pillCls = isOpenPos ? "pos" : inBatch ? (isBurst ? "burst" : "scan") : st.cls;
+        var pillTxt = isOpenPos ? "\ud83d\udfe2 open \u00b7 skip"
+          : inBatch ? (isBurst ? "burst 8\u00d7" : "scan " + nWorkers + "\u00d7")
+          : st.t;
+        top.appendChild(el("span", "rk-pill " + pillCls, pillTxt));
         k.appendChild(top);
         var mid = el("div", "rk-c-mid");
         mid.appendChild(el("span", "rk-hex", String(r.kanal || "?").toUpperCase()));
@@ -4563,12 +4688,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           k.style.transition = "transform .55s cubic-bezier(.4,0,.2,1)";
           k.style.transform = "";
           setTimeout(function () {
-            if (k.getAttribute("data-rk") !== (F.sym || "")) k.style.transition = "";
+            if (k.getAttribute("data-rk") !== (focusSym || "")) k.style.transition = "";
           }, 600);
         });
       });
     });
-    _rkFokusLalu = F.sym || null;
+    _rkFokusLalu = focusSym || null;
   }
 
   /* 25 Nov — kartu operasional bergaya terminal: ringkas, tanpa warna berlebih. */
