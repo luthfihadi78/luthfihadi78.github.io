@@ -7,13 +7,13 @@
 (function () {
   "use strict";
 
-  /* 13 Planet Agent — 7 Planet Dalam (Analis Panel, termasuk PD Zone Fib 0/0.5/1) + Sabuk Asteroid + 6 Planet Luar (Eksekusi) */
+  /* 13 Planet Agent — 7 Planet Dalam (Analis Panel, termasuk PD Zone Fib 0/0.5/1 + EQL/EQH) + Sabuk Asteroid + 6 Planet Luar (Eksekusi) */
   var AGENTS = [
     /* Inner System — 7 Analyst Worlds */
     { id: "technical",      nama: "TECHNICAL",  orbit: 0,  rFrac: 0.195, speed: 0.43, phase: 0.3,  size:  6.2, kind: "mercury",  colA: "#A7F3D0", colB: "#2D5B4E", moons: 0, ring: null,      tilt:  0.04, peran: "skor QKUK & lantai arah" },
     { id: "microstructure", nama: "MICRO",      orbit: 1,  rFrac: 0.255, speed: 0.35, phase: 1.8,  size:  7.4, kind: "venus",    colA: "#6EE7B7", colB: "#195341", moons: 0, ring: null,      tilt: -0.03, peran: "footprint / CVD / OI" },
     { id: "structure",      nama: "STRUCTURE",  orbit: 2,  rFrac: 0.315, speed: 0.29, phase: 3.3,  size:  8.4, kind: "terra",    colA: "#34D399", colB: "#0E3F42", moons: 1, ring: null,      tilt:  0.02, peran: "OB / FVG / iFVG / S-R" },
-    { id: "pd_zone",        nama: "PD ZONE",    orbit: 3,  rFrac: 0.375, speed: 0.25, phase: 4.8,  size:  8.6, kind: "crystal",  colA: "#E7D39F", colB: "#205B4B", moons: 1, ring: "halo",    tilt: -0.02, peran: "Fib 0 / 0.5 EQL / 1 · Premium & Discount" },
+    { id: "pd_zone",        nama: "PD ZONE",    orbit: 3,  rFrac: 0.375, speed: 0.25, phase: 4.8,  size:  8.6, kind: "crystal",  colA: "#E7D39F", colB: "#205B4B", moons: 1, ring: "halo",    tilt: -0.02, peran: "Fib 0/0.5/1 P/D · EQL & EQH" },
     { id: "regime",         nama: "REGIME",     orbit: 4,  rFrac: 0.435, speed: 0.21, phase: 0.7,  size:  7.8, kind: "mars",     colA: "#F29C8F", colB: "#682924", moons: 2, ring: null,      tilt: -0.04, peran: "skor regime 0–100" },
     { id: "memory",         nama: "MEMORY",     orbit: 5,  rFrac: 0.495, speed: 0.18, phase: 2.1,  size:  8.0, kind: "crystal",  colA: "#F5C45C", colB: "#5C4314", moons: 1, ring: "thin",    tilt:  0.03, peran: "histori trade serupa" },
     { id: "fade",           nama: "FADE",       orbit: 6,  rFrac: 0.555, speed: 0.155,phase: 3.8,  size:  7.2, kind: "volcanic", colA: "#E8877C", colB: "#3A1718", moons: 0, ring: null,      tilt: -0.02, peran: "deteksi crowding" },
@@ -38,7 +38,7 @@
   ];
 
   var VIEW_TABS = [
-    { id: "solar",  lbl: "Tata Surya 13",      hint: "Sistem tata surya 13 planet agent (termasuk PD Zone Fib 0/0.5 EQL/1)" },
+    { id: "solar",  lbl: "Tata Surya 13",      hint: "Sistem tata surya 13 planet agent (termasuk PD Zone Fib 0/0.5/1 P/D + EQL/EQH)" },
     { id: "debat",  lbl: "Banteng vs Beruang", hint: "Pertarungan taktis Banteng (Bull) vs Beruang (Bear)" },
     { id: "shield", lbl: "Shield SL / TP",     hint: "Radar harga live, Force-Field TP & Perisai Trailing SL" }
   ];
@@ -623,7 +623,7 @@
     head.appendChild(tabs);
 
     var right = el("div", "a3d-ctrl");
-    S.badge = el("b", "a3d-badge pos", "LIVE · 12 PLANET");
+    S.badge = el("b", "a3d-badge pos", "LIVE · " + AGENTS.length + " PLANET");
     right.appendChild(S.badge);
 
     var bPause = el("button", "a3d-btn" + (S.paused ? " on" : ""), S.paused ? "jalan" : "jeda");
@@ -655,11 +655,11 @@
 
     var stage = el("div", "a3d-stage");
     stage.setAttribute("role", "img");
-    stage.setAttribute("aria-label", "Visualisasi interaktif Tata Surya 12 Agent, Debat Banteng vs Beruang, dan Shield SL/TP");
+    stage.setAttribute("aria-label", "Visualisasi interaktif Tata Surya 13 Agent, Debat Banteng vs Beruang, dan Shield SL/TP");
     var canvas = el("canvas", "a3d-canvas");
     stage.appendChild(canvas);
 
-    var hudTL = el("div", "a3d-hud tl", "TATA SURYA 12 · HOVER / KLIK PLANET AGENT");
+    var hudTL = el("div", "a3d-hud tl", "TATA SURYA 13 · HOVER / KLIK PLANET AGENT");
     hudTL.id = "a3d-hud-tl";
     stage.appendChild(hudTL);
 
@@ -677,7 +677,7 @@
     S.subBar = el("div", "a3d-chips");
     host.appendChild(S.subBar);
 
-    S.footer = el("div", "a3d-foot", "Memuat telemetri 12 planet agent harness…");
+    S.footer = el("div", "a3d-foot", "Memuat telemetri 13 planet agent harness…");
     host.appendChild(S.footer);
 
     bindPointer(stage);
@@ -794,7 +794,7 @@
     });
 
     if (S.badge) {
-      S.badge.textContent = st.mode.toUpperCase() + " · " + activeN + "/12 AKTIF";
+      S.badge.textContent = st.mode.toUpperCase() + " · " + activeN + "/" + AGENTS.length + " AKTIF";
       S.badge.className = "a3d-badge " + (st.mode === "live" ? "pos" : "warn");
     }
     if (S.hudBR) {
@@ -805,7 +805,7 @@
     }
 
     if (S.view === "solar") {
-      if (S.hudTL) S.hudTL.textContent = "TATA SURYA 12 · KLIK / HOVER PLANET UNTUK KUNCI ORBIT";
+      if (S.hudTL) S.hudTL.textContent = "TATA SURYA " + AGENTS.length + " · KLIK / HOVER PLANET UNTUK KUNCI ORBIT";
       var focusId = S.hoveredAgent || S.selectedAgent;
       if (focusId) {
         var found = AGENTS.filter(function (a) { return a.id === focusId; })[0];
@@ -817,7 +817,7 @@
           return;
         }
       }
-      S.footer.textContent = st.focusNote || ("Tata Surya 12 planet agent aktif (" + st.mode.toUpperCase() + " · " + st.margin + ")");
+      S.footer.textContent = st.focusNote || ("Tata Surya " + AGENTS.length + " planet agent aktif (" + st.mode.toUpperCase() + " · " + st.margin + ")");
     } else if (S.view === "debat") {
       var d = st.debate;
       if (S.hudTL) S.hudTL.textContent = "ARENA DEBAT · " + d.sym + " · BANTENG VS BERUANG";

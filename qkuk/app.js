@@ -1944,24 +1944,47 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             + "\nskor komposisi historis (bukan probabilitas menang)";
           td.appendChild(b);
           return td; } },
-      /* 30 Nov — zona Premium / Discount / EQL (Fibonacci 0 / 0.5 / 1) pada semua sinyal */
-      { h: "P/D Fib", c: function (r) {
+      /* 30 Nov — zona SMC Premium/Discount (Fib 0/0.5/1) + EQL (Equal Low) & EQH (Equal High) */
+      { h: "P/D · EQ", c: function (r) {
           var pd = r.pd;
           if (!pd || !pd.z) return txt("—", "dim");
           var td = el("td", "st");
           var z = String(pd.z).toUpperCase();
-          var lbl = z === "DISCOUNT" ? "DISC" : z === "PREMIUM" ? "PREM" : "EQL";
+          var lbl = z === "DISCOUNT" ? "DISC" : z === "PREMIUM" ? "PREM" : "0.5";
           var cls = pd.ev === "ideal" ? "pos" : (pd.ev === "mahal" || pd.ev === "murah") ? "neg" : "warn";
           var ch = el("span", "bc-chip " + cls, lbl + (pd.pos != null ? " " + Number(pd.pos).toFixed(2) : ""));
-          ch.title = z + " [" + (pd.tf || "1h") + "] · Fib pos " + (pd.pos != null ? pd.pos : "—")
+          var tip = z + " [" + (pd.tf || "1h") + "] · Fib pos " + (pd.pos != null ? pd.pos : "—")
             + " (" + (pd.ev || "netral") + ")"
             + "\nFib 0 (Low): " + fp(pd.f0)
-            + "\nEQL (Fib 0.5): " + fp(pd.eql)
+            + "\nFib 0.5 (Mid): " + fp(pd.f05)
             + "\nFib 1 (High): " + fp(pd.f1)
-            + "\nDiscount: " + fp(pd.f0) + " – " + fp(pd.eql)
-            + "\nPremium: " + fp(pd.eql) + " – " + fp(pd.f1)
-            + (pd.tp_z ? ("\nTarget TP di " + pd.tp_z + " (Fib " + pd.tp_pos + ")") : "");
+            + "\nDiscount: " + fp(pd.f0) + " – " + fp(pd.f05)
+            + "\nPremium: " + fp(pd.f05) + " – " + fp(pd.f1);
+          if (pd.eqh) {
+            tip += "\nEQH (Equal High · " + pd.eqh.st + ", " + pd.eqh.n + "×): " + fp(pd.eqh.lv) + " (" + pd.eqh.jr + "%)";
+          }
+          if (pd.eql) {
+            tip += "\nEQL (Equal Low · " + pd.eql.st + ", " + pd.eql.n + "×): " + fp(pd.eql.lv) + " (" + pd.eql.jr + "%)";
+          }
+          if (pd.tp_z) {
+            tip += "\nTarget TP di " + pd.tp_z + " (Fib " + pd.tp_pos + ")";
+          }
+          ch.title = tip;
           td.appendChild(ch);
+          if (pd.eqh) {
+            var qh = el("span", "bc-chip " + (pd.eqh.st === "swept" ? "neg" : "warn"),
+              pd.eqh.st === "swept" ? "EQH⚡" : "EQH");
+            qh.style.marginLeft = "3px";
+            qh.title = "EQH (Equal High · " + pd.eqh.st + ") @ " + fp(pd.eqh.lv);
+            td.appendChild(qh);
+          }
+          if (pd.eql) {
+            var ql = el("span", "bc-chip " + (pd.eql.st === "swept" ? "pos" : "warn"),
+              pd.eql.st === "swept" ? "EQL⚡" : "EQL");
+            ql.style.marginLeft = "3px";
+            ql.title = "EQL (Equal Low · " + pd.eql.st + ") @ " + fp(pd.eql.lv);
+            td.appendChild(ql);
+          }
           return td; } },
       { h: "koreksi admin", c: function (r) { return corrCell(r, r._tf, r._jenis); } });
     if (gabung) kolom.push({ h: "jenis", c: function (r) {
@@ -6201,7 +6224,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       } else {
         var kapPn = el("div", "cap");
         kapPn.appendChild(el("span", null,
-          "T teknis · µ microstructure · R regime · M memori · F fade · S struktur · P PD-zone (Fib 0/0.5 EQL/1) — hijau searah sinyal, merah melawan, abu netral. "
+          "T teknis · µ microstructure · R regime · M memori · F fade · S struktur · P PD-zone (Fib 0/0.5/1 P/D · EQL/EQH) — hijau searah sinyal, merah melawan, abu netral. "
           + "Agent = putusan LLM; Nyata = yang benar-benar dilakukan bot. "
           + (SIK.sumber ? "Sumber LLM: " + SIK.sumber + ". " : "")
           + (SIK.catatan ? "Catatan: " + SIK.catatan : "")));
