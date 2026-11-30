@@ -658,8 +658,13 @@
 
     var alBaris = ((B.agent_log || {}).baris) || [];
     var latestLog = alBaris[0] || null;
-    var latestNyata = (debK && debK.nyata) ? String(debK.nyata.aksi || "").toLowerCase() : "";
-    var latestLlmAksi = (debK && debK.llm) ? String(debK.llm.aksi || "").toLowerCase() : "";
+    var latestNyata = (debK && debK.nyata) ? String(debK.nyata.aksi || "").toLowerCase().trim() : "";
+    var latestNyataJenis = (debK && debK.nyata) ? String(debK.nyata.jenis || "").toLowerCase().trim() : "";
+    var latestLlmAksi = (debK && debK.llm) ? String(debK.llm.aksi || "").toLowerCase().trim() : "";
+    /* 30 Nov (bugfix) — Hanya nyalakan mode EKSEKUSI bila benar-benar `buka` order,
+       BUKAN saat `aksi === "tidak dieksekusi"` (yang dulu cocok dengan indexOf("eksekusi"))
+       dan BUKAN saat `jenis === "bounce"` (penyesuaian TP ≤0.8R sebelum veto/broker). */
+    var isRealExec = (latestNyataJenis === "buka") || (latestNyata === "eksekusi" && latestNyataJenis !== "bounce");
 
     if (st.focusAktif && st.focusTahap === "eksekusi") {
       decPhase = "eksekusi";
@@ -668,12 +673,12 @@
       decPhase = "analisa";
       decSym = decSym || (debK ? String(debK.sym || "").replace("USDT", "") : "") || (coins[0] ? coins[0].sym : "ETH");
       decReason = st.focusNote || ("7 analis + ENTRY AI sedang memindai setup $" + decSym);
-    } else if (latestNyata.indexOf("eksekusi") >= 0 && debK) {
+    } else if (isRealExec && debK) {
       decPhase = "eksekusi";
       decSym = String(debK.sym || "").replace("USDT", "") || decSym || "ETH";
       decDir = String(debK.dir || decDir || "").toLowerCase();
       decReason = (debK.nyata && debK.nyata.alasan) || (debK.llm && debK.llm.alasan) || ("Order $" + decSym + " dieksekusi ke BROKER");
-    } else if ((latestNyata.indexOf("tolak") >= 0 || latestNyata.indexOf("blokir") >= 0 || latestLlmAksi === "tolak") && debK) {
+    } else if ((latestNyataJenis === "tolak" || latestNyataJenis === "gate" || latestNyata.indexOf("tolak") >= 0 || latestNyata.indexOf("blokir") >= 0 || latestLlmAksi === "tolak") && debK) {
       decPhase = "tolak";
       decSym = String(debK.sym || "").replace("USDT", "") || decSym || "ETH";
       decDir = String(debK.dir || decDir || "").toLowerCase();
@@ -686,16 +691,16 @@
       decDir = String(op0.dir || "").toLowerCase();
       decReason = "POSISI AI & Exit Lock mengawal $" + decSym + " " + decDir.toUpperCase()
         + (op0.r_kini != null ? (" (" + (Number(op0.r_kini) >= 0 ? "+" : "") + Number(op0.r_kini).toFixed(2) + "R)") : "");
-    } else if (st.queueCount > 0) {
+    } else if (st.queueCount > 0 || latestNyataJenis === "tunggu" || latestNyata === "ditunda") {
       var q0 = queue[0] || {};
       decPhase = "antre";
-      decSym = String(q0.sym || "").replace("USDT", "") || decSym || "ETH";
-      decDir = String(q0.dir || "").toLowerCase();
-      decReason = String(q0.alasan || ("Menunggu pullback 15m Fib 0.5 / retest pada $" + decSym)).slice(0, 96);
+      decSym = String(q0.sym || (debK && debK.sym) || "").replace("USDT", "") || decSym || "ETH";
+      decDir = String(q0.dir || (debK && debK.dir) || "").toLowerCase();
+      decReason = String(q0.alasan || (debK && debK.nyata && debK.nyata.alasan) || ("Menunggu pullback 15m Fib 0.5 / retest pada $" + decSym)).slice(0, 96);
     } else if (latestLog && latestLog.sym) {
-      var lTh = String(latestLog.tahap || "").toLowerCase();
+      var lTh = String(latestLog.tahap || "").toLowerCase().trim();
       decSym = String(latestLog.sym || "").replace("USDT", "") || "ETH";
-      decPhase = lTh.indexOf("tolak") >= 0 ? "tolak" : lTh.indexOf("eksekusi") >= 0 || lTh.indexOf("buka") >= 0 ? "eksekusi" : "analisa";
+      decPhase = lTh.indexOf("tolak") >= 0 ? "tolak" : (lTh === "eksekusi" || lTh === "buka") ? "eksekusi" : "analisa";
       decReason = String(latestLog.pesan || "").slice(0, 96);
     }
     if (!decSym) decSym = (coins[0] && coins[0].sym) ? coins[0].sym : "ETH";
