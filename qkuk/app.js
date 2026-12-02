@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261130g";
+  var BUILD = "qkuk-bot-20261202h";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -5915,6 +5915,139 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     ], kunci.map(function (k) { return { endpoint: k, n: per[k] }; }), "—");
   }
 
+  /* 2 Des (permintaan user) — KALENDER PROFIT HARIAN FUTURES.
+     Sumber: DATA.bot.kalender (server menghitung tanggal WIB → total $ bersih
+     dari trade tertutup). Hijau = untung, merah = rugi, dan sel profit diberi
+     api yang menyala. Bulan yang dipilih disimpan di KAL_BULAN supaya tidak
+     kembali ke bulan terakhir tiap data.json disegarkan (tiap menit). */
+  var KAL_BULAN = null;
+  var KAL_NAMA = ["Januari", "Februari", "Maret", "April", "Mei", "Juni",
+                  "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  var KAL_SINGKAT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+                     "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  function _kalDua(n) { return (n < 10 ? "0" : "") + n; }
+  function botKalender(B) {
+    var host = $("#bot-kalender");
+    if (!host) return;
+    host.innerHTML = "";
+    var KAL = (B && B.kalender) || [];
+    var per = {};
+    KAL.forEach(function (r) {
+      var k = String((r && r.t) || "").slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(k)) per[k] = r;
+    });
+    var skrg = new Date();
+    var bulanNow = skrg.getFullYear() + "-" + _kalDua(skrg.getMonth() + 1);
+    var daftar = Object.keys(per);
+    if (daftar.indexOf(bulanNow) === -1) daftar.push(bulanNow);
+    daftar.sort().reverse();                 // terbaru di atas
+    var adaData = Object.keys(per).sort().reverse();
+    if (!KAL_BULAN || daftar.indexOf(KAL_BULAN) === -1) {
+      KAL_BULAN = adaData[0] || bulanNow;     // bulan terakhir yang ada isinya
+    }
+
+    var h = el("div", "kal-head");
+    h.appendChild(el("span", "kal-cap", "kalender profit harian · futures"));
+
+    var nav = el("div", "kal-nav");
+    var idx = Math.max(0, daftar.indexOf(KAL_BULAN));
+    var tombol = function (aksi, label, teks) {
+      var b = el("button", null, teks);
+      b.type = "button";
+      b.title = label;
+      b.setAttribute("aria-label", label);
+      b.disabled = aksi === "mundur" ? idx >= daftar.length - 1 : idx <= 0;
+      b.addEventListener("click", function () {
+        var i = daftar.indexOf(KAL_BULAN) + (aksi === "mundur" ? 1 : -1);
+        if (i < 0 || i >= daftar.length) return;
+        KAL_BULAN = daftar[i];
+        botKalender(B);
+      });
+      return b;
+    };
+    nav.appendChild(tombol("mundur", "bulan sebelumnya", "\u2039"));
+    var sel = el("select");
+    sel.setAttribute("aria-label", "pilih bulan kalender profit");
+    daftar.forEach(function (k) {
+      var th = parseInt(k.slice(0, 4), 10), bl = parseInt(k.slice(5, 7), 10) - 1;
+      var op = el("option", null, KAL_NAMA[bl] + " " + th);
+      op.value = k;
+      if (k === KAL_BULAN) op.selected = true;
+      sel.appendChild(op);
+    });
+    sel.addEventListener("change", function () {
+      KAL_BULAN = this.value;
+      botKalender(B);
+    });
+    nav.appendChild(sel);
+    nav.appendChild(tombol("maju", "bulan berikutnya", "\u203a"));
+    h.appendChild(nav);
+
+    var thn = parseInt(KAL_BULAN.slice(0, 4), 10);
+    var bln = parseInt(KAL_BULAN.slice(5, 7), 10) - 1;
+    var totU = 0, totN = 0, adakah = false, maksU = 0;
+    Object.keys(per).forEach(function (k) {
+      if (k.slice(0, 7) !== KAL_BULAN) return;
+      var r = per[k], u = num(r.usd);
+      adakah = true;
+      totN += num(r.n) || 0;
+      if (u != null) { totU += u; if (u > maksU) maksU = u; }
+    });
+    var sum = el("b", "kal-sum", adakah
+      ? (totN ? totN + " trade · " : "") + (totU < 0 ? "\u2212$" : "+$") + Math.abs(totU).toFixed(2)
+      : "belum ada trade");
+    sum.className = "kal-sum " + (adakah ? (totU < 0 ? "neg" : totU > 0 ? "pos" : "mut") : "mut");
+    sum.title = KAL_NAMA[bln] + " " + thn + " · total $ bersih dari trade tertutup (WIB)";
+    h.appendChild(sum);
+    host.appendChild(h);
+
+    var grid = el("div", "kal-grid");
+    ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].forEach(function (d) {
+      grid.appendChild(el("div", "kal-dow", d));
+    });
+    var awal = new Date(thn, bln, 1).getDay();            // 0 = Minggu
+    var geser = (awal + 6) % 7;                            // Senin = kolom 0
+    var jmlHari = new Date(thn, bln + 1, 0).getDate();
+    for (var g = 0; g < geser; g++) grid.appendChild(el("div", "kal-pad"));
+    for (var d = 1; d <= jmlHari; d++) {
+      var tgl = KAL_BULAN + "-" + _kalDua(d);
+      var r = per[tgl];
+      var c = el("div", "kal-cell");
+      c.appendChild(el("span", "kal-d", String(d)));
+      if (!r) {
+        c.className += " kosong";
+      } else {
+        var u = num(r.usd);
+        c.className += u == null ? " flat" : u > 0 ? " pos" : u < 0 ? " neg" : " flat";
+        c.appendChild(el("span", "kal-v", u == null
+          ? "\u2014"
+          : (u > 0 ? "+$" : u < 0 ? "\u2212$" : "$") + Math.abs(u).toFixed(2)));
+        c.title = d + " " + KAL_SINGKAT[bln] + " " + thn
+          + " · " + (num(r.n) || 0) + " trade (" + (num(r.m) || 0) + "W/" + (num(r.l) || 0) + "L)"
+          + (r.wr == null ? "" : " · WR " + r.wr + "%")
+          + " · " + (u == null ? "$ tak terhitung" : (u < 0 ? "\u2212$" : "+$") + Math.abs(u).toFixed(2))
+          + " · " + (u < 0 ? "rugi" : u > 0 ? "profit" : "flat");
+        if (u > 0) {
+          /* api menyala di hari profit; tinggi api mengikuti besar profit
+             relatif terhadap hari terbaik bulan itu. */
+          var api = el("span", "kal-fire");
+          api.setAttribute("aria-hidden", "true");
+          var rasio = maksU > 0 ? 0.65 + 0.35 * Math.min(1, u / maksU) : 1;
+          api.style.setProperty("--api", rasio.toFixed(2));
+          api.style.setProperty("--api-t", (2.4 - rasio).toFixed(2) + "s");
+          for (var i = 0; i < 3; i++) api.appendChild(el("i"));
+          c.appendChild(api);
+        }
+      }
+      grid.appendChild(c);
+    }
+    host.appendChild(grid);
+    if (!adakah) {
+      host.appendChild(el("p", "kal-kosong",
+        "Belum ada trade yang ditutup di bulan ini — kalender terisi sendiri saat posisi ditutup."));
+    }
+  }
+
   function botCard() {
     var openHost = $("#bot-open"), accHost = $("#bot-acc"), sum = $("#bot-sum");
     if (!openHost) return;
@@ -5932,6 +6065,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       table(openHost, [], [], "Bot auto-trade belum menjalankan siklus — jalankan: python3 zenbnb/autotrade/run.py once");
       if (accHost) accHost.innerHTML = "";
       botEquity([]);
+      botKalender(null);
       equityLiveChart(null, null, null);
       botStatDb(null);
       walDb(DATA.wal || null);
@@ -6224,6 +6358,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     botEquity((((B.riset || {}).equity_r) || []).map(function (r) {
       return { t: String(r.t || "").slice(5, 10), kum: r.kum_r, usd: r.r, n: 1 };
     }), { host: "#bot-eqr", val: "#bot-eqr-val", unit: "R", gid: "boteqr" });
+
+    /* 2 Des (permintaan user) — kalender profit harian, di atas riwayat
+       supaya performa per hari langsung terlihat. */
+    botKalender(B);
 
     /* 12 Nov (permintaan user) — RIWAYAT TRADE TERTUTUP: "sedang open, sudah
        close, take profit, atau rugi" kelihatan per trade. Status dikirim

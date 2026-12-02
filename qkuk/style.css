@@ -2720,3 +2720,86 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
   .a3d-tabs{width:100%;overflow-x:auto}
   .a3d-mode-tag{width:100%;margin-left:0;margin-top:2px}
 }
+
+/* ═══ 2 Des (permintaan user) — KALENDER PROFIT HARIAN FUTURES ═══════════
+   Satu sel per tanggal: hijau kalau untung, merah kalau rugi, dan api
+   menyala di hari profit. Palet tetap --up/--dn/--line/--s1 supaya menyatu
+   dengan tema terminal (tidak ada warna chart terpisah). ═══════════════ */
+#bot-kalender{margin:18px 0 8px}
+.kal-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+  border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:10px}
+.kal-cap{font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--fg-2)}
+.kal-nav{margin-left:auto;display:flex;align-items:center;gap:5px}
+.kal-nav button{font-family:var(--mono);font-size:13px;line-height:1;color:var(--fg-2);
+  background:var(--s1);border:1px solid var(--line-2);border-radius:6px;
+  padding:4px 8px;cursor:pointer;transition:color .15s,border-color .15s}
+.kal-nav button:hover:not(:disabled){color:var(--ac);border-color:var(--ac)}
+.kal-nav button:disabled{opacity:.32;cursor:default}
+.kal-nav select{font-family:var(--mono);font-size:11px;color:var(--fg);
+  background:var(--s1);border:1px solid var(--line-2);border-radius:6px;
+  padding:4px 6px;cursor:pointer}
+.kal-sum{font-family:var(--mono);font-size:12px;font-weight:700;
+  letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--fg-2)}
+.kal-sum.pos{color:var(--up)} .kal-sum.neg{color:var(--dn)}
+.kal-sum.mut{color:var(--fg-3);font-weight:400}
+.kal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.kal-dow{font-family:var(--mono);font-size:8.5px;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--fg-3);text-align:center;padding:0 0 3px}
+.kal-pad{min-height:62px}
+.kal-cell{position:relative;min-height:62px;padding:6px 7px;overflow:hidden;
+  isolation:isolate;border:1px solid var(--line);border-radius:8px;
+  background:var(--s1);transition:border-color .2s ease}
+.kal-cell.kosong{background:transparent;border-color:rgba(27,40,34,.45)}
+.kal-d{position:relative;z-index:2;font-family:var(--mono);font-size:10px;
+  color:var(--fg-3);font-variant-numeric:tabular-nums}
+.kal-v{position:absolute;right:7px;bottom:6px;z-index:2;font-family:var(--mono);
+  font-size:12px;font-weight:700;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;text-shadow:0 0 10px rgba(7,11,9,.85)}
+.kal-cell.pos{border-color:rgba(110,231,183,.38);
+  background:linear-gradient(180deg,rgba(110,231,183,.12),rgba(110,231,183,.025));
+  animation:kal-glow 3.2s ease-in-out infinite alternate}
+.kal-cell.pos .kal-v{color:var(--up)}
+.kal-cell.neg{border-color:rgba(232,135,124,.38);
+  background:linear-gradient(180deg,rgba(232,135,124,.11),rgba(232,135,124,.025))}
+.kal-cell.neg .kal-v{color:var(--dn)}
+.kal-cell.flat .kal-v{color:var(--fg-2);font-weight:500}
+@keyframes kal-glow{
+  from{box-shadow:inset 0 0 14px rgba(110,231,183,.05),0 0 0 rgba(110,231,183,0)}
+  to{box-shadow:inset 0 0 22px rgba(110,231,183,.12),0 0 12px rgba(110,231,183,.10)}
+}
+/* api: tiga lidah api hijau di dasar sel profit, bergoyang pelan.
+   Tinggi api mengikuti besar profit (--api diisi app.js). */
+.kal-fire{position:absolute;left:0;right:0;bottom:0;height:32px;z-index:1;
+  pointer-events:none;opacity:.92;
+  -webkit-mask-image:linear-gradient(0deg,#000 20%,rgba(0,0,0,.5) 60%,transparent 100%);
+          mask-image:linear-gradient(0deg,#000 20%,rgba(0,0,0,.5) 60%,transparent 100%)}
+.kal-fire i{position:absolute;bottom:-11px;width:16px;height:27px;
+  border-radius:50% 50% 42% 42%/62% 62% 38% 38%;
+  background:radial-gradient(closest-side at 50% 80%,
+    rgba(238,255,247,.95) 0%,rgba(110,231,183,.72) 32%,
+    rgba(45,212,167,.30) 62%,transparent 76%);
+  filter:blur(2.4px);transform-origin:50% 100%;
+  transform:scaleY(var(--api,1));
+  animation:kal-api var(--api-t,1.4s) ease-in-out infinite alternate}
+.kal-fire i:nth-child(1){left:16%;animation-delay:-.3s}
+.kal-fire i:nth-child(2){left:43%;width:18px;height:31px;animation-delay:-.75s}
+.kal-fire i:nth-child(3){left:70%;animation-delay:-1.1s}
+@keyframes kal-api{
+  0%{transform:translateY(2px) scale(.86,calc(var(--api,1)*.9));opacity:.55}
+  40%{transform:translateY(-2px) scale(1.02,var(--api,1));opacity:.95}
+  72%{transform:translateX(1px) scale(.94,calc(var(--api,1)*1.08));opacity:.8}
+  100%{transform:translateY(-4px) scale(1.08,calc(var(--api,1)*.82));opacity:.38}
+}
+.kal-kosong{font-family:var(--mono);font-size:11px;color:var(--fg-3);margin:10px 0 0}
+@media(max-width:700px){
+  .kal-grid{gap:3px}
+  .kal-cell,.kal-pad{min-height:52px}
+  .kal-cell{padding:4px 5px;border-radius:6px}
+  .kal-v{right:5px;bottom:4px;font-size:10px}
+  .kal-d{font-size:9px}
+  .kal-sum{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .kal-cell.pos,.kal-fire i{animation:none}
+}
