@@ -2803,3 +2803,5 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
 @media(prefers-reduced-motion:reduce){
   .kal-cell.pos,.kal-fire i{animation:none}
 }
+/* 2 Des — ringkasan bulanan kalender (total trade, WR, hari terbaik/terburuk) */
+.kal-stat{margin:0 0 10px}

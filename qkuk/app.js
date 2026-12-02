@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261202h";
+  var BUILD = "qkuk-bot-20261202i";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -5985,13 +5985,20 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
 
     var thn = parseInt(KAL_BULAN.slice(0, 4), 10);
     var bln = parseInt(KAL_BULAN.slice(5, 7), 10) - 1;
-    var totU = 0, totN = 0, adakah = false, maksU = 0;
+    var totU = 0, totN = 0, totM = 0, totL = 0, adakah = false, maksU = 0;
+    var hariU = [];
     Object.keys(per).forEach(function (k) {
       if (k.slice(0, 7) !== KAL_BULAN) return;
       var r = per[k], u = num(r.usd);
       adakah = true;
       totN += num(r.n) || 0;
-      if (u != null) { totU += u; if (u > maksU) maksU = u; }
+      totM += num(r.m) || 0;
+      totL += num(r.l) || 0;
+      if (u != null) {
+        totU += u;
+        hariU.push({ t: k, usd: u, n: num(r.n) || 0 });
+        if (u > maksU) maksU = u;
+      }
     });
     var sum = el("b", "kal-sum", adakah
       ? (totN ? totN + " trade · " : "") + (totU < 0 ? "\u2212$" : "+$") + Math.abs(totU).toFixed(2)
@@ -6000,6 +6007,38 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     sum.title = KAL_NAMA[bln] + " " + thn + " · total $ bersih dari trade tertutup (WIB)";
     h.appendChild(sum);
     host.appendChild(h);
+
+    /* 2 Des (permintaan user) — RINGKASAN BULANAN: total trade, winrate, dan
+       hari terbaik/terburuk, supaya bulan terpilih bisa dibaca tanpa menghitung
+       kotak satu per satu. Hari tanpa nominal $ tidak ikut lomba terbaik. */
+    if (adakah) {
+      var chipKal = function (label, nilai, cls) {
+        var s = el("span", "bc-chip " + (cls || "mut"));
+        s.appendChild(el("b", null, label));
+        s.appendChild(el("span", null, nilai));
+        return s;
+      };
+      var stat = el("div", "bc-sum kal-stat");
+      stat.appendChild(chipKal("trade", String(totN), "mut"));
+      stat.appendChild(chipKal("winrate",
+        (totN ? (totM / totN * 100).toFixed(1) + "%" : "—")
+        + " · " + totM + "W/" + totL + "L", totM >= totL ? "pos" : "neg"));
+      if (hariU.length) {
+        var urut = hariU.slice().sort(function (a, b) { return a.usd - b.usd; });
+        var jelek = urut[0], bagus = urut[urut.length - 1];
+        var tglPendek = function (k) {
+          var bl = parseInt(k.slice(5, 7), 10) - 1;
+          return parseInt(k.slice(8, 10), 10) + " " + KAL_SINGKAT[bl];
+        };
+        stat.appendChild(chipKal("terbaik",
+          tglPendek(bagus.t) + " +$" + Math.abs(bagus.usd).toFixed(2), "pos"));
+        if (urut.length > 1 && jelek.usd < 0) {
+          stat.appendChild(chipKal("terburuk",
+            tglPendek(jelek.t) + " \u2212$" + Math.abs(jelek.usd).toFixed(2), "neg"));
+        }
+      }
+      host.appendChild(stat);
+    }
 
     var grid = el("div", "kal-grid");
     ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].forEach(function (d) {
