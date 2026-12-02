@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261202j";
+  var BUILD = "qkuk-bot-20261202k";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -6078,7 +6078,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           var rasio = maksU > 0 ? 0.65 + 0.35 * Math.min(1, u / maksU) : 1;
           api.style.setProperty("--api", rasio.toFixed(2));
           api.style.setProperty("--api-t", (2.4 - rasio).toFixed(2) + "s");
-          for (var i = 0; i < 3; i++) api.appendChild(el("i"));
+          for (var i = 0; i < 4; i++) api.appendChild(el("i"));
           c.appendChild(api);
         }
       }
