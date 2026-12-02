@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261202i";
+  var BUILD = "qkuk-bot-20261202j";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -5931,17 +5931,21 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (!host) return;
     host.innerHTML = "";
     var KAL = (B && B.kalender) || [];
-    var per = {};
+    var per = {};                            // kunci = tanggal penuh YYYY-MM-DD
+    var bulanAda = {};
     KAL.forEach(function (r) {
-      var k = String((r && r.t) || "").slice(0, 7);
-      if (/^\d{4}-\d{2}$/.test(k)) per[k] = r;
+      var k = String((r && r.t) || "").slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k)) {
+        per[k] = r;
+        bulanAda[k.slice(0, 7)] = true;
+      }
     });
     var skrg = new Date();
     var bulanNow = skrg.getFullYear() + "-" + _kalDua(skrg.getMonth() + 1);
-    var daftar = Object.keys(per);
+    var daftar = Object.keys(bulanAda);
     if (daftar.indexOf(bulanNow) === -1) daftar.push(bulanNow);
     daftar.sort().reverse();                 // terbaru di atas
-    var adaData = Object.keys(per).sort().reverse();
+    var adaData = Object.keys(bulanAda).sort().reverse();
     if (!KAL_BULAN || daftar.indexOf(KAL_BULAN) === -1) {
       KAL_BULAN = adaData[0] || bulanNow;     // bulan terakhir yang ada isinya
     }
