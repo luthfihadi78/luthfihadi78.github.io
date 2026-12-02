@@ -2783,7 +2783,9 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
     rgba(45,212,167,.26) 46%,transparent 74%);
   filter:blur(6px);animation:kal-bara 2.6s ease-in-out infinite alternate}
 .kal-fire i{position:absolute;bottom:-4px;width:24px;height:42px;
-  border-radius:50% 50% 45% 45%/68% 68% 32% 32%;
+  /* siluet daun api: runcing di atas, gemuk di bawah */
+  clip-path:polygon(50% 0%,66% 10%,78% 28%,86% 50%,80% 74%,64% 91%,
+    50% 100%,36% 91%,20% 74%,14% 50%,22% 28%,34% 10%);
   background:
     radial-gradient(34% 46% at 50% 80%,rgba(255,255,255,.98) 0%,
       rgba(196,255,232,.92) 42%,rgba(167,243,208,.35) 72%,transparent 82%),
