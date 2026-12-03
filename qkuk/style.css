@@ -2743,7 +2743,9 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
   letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--fg-2)}
 .kal-sum.pos{color:var(--up)} .kal-sum.neg{color:var(--dn)}
 .kal-sum.mut{color:var(--fg-3);font-weight:400}
-.kal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.kal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;
+  /* panel opak: partikel latar halaman tidak lagi menembus sel kosong/gap */
+  background:var(--s1);border:1px solid var(--line);border-radius:10px;padding:6px}
 .kal-dow{font-family:var(--mono);font-size:8.5px;letter-spacing:.18em;
   text-transform:uppercase;color:var(--fg-3);text-align:center;padding:0 0 3px}
 .kal-pad{min-height:62px}
