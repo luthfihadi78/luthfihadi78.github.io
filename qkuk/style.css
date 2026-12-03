@@ -2775,7 +2775,7 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
 /* api: lidah-lidah api hijau di dasar sel profit, bergoyang pelan.
    Tinggi api mengikuti besar profit (--api diisi app.js). mix-blend-mode
    screen supaya menyala di atas latar gelap, bukan tenggelam di gradient. */
-.kal-fire{position:absolute;left:0;right:0;bottom:0;height:52px;z-index:1;
+.kal-fire{position:absolute;left:0;right:34%;bottom:0;height:52px;z-index:1;
   pointer-events:none;mix-blend-mode:screen;
   -webkit-mask-image:linear-gradient(0deg,#000 52%,rgba(0,0,0,.85) 80%,transparent 100%);
           mask-image:linear-gradient(0deg,#000 52%,rgba(0,0,0,.85) 80%,transparent 100%)}
@@ -2818,6 +2818,13 @@ body.mode-bot #bot>.sec-h>span.hint,body.mode-bot #bot-analitik>.sec-h>span.hint
   .kal-v{right:5px;bottom:4px;font-size:10px}
   .kal-d{font-size:9px}
   .kal-sum{font-size:11px}
+  /* sel sempit: api diperkecil agar tidak menutupi nominal */
+  .kal-fire{height:34px;right:40%}
+  .kal-fire i{width:15px;height:24px;filter:blur(.6px)}
+  .kal-fire i:nth-child(1){height:20px}
+  .kal-fire i:nth-child(2){height:28px;width:17px}
+  .kal-fire i:nth-child(3){height:23px}
+  .kal-fire i:nth-child(4){display:none}
 }
 @media(prefers-reduced-motion:reduce){
   .kal-cell.pos,.kal-fire i{animation:none}
