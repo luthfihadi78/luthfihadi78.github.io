@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261204f";
+  var BUILD = "qkuk-bot-20261204g";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -341,34 +341,36 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     r.appendChild(stBox);
     r.appendChild(ctl);
   }
-  /* ── 16 Okt — NUANSA PARTIKEL (canvas #nuansa) — pasar jadi "hidup" ──
-      netral = salju berbutir jatuh lembut · long = CRONA PULSA (serpihan
-     cahaya jade/emas berkilau naik, lahir-mati lembut) ·
-     altseason = DENJIRI NEON (rerik pendek lime/cyan diagonal juntai
-     kencang — kesan pasar jalan cepat) ·
-     short = gerimis merah gelap + KILAT HALUS SESEKALI (hujan mendung
-     menjelang badai) · crash = API & BARA MEMENUHI SEMUA SISI, bukan
-     sekadar cahaya · deg = debu amber mengambang.
-     (17 Okt — daun dibusak: user minta desain non-daun; idear "daun long,"
-     daun+angin altseason" diganti CRONA PULSA & DENJIRI NEON.)
-     Ringan: 1 canvas, 1 rAF, tanpa shadowBlur; berhenti saat tab
-     tersembunyi; hormati prefers-reduced-motion (tot mati). Cuma tampilan. */
+  /* ── 4 Des 2026 — NUANSA PARTIKEL v2 (canvas #nuansa, pilihan user) ──
+     • crash     = Red Alert Cockpit + Garis Jatuh Likuidasi (meteor merah jatuh
+                   deras + percikan bara saat menghantam dasar + bara naik +
+                   scanline alert tipis tiap 6–10 detik)
+     • netral    = Zero-G Deep Mist (debu bintang melayang datar horizontal
+                   super pelan tanpa gravitasi)
+     • long      = Emerald Current (aliran garis & cahaya zamrud-emas mengalir
+                   tenang naik ke kanan)
+     • altseason = Cyber-Prism Aurora (pita aurora lime-cyan lembut + hyper-warp
+                   streaks melesat vertikal ke atas + percikan emas)
+     • short/deg = dipertahankan seperti semula.
+     Ringan: 1 canvas, 1 rAF, tanpa shadowBlur; jeda otomatis saat tab
+     tersembunyi; hormati prefers-reduced-motion. */
   var NU = { cv: null, cx: null, W: 0, H: 0, parts: [], mode: null,
              raf: 0, last: 0, sp: null, wind: 0,
-             k: { next: 0, t0: -9, pts: null } };   // k = kilat (short)
+             k: { next: 0, t0: -9, pts: null },     // k = kilat (short)
+             scan: { next: 0, t0: -9 } };           // scan = cockpit sweep (crash)
   var NU_REDUCED = false;
   try { NU_REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
-  var NU_KEDALIM = { snow: 96, driz: 140, bara: 210, api: 5, debu: 32,
-                     pulsa: 46, debuneon: 62 };
+  var NU_KEDALIM = { zerog: 76, current: 44, pulsa: 30, warp: 66, aspark: 22,
+                     driz: 140, liqdrop: 28, bara: 110, api: 4, debu: 32 };
   function nuSprite() {   // 1 sprite api pra-render — murah tiap gambarkan
     if (NU.sp) return NU.sp;
     var s = document.createElement("canvas"); s.width = s.height = 128;
     var g = s.getContext("2d");
     var gr = g.createRadialGradient(64, 64, 3, 64, 64, 63);
-    gr.addColorStop(0, "rgba(255,192,112,1)");
-    gr.addColorStop(.3, "rgba(255,109,94,.6)");
-    gr.addColorStop(.66, "rgba(202,38,52,.15)");
-    gr.addColorStop(1, "rgba(202,38,52,0)");
+    gr.addColorStop(0, "rgba(255,180,104,1)");
+    gr.addColorStop(.3, "rgba(220,38,38,.55)");
+    gr.addColorStop(.68, "rgba(185,28,28,.14)");
+    gr.addColorStop(1, "rgba(185,28,28,0)");
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     NU.sp = s; return s;
   }
@@ -396,48 +398,81 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     });
   }
   function nuSpawn(kind, isi) {   // isi = isi layar saat prefill; kalau tidak, titik lahir di pinggir
-    var r = Math.random, p = { k: kind, ph: r() * 6.283, fs: .8 + r() * 1.4 };
+    var r = Math.random, p = { k: kind, ph: r() * 6.283, fs: .7 + r() * 1.3 };
     function coba(ka) { return ka[(r() * ka.length) | 0]; }
-    if (kind === "snow") {
-      p.x = r() * NU.W; p.y = isi ? r() * NU.H : -8;
-      p.vy = 16 + r() * 26; p.sw = 8 + r() * 18; p.r = .8 + r() * 2.2;
-      p.a = .3 + r() * .5; p.c = r() < .75 ? "224,238,246" : "198,222,244";
-    } else if (kind === "pulsa") {          // LONG: serpihan cahaya berkilau naik
+    if (kind === "zerog") {                 // NETRAL: Zero-G Deep Mist (datar super pelan)
+      var arah = r() < .5 ? 1 : -1;
+      p.x = isi ? r() * NU.W : (arah > 0 ? -8 : NU.W + 8);
+      p.y = r() * NU.H;
+      p.vx = arah * (4 + r() * 11);
+      p.sw = 1.4 + r() * 2.4;
+      p.r = .8 + r() * 1.9;
+      p.a = .20 + r() * .40;
+      p.c = coba(["217,226,221", "156,176,166", "216,200,154"]);
+    } else if (kind === "current") {        // LONG: Emerald Current (garis arus naik-kanan tenang)
+      if (isi) { p.x = r() * NU.W; p.y = r() * NU.H; }
+      else if (r() < .68) { p.x = r() * NU.W; p.y = NU.H + 30 + r() * 40; }
+      else { p.x = -30; p.y = NU.H * (.25 + r() * .75); }
+      p.vx = 30 + r() * 38;
+      p.vy = -(44 + r() * 48);
+      p.ln = 28 + r() * 38;
+      p.w = 1 + r() * 1.1;
+      p.a = .18 + r() * .28;
+      p.c = coba(["16,185,129", "45,212,167", "110,231,183", "216,200,154"]);
+    } else if (kind === "pulsa") {          // LONG: serpihan cahaya jade-emas naik-kanan lembut
       p.x = r() * NU.W; p.y = isi ? r() * NU.H : NU.H + 6;
-      p.vy = -(12 + r() * 26);               // naik pelan dari dasar
-      p.r = 1.1 + r() * 2.3;
-      p.umur = 0; p.ttl = 2.4 + r() * 2.8;   // hidup-mati dgn envelope sin
-      p.c = coba(["#2DD4A7", "#EEB44C", "#A7F3D0", "#E8C97A"]);   // jade & emas
-      p.a = .4 + r() * .45;
-    } else if (kind === "debuneon") {       // ALTSEASON: rerik neon diagonal
-      p.x = r() * (NU.W + 90) - 45; p.y = isi ? r() * NU.H : -18 - r() * 70;
-      p.vx = 30 + r() * 46;                  // miring landai ke kanan
-      p.vy = 200 + r() * 190;                // deras ke bawah
-      p.ln = 9 + r() * 17;
-      p.c = coba(["#B6F36B", "#22D3EE", "#A3E635", "#67E8F9"]);   // lime & cyan
-      p.a = .26 + r() * .38;
-    } else if (kind === "driz") {            // gerimis merah gelap
+      p.vx = 10 + r() * 16;
+      p.vy = -(16 + r() * 26);
+      p.r = 1.0 + r() * 2.0;
+      p.umur = 0; p.ttl = 2.6 + r() * 2.8;
+      p.c = coba(["#2DD4A7", "#6EE7B7", "#D8C89A", "#A7F3D0"]);
+      p.a = .36 + r() * .42;
+    } else if (kind === "warp") {           // ALTSEASON: Hyper-warp streaks melesat vertikal ke atas
+      p.x = r() * NU.W;
+      p.y = isi ? r() * NU.H : NU.H + 20 + r() * 120;
+      p.vy = -(340 + r() * 380);
+      p.ln = 34 + r() * 64;
+      p.w = 1.1 + r() * 1.5;
+      p.a = .24 + r() * .44;
+      p.c = coba(["182,243,107", "34,211,238", "110,231,183", "163,230,53"]);
+    } else if (kind === "aspark") {         // ALTSEASON: percikan emas-lime di sisi melayang cepat naik
+      var tepi = r() < .5 ? r() * .26 : (.74 + r() * .26);
+      p.x = NU.W * (isi ? r() : tepi);
+      p.y = isi ? r() * NU.H : NU.H + 10;
+      p.vx = (r() - .5) * 26;
+      p.vy = -(90 + r() * 130);
+      p.r = 1.2 + r() * 2.1;
+      p.umur = 0; p.ttl = 1.6 + r() * 1.8;
+      p.c = coba(["#F5C45C", "#B6F36B", "#67E8F9"]);
+      p.a = .45 + r() * .45;
+    } else if (kind === "liqdrop") {        // CRASH: garis jatuh likuidasi vertikal cepat dari atas
+      p.x = r() * NU.W;
+      p.y = isi ? r() * NU.H : -30 - r() * 180;
+      p.vy = 340 + r() * 300;
+      p.ln = 30 + r() * 52;
+      p.w = 1.2 + r() * 1.4;
+      p.a = .32 + r() * .46;
+      p.c = coba(["255,77,77", "255,112,72", "239,68,68", "251,146,60"]);
+    } else if (kind === "driz") {           // SHORT: gerimis merah gelap (tetap)
       p.x = r() * (NU.W + 40) - 20; p.y = isi ? r() * NU.H : -14;
       p.vx = -12 - r() * 12; p.vy = 320 + r() * 150;
       p.ln = 9 + r() * 9; p.a = .22 + r() * .26;
-    } else if (kind === "bara") {           // bara api memenuhi sisi
+    } else if (kind === "bara") {           // CRASH: bara api & abu gelap naik dari bawah/sisi
       var e = r();
-      if (e < .58) { p.x = r() * NU.W; p.y = NU.H + 6;
-        p.vy = -(46 + r() * 120); p.vx = (r() - .5) * 44; }
-      else if (e < .88) { var kiri = r() < .5;            // dinding sisi
-        p.x = kiri ? -6 : NU.W + 6; p.y = NU.H * (.2 + r() * .78);
-        p.vx = kiri ? 14 + r() * 40 : -(14 + r() * 40);
-        p.vy = -(30 + r() * 90); }
-      else { p.x = r() * NU.W; p.y = -6;                  // bunga api turun dari atas
-        p.vy = 24 + r() * 40; p.vx = (r() - .5) * 22; }
+      if (e < .68) { p.x = r() * NU.W; p.y = NU.H + 6;
+        p.vy = -(42 + r() * 105); p.vx = (r() - .5) * 42; }
+      else { var kiri = r() < .5;
+        p.x = kiri ? -6 : NU.W + 6; p.y = NU.H * (.3 + r() * .7);
+        p.vx = kiri ? 14 + r() * 34 : -(14 + r() * 34);
+        p.vy = -(28 + r() * 76); }
       if (isi) { p.x = r() * NU.W; p.y = r() * NU.H; }
-      p.c = coba(["255,109,94", "255,148,52", "255,226,90"]);
-      p.r = 1 + r() * 2.1; p.a = .5 + r() * .5;
-    } else if (kind === "api") {            // lidah api besar di akar sisi
+      p.c = coba(["255,77,77", "255,148,52", "255,210,92", "180,55,55"]);
+      p.r = .9 + r() * 2.0; p.a = .42 + r() * .48;
+    } else if (kind === "api") {            // CRASH: pendar lava bawah
       var slot = NU.parts.filter(function (q) { return q.k === "api"; }).length;
-      var s5 = [[.18, 1.0], [.5, 1.0], [.82, 1.0], [-.04, .62], [1.04, .62]];
-      p.x = NU.W * s5[slot % 5][0]; p.y = NU.H * s5[slot % 5][1];
-      p.r = 52 + r() * 48; p.a = .34 + r() * .2;
+      var s4 = [[.14, 1.02], [.38, 1.02], [.62, 1.02], [.86, 1.02]];
+      p.x = NU.W * s4[slot % 4][0]; p.y = NU.H * s4[slot % 4][1];
+      p.r = 60 + r() * 44; p.a = .28 + r() * .16;
     } else {                                // debu amber (deg)
       p.x = r() * NU.W; p.y = r() * NU.H;
       p.vy = 6 + r() * 10; p.sw = 6 + r() * 10; p.r = .6 + r() * 1.4;
@@ -445,14 +480,29 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     }
     NU.parts.push(p);
   }
+  function nuSpawnCrashSparks(x, y) {
+    /* Percikan kecil saat garis likuidasi menghantam dasar layar (dibatasi agar tetap 60fps) */
+    var nSp = 0;
+    for (var j = 0; j < NU.parts.length; j++) if (NU.parts[j].k === "spark") nSp++;
+    if (nSp > 40) return;
+    var r = Math.random, cnt = 2 + (r() < .45 ? 1 : 0);
+    for (var q = 0; q < cnt; q++) {
+      NU.parts.push({
+        k: "spark", x: x, y: y,
+        vx: (r() - .5) * 160, vy: -(75 + r() * 145),
+        r: 1.0 + r() * 1.4, umur: 0, ttl: .42 + r() * .38,
+        c: r() < .55 ? "255,168,92" : "255,88,80", a: .75
+      });
+    }
+  }
   function nuTick(dt, t) {
-    var W = NU.W, H = NU.H, r = Math.random, i, p, x, alive;
-    NU.wind = NU.mode === "altseason"
-      ? 96 + 64 * Math.sin(t * .55) + 120 * Math.max(0, Math.sin(t * 1.9)) : 0;
-    /* 16 Okt — KILAT HALUS (short): sesekali, bukan hujan kilat. Sambaran
-       pertama ~1–3 dtk setelah masuk short biar terlihat, lalu tiap 4–11 dtk.
-       Subjek: garis jagged dari langit (~65% layar) + kedip kabur dua-nadi
-       (0–90ms terang, jeda, 130–240ms susulan) — seperti petang nyata. */
+    var W = NU.W, H = NU.H, r = Math.random, i, p, alive;
+    /* Crash: cockpit alert scanbar tipis tiap 6–10 dtk */
+    if (NU.mode === "crash") {
+      if (!NU.scan.next) NU.scan.next = t + 1.8 + r() * 2.2;
+      if (t >= NU.scan.next) { NU.scan.t0 = t; NU.scan.next = t + 6.5 + r() * 3.5; }
+    } else if (NU.scan.next) { NU.scan.next = 0; NU.scan.t0 = -9; }
+    /* Short: kilat halus sesekali (dipertahankan) */
     var K = NU.k;
     if (NU.mode === "short") {
       if (!K.next) K.next = t + 1.2 + r() * 2;
@@ -471,54 +521,119 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     } else if (K.next) { K.next = 0; K.pts = null; K.t0 = -9; }
     for (i = NU.parts.length - 1; i >= 0; i--) {
       p = NU.parts[i]; alive = true;
-      if (p.k === "snow") {
-        p.x += Math.sin(t * p.fs + p.ph) * p.sw * dt;
+      if (p.k === "zerog") {
+        p.x += p.vx * dt;
+        p.y += Math.sin(t * p.fs * .55 + p.ph) * p.sw * dt;
+        if (p.x < -12) p.x = W + 10;
+        else if (p.x > W + 12) p.x = -10;
+      } else if (p.k === "current") {
+        p.x += (p.vx + Math.sin(t * p.fs + p.ph) * 6) * dt;
         p.y += p.vy * dt;
-        if (p.y > H + 6) { NU.parts[i] = NU.parts[NU.parts.length - 1]; NU.parts.pop(); alive = false; p.k = "snow"; }
+        if (p.y < -p.ln - 16 || p.x > W + p.ln + 20) {
+          NU.parts[i] = NU.parts[NU.parts.length - 1]; NU.parts.pop(); alive = false;
+        }
       } else if (p.k === "pulsa") {
-        p.x += Math.sin(t * p.fs * .9 + p.ph) * 8 * dt;   // goyang pelan
+        p.x += (p.vx + Math.sin(t * p.fs * .8 + p.ph) * 5) * dt;
         p.y += p.vy * dt; p.umur += dt;
-        if (p.umur > p.ttl || p.y < -12) {
+        if (p.umur > p.ttl || p.y < -14 || p.x > W + 14) {
           NU.parts[i] = NU.parts[NU.parts.length - 1]; NU.parts.pop(); alive = false;
         }
-      } else if (p.k === "debuneon") {
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        if (p.y > H + 24 || p.x > W + 70) {
+      } else if (p.k === "warp") {
+        p.y += p.vy * dt;
+        if (p.y < -p.ln - 24) {
           NU.parts[i] = NU.parts[NU.parts.length - 1]; NU.parts.pop(); alive = false;
         }
+      } else if (p.k === "aspark") {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.umur += dt;
+        if (p.umur > p.ttl || p.y < -14) {
+          NU.parts[i] = NU.parts[NU.parts.length - 1]; NU.parts.pop(); alive = false;
+        }
+      } else if (p.k === "liqdrop") {
+        p.y += p.vy * dt;
+        if (p.y > H - 6) {
+          nuSpawnCrashSparks(p.x, H - 3);
+          NU.parts[i] = NU.parts[NU.parts.length - 1]; NU.parts.pop(); alive = false;
+        }
+      } else if (p.k === "spark") {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 380 * dt; p.umur += dt;
+        if (p.umur >= p.ttl || p.y > H + 10) {
+          NU.parts[i] = NU.parts[NU.parts.length - 1]; NU.parts.pop();
+        }
+        continue; // transient: tidak respawn sendiri
       } else if (p.k === "driz") {
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.y > H + 14) { NU.parts[i] = NU.parts[NU.parts.length - 1]; NU.parts.pop(); alive = false; }
       } else if (p.k === "bara") {
-        p.x += (p.vx + (r() - .5) * 60) * dt; p.y += p.vy * dt;
+        p.x += (p.vx + (r() - .5) * 52) * dt; p.y += p.vy * dt;
         if (p.y < -10 || p.y > H + 12 || p.x < -12 || p.x > W + 12) {
           NU.parts[i] = NU.parts[NU.parts.length - 1]; NU.parts.pop(); alive = false;
         }
       } else if (p.k === "api") {
-        /* lidah api: hidup di tempat, naik-turun & menghembus pelan —
-           posisi dasarnya permanen, ukuran & opasitas berkedip */
         p.off = Math.sin(t * p.fs + p.ph);
+      } else {
+        p.x += Math.sin(t * p.fs + p.ph) * p.sw * dt; p.y += p.vy * dt;
+        if (p.y > H + 8) p.y = -6;
       }
       if (alive) continue;
-      // ganti yang mati dgn yang baru — jumlah tiap jenis tetap
       nuSpawn(p.k, false);
     }
   }
-  function nuPaint() {   // draw semua partikel dalam 1 pass
-    var cx = NU.cx, t = performance.now() / 1000;
+  function nuPaint() {   // draw semua partikel dalam 1 pass ringan (tanpa shadowBlur)
+    var cx = NU.cx, W = NU.W, H = NU.H, t = performance.now() / 1000;
+    /* ALTSEASON: 2 pita Cyber-Prism Aurora lembut melayang di belakang warp streaks */
+    if (NU.mode === "altseason") {
+      cx.save(); cx.globalCompositeOperation = "lighter";
+      for (var b = 0; b < 2; b++) {
+        var yBase = H * (b === 0 ? .20 : .78) + Math.sin(t * (.38 + b * .15) + b * 2.1) * 28;
+        var bandH = H * .22;
+        var grA = cx.createLinearGradient(0, yBase - bandH, W, yBase + bandH);
+        if (b === 0) {
+          grA.addColorStop(0, "rgba(34,211,238,0)");
+          grA.addColorStop(.32, "rgba(34,211,238,.055)");
+          grA.addColorStop(.62, "rgba(182,243,107,.055)");
+          grA.addColorStop(1, "rgba(45,212,167,0)");
+        } else {
+          grA.addColorStop(0, "rgba(45,212,167,0)");
+          grA.addColorStop(.35, "rgba(182,243,107,.05)");
+          grA.addColorStop(.68, "rgba(34,211,238,.05)");
+          grA.addColorStop(1, "rgba(34,211,238,0)");
+        }
+        cx.fillStyle = grA;
+        cx.beginPath();
+        cx.moveTo(0, yBase);
+        for (var sx = 0; sx <= W; sx += Math.max(80, Math.round(W / 10))) {
+          var wy = yBase + Math.sin(sx * .0035 + t * (.7 + b * .25) + b) * 32;
+          cx.lineTo(sx, wy);
+        }
+        cx.lineTo(W, yBase + bandH); cx.lineTo(0, yBase + bandH); cx.closePath();
+        cx.fill();
+      }
+      cx.restore();
+    }
     NU.parts.forEach(function (p) {
-      if (p.k === "snow") {
-        cx.fillStyle = "rgba(" + p.c + "," + (p.a * (0.6 + 0.4 * Math.sin(t * p.fs + p.ph))).toFixed(3) + ")";
+      if (p.k === "zerog") {
+        var tw = 0.52 + 0.48 * Math.sin(t * p.fs * .7 + p.ph);
+        cx.fillStyle = "rgba(" + p.c + "," + (p.a * tw).toFixed(3) + ")";
         cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 6.283); cx.fill();
-      } else if (p.k === "pulsa") {
-        /* CRONA PULSA: alpha memuncak di tengah umur (envelope sin) — lahir
-           & mati lembut. Inti titik + salib kilau tipis (garis +) dgn
-           composite lighter supaya bersinar, tanpa shadowBlur (mahal). */
+      } else if (p.k === "current") {
+        /* LONG Emerald Current: jejak arus meluncur halus ke atas-kanan */
+        var mag = Math.hypot(p.vx, p.vy) || 1;
+        var tx = p.x - (p.vx / mag) * p.ln, ty = p.y - (p.vy / mag) * p.ln;
+        var gC = cx.createLinearGradient(tx, ty, p.x, p.y);
+        gC.addColorStop(0, "rgba(" + p.c + ",0)");
+        gC.addColorStop(1, "rgba(" + p.c + "," + p.a.toFixed(3) + ")");
+        cx.save(); cx.globalCompositeOperation = "lighter"; cx.lineCap = "round";
+        cx.strokeStyle = gC; cx.lineWidth = p.w;
+        cx.beginPath(); cx.moveTo(tx, ty); cx.lineTo(p.x, p.y); cx.stroke();
+        cx.fillStyle = "rgba(167,243,208," + Math.min(.7, p.a * 1.6).toFixed(3) + ")";
+        cx.beginPath(); cx.arc(p.x, p.y, p.w * .85, 0, 6.283); cx.fill();
+        cx.restore();
+      } else if (p.k === "pulsa" || p.k === "aspark") {
         var um = Math.min(1, p.umur / p.ttl);
         var env = Math.sin(Math.PI * um);
         cx.save(); cx.globalCompositeOperation = "lighter";
         cx.globalAlpha = p.a * env; cx.fillStyle = p.c;
-        cx.beginPath(); cx.arc(p.x, p.y, p.r * (0.8 + 0.5 * env), 0, 6.283); cx.fill();
+        cx.beginPath(); cx.arc(p.x, p.y, p.r * (0.75 + 0.5 * env), 0, 6.283); cx.fill();
         cx.strokeStyle = p.c; cx.lineWidth = 1;
         var kl = p.r * 2.2 + 2.4 * env;
         cx.beginPath();
@@ -526,17 +641,34 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         cx.moveTo(p.x, p.y - kl); cx.lineTo(p.x, p.y + kl);
         cx.stroke();
         cx.restore(); cx.globalAlpha = 1;
-      } else if (p.k === "debuneon") {
-        /* DENJIRI NEON: satu garis lebar halus (glow) + inti tajam;
-           kemiringan mengikuti vx/vy supaya terlihat miring landai. */
-        var dn = p.ln * (p.vx / p.vy);
+      } else if (p.k === "warp") {
+        /* ALTSEASON Hyper-Warp Streaks: melesat lurus ke atas dengan inti terang */
+        var gW = cx.createLinearGradient(p.x, p.y + p.ln, p.x, p.y);
+        gW.addColorStop(0, "rgba(" + p.c + ",0)");
+        gW.addColorStop(.75, "rgba(" + p.c + "," + (p.a * .65).toFixed(3) + ")");
+        gW.addColorStop(1, "rgba(235,255,220," + Math.min(.92, p.a * 1.45).toFixed(3) + ")");
         cx.save(); cx.globalCompositeOperation = "lighter"; cx.lineCap = "round";
-        cx.strokeStyle = p.c;
-        cx.globalAlpha = p.a * .45; cx.lineWidth = 3;
-        cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x + dn, p.y + p.ln); cx.stroke();
-        cx.globalAlpha = p.a; cx.lineWidth = 1.1;
-        cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x + dn, p.y + p.ln); cx.stroke();
-        cx.restore(); cx.globalAlpha = 1;
+        cx.strokeStyle = gW; cx.lineWidth = p.w;
+        cx.beginPath(); cx.moveTo(p.x, p.y + p.ln); cx.lineTo(p.x, p.y); cx.stroke();
+        cx.restore();
+      } else if (p.k === "liqdrop") {
+        /* CRASH Liquidation Cascade: meteor merah-oranye jatuh deras dari atas */
+        var gL = cx.createLinearGradient(p.x, p.y - p.ln, p.x, p.y);
+        gL.addColorStop(0, "rgba(" + p.c + ",0)");
+        gL.addColorStop(.72, "rgba(" + p.c + "," + (p.a * .75).toFixed(3) + ")");
+        gL.addColorStop(1, "rgba(255,224,194," + Math.min(.95, p.a * 1.5).toFixed(3) + ")");
+        cx.save(); cx.globalCompositeOperation = "lighter"; cx.lineCap = "round";
+        cx.strokeStyle = gL; cx.lineWidth = p.w;
+        cx.beginPath(); cx.moveTo(p.x, p.y - p.ln); cx.lineTo(p.x, p.y); cx.stroke();
+        cx.fillStyle = "rgba(255,220,190," + Math.min(.9, p.a * 1.4).toFixed(3) + ")";
+        cx.beginPath(); cx.arc(p.x, p.y, p.w * .85, 0, 6.283); cx.fill();
+        cx.restore();
+      } else if (p.k === "spark") {
+        var spLife = Math.max(0, 1 - p.umur / p.ttl);
+        cx.save(); cx.globalCompositeOperation = "lighter";
+        cx.fillStyle = "rgba(" + p.c + "," + (p.a * spLife).toFixed(3) + ")";
+        cx.beginPath(); cx.arc(p.x, p.y, p.r * spLife, 0, 6.283); cx.fill();
+        cx.restore();
       } else if (p.k === "driz") {
         cx.strokeStyle = "rgba(190,74,66," + p.a.toFixed(3) + ")";
         cx.lineWidth = 1;
@@ -549,9 +681,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         cx.restore();
       } else if (p.k === "api") {
         var sp = nuSprite();
-        var sz = p.r * (1 + .09 * (p.off || 0)), dy = (p.off || 0) * 14;
+        var sz = p.r * (1 + .09 * (p.off || 0)), dy = (p.off || 0) * 12;
         cx.save(); cx.globalCompositeOperation = "lighter";
-        cx.globalAlpha = Math.max(.12, p.a * (0.75 + .25 * (p.off || 0)));
+        cx.globalAlpha = Math.max(.10, p.a * (0.75 + .25 * (p.off || 0)));
         cx.drawImage(sp, p.x - sz, p.y - sz + dy, sz * 2, sz * 2);
         cx.restore(); cx.globalAlpha = 1;
       } else {
@@ -559,8 +691,24 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 6.283); cx.fill();
       }
     });
-    /* kilat halus (short): ambient kabur + garis inti — digambar PALING AKHIR
-       biar di atas gerimis; hilang sendiri dalam setengah detik */
+    /* CRASH: garis sapuan alert kokpit tipis menyapu turun tiap 6–10 dtk */
+    if (NU.mode === "crash") {
+      var sAge = t - NU.scan.t0;
+      if (sAge >= 0 && sAge < 1.15) {
+        var prog = sAge / 1.15;
+        var sy = prog * (H + 60) - 30;
+        var sAlpha = Math.sin(Math.PI * prog);
+        var gS = cx.createLinearGradient(0, sy - 22, 0, sy + 22);
+        gS.addColorStop(0, "rgba(255,68,68,0)");
+        gS.addColorStop(.5, "rgba(255,77,77," + (sAlpha * .11).toFixed(3) + ")");
+        gS.addColorStop(1, "rgba(255,68,68,0)");
+        cx.fillStyle = gS;
+        cx.fillRect(0, sy - 22, W, 44);
+        cx.fillStyle = "rgba(255,140,120," + (sAlpha * .22).toFixed(3) + ")";
+        cx.fillRect(0, sy, W, 1.5);
+      }
+    }
+    /* kilat halus (short): ambient kabur + garis inti */
     var K = NU.k, age = t - K.t0;
     if (K.pts && age >= 0 && age < .5) {
       var env = age < .09 ? 1 - age / .09
@@ -603,19 +751,21 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (mode === NU.mode) return;
     NU.mode = mode || null;
     NU.parts.length = 0; NU.wind = 0;
-    NU.k.next = 0; NU.k.pts = null; NU.k.t0 = -9;   // reset kilat saat ganti mode
+    NU.k.next = 0; NU.k.pts = null; NU.k.t0 = -9;
+    NU.scan.next = 0; NU.scan.t0 = -9;
     if (!NU.mode) { if (NU.cv) NU.cv.style.display = "none"; return; }
     nuInit();
     NU.cv.style.display = "block";
     var m = NU.mode;
-    var jenis = m === "netral" ? ["snow"] : m === "long" ? ["pulsa"] :
-                m === "altseason" ? ["debuneon"] : m === "short" ? ["driz"] :
-                m === "crash" ? ["bara", "api"] : ["debu"];
+    var jenis = m === "netral" ? ["zerog"]
+              : m === "long" ? ["current", "pulsa"]
+              : m === "altseason" ? ["warp", "aspark"]
+              : m === "short" ? ["driz"]
+              : m === "crash" ? ["liqdrop", "bara", "api"]
+              : ["debu"];
     jenis.forEach(function (k) {
       var c = NU_KEDALIM[k] || 24;
-      // prefill separuh dgn posisi menyebar biar layar langsung penuh;
-      // sisanya lahir di pinggir pelan-pelan — animasi mulai penuh, tak kosong dulu
-      var pre = k === "api" ? c : Math.round(c * .55);
+      var pre = k === "api" || k === "zerog" ? c : Math.round(c * .65);
       for (var q = 0; q < pre; q++) nuSpawn(k, true);
     });
     if (!NU.raf && !document.hidden && NU.cx) { NU.last = 0; NU.raf = requestAnimationFrame(nuLoop); }
