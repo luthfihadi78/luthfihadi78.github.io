@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261204h";
+  var BUILD = "qkuk-bot-20261205a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -6144,12 +6144,14 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     ], kunci.map(function (k) { return { endpoint: k, n: per[k] }; }), "—");
   }
 
-  /* 2 Des (permintaan user) — KALENDER PROFIT HARIAN FUTURES.
+  /* 5 Des (permintaan user) — REDESIGN KALENDER PROFIT HARIAN FUTURES.
      Sumber: DATA.bot.kalender (server menghitung tanggal WIB → total $ bersih
-     dari trade tertutup). Hijau = untung, merah = rugi, dan sel profit diberi
-     api yang menyala. Bulan yang dipilih disimpan di KAL_BULAN supaya tidak
-     kembali ke bulan terakhir tiap data.json disegarkan (tiap menit). */
+     dari trade tertutup). Kotak hijau = profit (tanggal + $), kotak merah = rugi
+     (tanggal + minus $), bebas animasi api, plus animasi transisi & KPI modern. */
   var KAL_BULAN = null;
+  var KAL_DIR = "";        /* "prev" | "next" | "" arah transisi ganti bulan */
+  var KAL_ANIM_KEY = "";   /* cegah kedip re-animasi tiap refresh data 60 dtk */
+  var _KAL_LAST_TOT = null;
   var RW_FILTER = "all";   /* "all" | "pos" | "neg" */
   var RW_Q = "";
   var RW_TGL = "";         /* YYYY-MM-DD opsional saat klik sel kalender */
@@ -6195,6 +6197,28 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var c1 = document.createElementNS(ns, "circle");
     c1.setAttribute("cx", "18.2"); c1.setAttribute("cy", "12"); c1.setAttribute("r", ".9"); c1.setAttribute("fill", "currentColor");
     s.appendChild(p1); s.appendChild(r1); s.appendChild(c1);
+    return s;
+  }
+  function _kalSvg() {
+    var ns = "http://www.w3.org/2000/svg";
+    var s = document.createElementNS(ns, "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("fill", "none");
+    s.setAttribute("stroke", "currentColor");
+    s.setAttribute("stroke-width", "1.9");
+    s.setAttribute("stroke-linecap", "round");
+    s.setAttribute("stroke-linejoin", "round");
+    var r = document.createElementNS(ns, "rect");
+    r.setAttribute("x", "3"); r.setAttribute("y", "4"); r.setAttribute("width", "18"); r.setAttribute("height", "17"); r.setAttribute("rx", "2.5");
+    var l1 = document.createElementNS(ns, "line");
+    l1.setAttribute("x1", "16"); l1.setAttribute("y1", "2"); l1.setAttribute("x2", "16"); l1.setAttribute("y2", "6");
+    var l2 = document.createElementNS(ns, "line");
+    l2.setAttribute("x1", "8"); l2.setAttribute("y1", "2"); l2.setAttribute("x2", "8"); l2.setAttribute("y2", "6");
+    var l3 = document.createElementNS(ns, "line");
+    l3.setAttribute("x1", "3"); l3.setAttribute("y1", "10"); l3.setAttribute("x2", "21"); l3.setAttribute("y2", "10");
+    var p = document.createElementNS(ns, "path");
+    p.setAttribute("d", "M8 15l2.5 2.5L16 13");
+    s.appendChild(r); s.appendChild(l1); s.appendChild(l2); s.appendChild(l3); s.appendChild(p);
     return s;
   }
 
@@ -6385,8 +6409,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         bulanAda[k.slice(0, 7)] = true;
       }
     });
-    var skrg = new Date();
-    var bulanNow = skrg.getFullYear() + "-" + _kalDua(skrg.getMonth() + 1);
+    var hariIniWib = _wibTodayIso();
+    var bulanNow = hariIniWib.slice(0, 7);
     var daftar = Object.keys(bulanAda);
     if (daftar.indexOf(bulanNow) === -1) daftar.push(bulanNow);
     daftar.sort().reverse();                 // terbaru di atas
@@ -6395,9 +6419,55 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       KAL_BULAN = adaData[0] || bulanNow;     // bulan terakhir yang ada isinya
     }
 
-    var h = el("div", "kal-head");
-    h.appendChild(el("span", "kal-cap", "kalender profit harian · futures"));
+    var thn = parseInt(KAL_BULAN.slice(0, 4), 10);
+    var bln = parseInt(KAL_BULAN.slice(5, 7), 10) - 1;
+    var totU = 0, totN = 0, totM = 0, totL = 0, adakah = false;
+    var maksAbs = 0, nHariPos = 0, nHariNeg = 0;
+    var hariU = [];
+    Object.keys(per).forEach(function (k) {
+      if (k.slice(0, 7) !== KAL_BULAN) return;
+      var r = per[k], u = num(r.usd);
+      adakah = true;
+      totN += num(r.n) || 0;
+      totM += num(r.m) || 0;
+      totL += num(r.l) || 0;
+      if (u != null) {
+        totU += u;
+        if (u > 0) nHariPos++;
+        else if (u < 0) nHariNeg++;
+        if (Math.abs(u) > maksAbs) maksAbs = Math.abs(u);
+        hariU.push({ t: k, usd: u, n: num(r.n) || 0 });
+      }
+    });
 
+    var animKey = KAL_BULAN + "|" + totN + "|" + totU.toFixed(2);
+    var doAnim = (animKey !== KAL_ANIM_KEY);
+    KAL_ANIM_KEY = animKey;
+    var kalDir = KAL_DIR;
+    KAL_DIR = "";
+
+    var fmtUsd = function (v) {
+      return (v > 0 ? "+$" : v < 0 ? "\u2212$" : "$") + Math.abs(v).toFixed(2);
+    };
+    var tglPendek = function (k) {
+      var b = parseInt(k.slice(5, 7), 10) - 1;
+      return parseInt(k.slice(8, 10), 10) + " " + KAL_SINGKAT[b];
+    };
+    var heroCls = adakah ? (totU > 0 ? "pos" : totU < 0 ? "neg" : "mut") : "mut";
+
+    /* 1. Header Terintegrasi (Judul · Navigasi Bulan · Net Profit Bulan Ini) */
+    var top = el("div", "kal-top");
+    var tWrap = el("div", "kal-title-wrap");
+    var ico = el("div", "kal-ico " + (adakah ? (totU > 0 ? "is-pos" : totU < 0 ? "is-neg" : "is-flat") : ""));
+    ico.appendChild(_kalSvg());
+    tWrap.appendChild(ico);
+    var titles = el("div", "kal-titles");
+    titles.appendChild(el("div", "kal-title", "Kalender Profit Harian"));
+    titles.appendChild(el("div", "kal-subtag", "FUTURES \u00b7 WIB \u00b7 " + KAL_NAMA[bln].toUpperCase() + " " + thn));
+    tWrap.appendChild(titles);
+    top.appendChild(tWrap);
+
+    var ctrl = el("div", "kal-controls");
     var nav = el("div", "kal-nav");
     var idx = Math.max(0, daftar.indexOf(KAL_BULAN));
     var tombol = function (aksi, label, teks) {
@@ -6409,6 +6479,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       b.addEventListener("click", function () {
         var i = daftar.indexOf(KAL_BULAN) + (aksi === "mundur" ? 1 : -1);
         if (i < 0 || i >= daftar.length) return;
+        KAL_DIR = aksi === "mundur" ? "prev" : "next";
         KAL_BULAN = daftar[i];
         botKalender(B);
       });
@@ -6425,108 +6496,179 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       sel.appendChild(op);
     });
     sel.addEventListener("change", function () {
+      KAL_DIR = this.value < KAL_BULAN ? "prev" : "next";
       KAL_BULAN = this.value;
       botKalender(B);
     });
     nav.appendChild(sel);
     nav.appendChild(tombol("maju", "bulan berikutnya", "\u203a"));
-    h.appendChild(nav);
+    ctrl.appendChild(nav);
 
-    var thn = parseInt(KAL_BULAN.slice(0, 4), 10);
-    var bln = parseInt(KAL_BULAN.slice(5, 7), 10) - 1;
-    var totU = 0, totN = 0, totM = 0, totL = 0, adakah = false, maksU = 0;
-    var hariU = [];
-    Object.keys(per).forEach(function (k) {
-      if (k.slice(0, 7) !== KAL_BULAN) return;
-      var r = per[k], u = num(r.usd);
-      adakah = true;
-      totN += num(r.n) || 0;
-      totM += num(r.m) || 0;
-      totL += num(r.l) || 0;
-      if (u != null) {
-        totU += u;
-        hariU.push({ t: k, usd: u, n: num(r.n) || 0 });
-        if (u > maksU) maksU = u;
-      }
-    });
-    var sum = el("b", "kal-sum", adakah
-      ? (totN ? totN + " trade · " : "") + (totU < 0 ? "\u2212$" : "+$") + Math.abs(totU).toFixed(2)
-      : "belum ada trade");
-    sum.className = "kal-sum " + (adakah ? (totU < 0 ? "neg" : totU > 0 ? "pos" : "mut") : "mut");
-    sum.title = KAL_NAMA[bln] + " " + thn + " · total $ bersih dari trade tertutup (WIB)";
-    h.appendChild(sum);
-    host.appendChild(h);
-
-    /* 2 Des (permintaan user) — RINGKASAN BULANAN: total trade, winrate, dan
-       hari terbaik/terburuk, supaya bulan terpilih bisa dibaca tanpa menghitung
-       kotak satu per satu. Hari tanpa nominal $ tidak ikut lomba terbaik. */
-    if (adakah) {
-      var chipKal = function (label, nilai, cls) {
-        var s = el("span", "bc-chip " + (cls || "mut"));
-        s.appendChild(el("b", null, label));
-        s.appendChild(el("span", null, nilai));
-        return s;
-      };
-      var stat = el("div", "bc-sum kal-stat");
-      stat.appendChild(chipKal("trade", String(totN), "mut"));
-      stat.appendChild(chipKal("winrate",
-        (totN ? (totM / totN * 100).toFixed(1) + "%" : "—")
-        + " · " + totM + "W/" + totL + "L", totM >= totL ? "pos" : "neg"));
-      if (hariU.length) {
-        var urut = hariU.slice().sort(function (a, b) { return a.usd - b.usd; });
-        var jelek = urut[0], bagus = urut[urut.length - 1];
-        var tglPendek = function (k) {
-          var bl = parseInt(k.slice(5, 7), 10) - 1;
-          return parseInt(k.slice(8, 10), 10) + " " + KAL_SINGKAT[bl];
-        };
-        stat.appendChild(chipKal("terbaik",
-          tglPendek(bagus.t) + " +$" + Math.abs(bagus.usd).toFixed(2), "pos"));
-        if (urut.length > 1 && jelek.usd < 0) {
-          stat.appendChild(chipKal("terburuk",
-            tglPendek(jelek.t) + " \u2212$" + Math.abs(jelek.usd).toFixed(2), "neg"));
-        }
-      }
-      host.appendChild(stat);
+    if (KAL_BULAN !== bulanNow && daftar.indexOf(bulanNow) !== -1) {
+      var btnNow = el("button", "kal-now-btn", "Bulan ini");
+      btnNow.type = "button";
+      btnNow.addEventListener("click", function () {
+        KAL_DIR = bulanNow < KAL_BULAN ? "prev" : "next";
+        KAL_BULAN = bulanNow;
+        botKalender(B);
+      });
+      ctrl.appendChild(btnNow);
     }
 
-    var grid = el("div", "kal-grid");
-    ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].forEach(function (d) {
-      grid.appendChild(el("div", "kal-dow", d));
+    var hero = el("div", "kal-hero " + heroCls);
+    hero.title = KAL_NAMA[bln] + " " + thn + " \u00b7 total $ bersih dari trade tertutup (WIB)";
+    hero.appendChild(el("span", "kal-hero-lbl", "Net PnL"));
+    var heroVal = el("b", "kal-hero-val", adakah ? fmtUsd(totU) : "Belum ada");
+    hero.appendChild(heroVal);
+    if (adakah && doAnim) {
+      var fromTot = _KAL_LAST_TOT != null ? _KAL_LAST_TOT : 0;
+      _animVal(heroVal, fromTot, totU, fmtUsd);
+    }
+    _KAL_LAST_TOT = adakah ? totU : null;
+    ctrl.appendChild(hero);
+    top.appendChild(ctrl);
+    host.appendChild(top);
+
+    /* 2. Ringkasan 4 Bento KPI Bulan Terpilih */
+    var kpis = el("div", "kal-kpis");
+    var mkKpi = function (urut, label, val, sub, cls, barRatio) {
+      var box = el("div", "kal-kpi " + (cls || ""));
+      box.style.setProperty("--kd", String(urut));
+      box.appendChild(el("span", "kal-kl", label));
+      box.appendChild(el("b", "kal-kv " + (cls || ""), val));
+      if (sub) box.appendChild(el("span", "kal-ks", sub));
+      if (barRatio != null) {
+        var bar = el("div", "kal-wlbar");
+        var wEl = el("i", "w");
+        var lEl = el("i", "l");
+        var wp = Math.max(0, Math.min(100, barRatio * 100));
+        var lp = 100 - wp;
+        if (doAnim) {
+          wEl.style.width = "0%";
+          lEl.style.width = "0%";
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              wEl.style.width = wp.toFixed(1) + "%";
+              lEl.style.width = lp.toFixed(1) + "%";
+            });
+          });
+        } else {
+          wEl.style.width = wp.toFixed(1) + "%";
+          lEl.style.width = lp.toFixed(1) + "%";
+        }
+        bar.appendChild(wEl);
+        bar.appendChild(lEl);
+        box.appendChild(bar);
+      }
+      kpis.appendChild(box);
+    };
+
+    var wrPct = totN ? (totM / totN * 100) : null;
+    mkKpi(0, "Total Trade", adakah ? String(totN) : "0",
+      adakah ? (nHariPos + " hari hijau \u00b7 " + nHariNeg + " hari merah") : "Belum ada trade",
+      adakah ? (totU >= 0 ? "gold" : "neg") : "mut");
+    mkKpi(1, "Winrate Bulanan", wrPct != null ? wrPct.toFixed(1) + "%" : "\u2014",
+      adakah ? (totM + "W / " + totL + "L") : "Menunggu trade",
+      wrPct != null ? (totM >= totL ? "pos" : "neg") : "mut",
+      totN ? (totM / totN) : null);
+
+    var urut = hariU.slice().sort(function (a, b) { return a.usd - b.usd; });
+    var jelek = urut.length ? urut[0] : null;
+    var bagus = urut.length ? urut[urut.length - 1] : null;
+    if (bagus && bagus.usd > 0) {
+      mkKpi(2, "Hari Terbaik", "+$" + Math.abs(bagus.usd).toFixed(2),
+        tglPendek(bagus.t) + " \u00b7 " + bagus.n + " trade", "pos");
+    } else if (bagus) {
+      mkKpi(2, "Hari Terbaik", fmtUsd(bagus.usd),
+        tglPendek(bagus.t) + " \u00b7 " + bagus.n + " trade", "mut");
+    } else {
+      mkKpi(2, "Hari Terbaik", "\u2014", "Belum ada hari profit", "mut");
+    }
+    if (jelek && jelek.usd < 0) {
+      mkKpi(3, "Hari Terburuk", "\u2212$" + Math.abs(jelek.usd).toFixed(2),
+        tglPendek(jelek.t) + " \u00b7 " + jelek.n + " trade", "neg");
+    } else if (adakah && nHariPos > 0) {
+      mkKpi(3, "Hari Terburuk", "Nol minus",
+        "100% hari profit bulan ini", "pos");
+    } else {
+      mkKpi(3, "Hari Terburuk", "\u2014", "Belum ada data", "mut");
+    }
+    host.appendChild(kpis);
+
+    /* 3. Grid Kalender 7 Kolom (Kotak Hijau Profit · Kotak Merah Rugi) */
+    var gridCls = "kal-grid " + (doAnim ? "kal-anim" : "kal-static")
+      + (kalDir ? " dir-" + kalDir : "");
+    var grid = el("div", gridCls);
+    ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].forEach(function (d, di) {
+      grid.appendChild(el("div", "kal-dow" + (di >= 5 ? " wknd" : ""), d));
     });
     var awal = new Date(thn, bln, 1).getDay();            // 0 = Minggu
     var geser = (awal + 6) % 7;                            // Senin = kolom 0
     var jmlHari = new Date(thn, bln + 1, 0).getDate();
-    var hariIniWib = _wibTodayIso();
-    var nHariPos = 0, nHariNeg = 0;
     for (var g = 0; g < geser; g++) grid.appendChild(el("div", "kal-pad"));
     for (var d = 1; d <= jmlHari; d++) {
       var tgl = KAL_BULAN + "-" + _kalDua(d);
       var r = per[tgl];
+      var isToday = (tgl === hariIniWib);
       var c = el("div", "kal-cell");
       c.style.setProperty("--ki", String(d - 1));
-      if (tgl === hariIniWib) c.className += " kal-today";
+      if (isToday) c.className += " kal-today";
       if (RW_TGL && tgl === RW_TGL) c.className += " kal-sel";
-      c.appendChild(el("span", "kal-d", String(d)));
+
+      var crow = el("div", "kal-crow");
+      var dwrap = el("span", "kal-dwrap");
+      dwrap.appendChild(el("span", "kal-d", String(d)));
+      if (isToday) {
+        var tdot = el("i", "kal-tdot");
+        tdot.title = "Hari ini (WIB)";
+        tdot.setAttribute("aria-hidden", "true");
+        dwrap.appendChild(tdot);
+      }
+      crow.appendChild(dwrap);
+
       if (!r) {
         c.className += " kosong";
+        c.appendChild(crow);
       } else {
         var u = num(r.usd);
         var rv = num(r.r);
-        if (u > 0) nHariPos++;
-        else if (u < 0) nHariNeg++;
-        c.className += u == null ? " flat" : u > 0 ? " pos" : u < 0 ? " neg" : " flat";
-        var subT = (num(r.n) || 0) + "t" + (rv == null ? "" : " \u00b7 " + (rv > 0 ? "+" : "") + rv.toFixed(1) + "R");
-        c.appendChild(el("span", "kal-sub", subT));
-        c.appendChild(el("span", "kal-v", u == null
-          ? "\u2014"
-          : (u > 0 ? "+$" : u < 0 ? "\u2212$" : "$") + Math.abs(u).toFixed(2)));
+        var nTrade = num(r.n) || 0;
+        var stCls = u == null ? " flat" : u > 0 ? " pos" : u < 0 ? " neg" : " flat";
+        c.className += " aktif" + stCls;
+
+        var mag = (u != null && maksAbs > 0)
+          ? Math.max(0.20, Math.min(1, Math.abs(u) / maksAbs))
+          : 0.25;
+        var tint = (u != null && maksAbs > 0)
+          ? (0.14 + 0.16 * Math.min(1, Math.abs(u) / maksAbs))
+          : 0.14;
+        c.style.setProperty("--mag", mag.toFixed(3));
+        c.style.setProperty("--tint", tint.toFixed(3));
+
+        crow.appendChild(el("span", "kal-meta", nTrade + "t"));
+        c.appendChild(crow);
+
+        c.appendChild(el("div", "kal-v", u == null ? "\u2014" : fmtUsd(u)));
+
+        var foot = el("div", "kal-foot");
+        var rLbl = rv != null
+          ? (rv > 0 ? "+" : "") + rv.toFixed(1) + "R"
+          : (r.wr != null ? "WR " + r.wr + "%" : " ");
+        foot.appendChild(el("span", "kal-r", rLbl));
+        var bar = el("span", "kal-bar");
+        bar.setAttribute("aria-hidden", "true");
+        bar.appendChild(el("i"));
+        foot.appendChild(bar);
+        c.appendChild(foot);
+
         c.title = d + " " + KAL_SINGKAT[bln] + " " + thn
-          + " \u00b7 " + (num(r.n) || 0) + " trade (" + (num(r.m) || 0) + "W/" + (num(r.l) || 0) + "L)"
+          + " \u00b7 " + nTrade + " trade (" + (num(r.m) || 0) + "W/" + (num(r.l) || 0) + "L)"
           + (r.wr == null ? "" : " \u00b7 WR " + r.wr + "%")
-          + " \u00b7 " + (u == null ? "$ tak terhitung" : (u < 0 ? "\u2212$" : "+$") + Math.abs(u).toFixed(2))
+          + " \u00b7 " + (u == null ? "$ tak terhitung" : fmtUsd(u))
           + " \u00b7 klik untuk filter tabel riwayat";
         c.setAttribute("role", "button");
         c.setAttribute("tabindex", "0");
+        c.setAttribute("aria-pressed", RW_TGL === tgl ? "true" : "false");
         (function (tglPilih) {
           var toggleTgl = function () {
             RW_TGL = (RW_TGL === tglPilih) ? "" : tglPilih;
@@ -6539,21 +6681,37 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggleTgl(); }
           });
         })(tgl);
-        if (u > 0) {
-          /* api menyala di hari profit; tinggi api mengikuti besar profit
-             relatif terhadap hari terbaik bulan itu. */
-          var api = el("span", "kal-fire");
-          api.setAttribute("aria-hidden", "true");
-          var rasio = maksU > 0 ? 0.65 + 0.35 * Math.min(1, u / maksU) : 1;
-          api.style.setProperty("--api", rasio.toFixed(2));
-          api.style.setProperty("--api-t", (2.4 - rasio).toFixed(2) + "s");
-          for (var i = 0; i < 4; i++) api.appendChild(el("i"));
-          c.appendChild(api);
-        }
       }
       grid.appendChild(c);
     }
     host.appendChild(grid);
+
+    /* 4. Banner Filter Tanggal Terpilih (bila user klik kotak tanggal) */
+    if (RW_TGL && RW_TGL.slice(0, 7) === KAL_BULAN && per[RW_TGL]) {
+      var rp = per[RW_TGL];
+      var ru = num(rp.usd);
+      var rrv = num(rp.r);
+      var selBar = el("div", "kal-selbar");
+      var info = el("span");
+      info.appendChild(document.createTextNode("Filter aktif: "));
+      info.appendChild(el("b", null, tglPendek(RW_TGL) + " " + thn));
+      info.appendChild(document.createTextNode(
+        " \u00b7 " + (num(rp.n) || 0) + " trade (" + (num(rp.m) || 0) + "W/" + (num(rp.l) || 0) + "L)"
+        + (ru == null ? "" : " \u00b7 " + fmtUsd(ru))
+        + (rrv == null ? "" : " (" + (rrv > 0 ? "+" : "") + rrv.toFixed(1) + "R)")
+      ));
+      selBar.appendChild(info);
+      var rst = el("button", null, "\u00d7 Tampilkan semua");
+      rst.type = "button";
+      rst.addEventListener("click", function () {
+        RW_TGL = "";
+        botCard();
+      });
+      selBar.appendChild(rst);
+      host.appendChild(selBar);
+    }
+
+    /* 5. Legenda */
     var leg = el("div", "kal-legend");
     var addLeg = function (cls, teks) {
       var s = el("span");
@@ -6561,10 +6719,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       s.appendChild(document.createTextNode(teks));
       leg.appendChild(s);
     };
-    addLeg("lg-p", "Hari profit (" + nHariPos + ")");
-    addLeg("lg-n", "Hari minus (" + nHariNeg + ")");
+    addLeg("lg-p", "Profit (" + nHariPos + " hari)");
+    addLeg("lg-n", "Minus (" + nHariNeg + " hari)");
     addLeg("lg-t", "Hari ini (WIB)");
-    leg.appendChild(el("span", null, "Klik kotak tanggal untuk memfilter daftar trade di bawah"));
+    leg.appendChild(el("span", "kal-legend-tip", "Klik tanggal untuk filter tabel riwayat di bawah"));
     host.appendChild(leg);
     if (!adakah) {
       host.appendChild(el("p", "kal-kosong",
@@ -9940,6 +10098,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         botEquity((((B.riset || {}).equity_r) || []).map(function (r) {
           return { t: String(r.t || "").slice(5, 10), kum: r.kum_r, usd: r.r, n: 1 };
         }), { host: "#bot-eqr", val: "#bot-eqr-val", unit: "R", gid: "boteqr" });
+        KAL_ANIM_KEY = ""; KAL_DIR = ""; _KAL_LAST_TOT = null;
         botKalender(B);
       });
     }
