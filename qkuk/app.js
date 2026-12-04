@@ -9570,10 +9570,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     modeTerapkan(m);
     if (gulir) window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  var _MODE_CUR = "dash";
   function _modeFromHash() {
     var h = String(location.hash || "").toLowerCase();
+    if (h === "#riwayat" || h === "#pnl" || h.indexOf("#pnl-") === 0
+        || h === "#bot-kalender" || h === "#bot-riwayat" || h === "#bot-eqv"
+        || h === "#bot-eq" || h === "#bot-eqr" || h === "#bot-risiko") return "pnl";
     if (h === "#bot" || h.indexOf("#bot-") === 0) return "bot";
-    if (h === "#riwayat" || h === "#pnl" || h.indexOf("#pnl-") === 0) return "pnl";
     return null;
   }
   (function modeAwal() {
@@ -9581,11 +9584,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     try { m = localStorage.getItem(MODE_KEY) || "dash"; } catch (e) { m = "dash"; }
     var hm = _modeFromHash();
     if (hm) m = hm;
+    _MODE_CUR = m;
     modeTerapkan(m);
     window.addEventListener("resize", function () { requestAnimationFrame(_modeIndUpdate); });
     Array.prototype.forEach.call(document.querySelectorAll("#mode-tabs .mt"), function (b) {
       b.addEventListener("click", function () {
         var pilih = b.getAttribute("data-mode");
+        _MODE_CUR = pilih;
         try {
           if (pilih === "bot") history.replaceState(null, "", "#bot");
           else if (pilih === "pnl") history.replaceState(null, "", "#riwayat");
@@ -9596,8 +9601,14 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     });
     window.addEventListener("hashchange", function () {
       var hm2 = _modeFromHash();
-      if (hm2) modePilih(hm2, true);
-      else if (!location.hash) modePilih("dash", true);
+      if (hm2) {
+        var ganti = hm2 !== _MODE_CUR;
+        _MODE_CUR = hm2;
+        modePilih(hm2, ganti && (location.hash === "#bot" || location.hash === "#riwayat" || location.hash === "#pnl"));
+      } else if (!location.hash) {
+        _MODE_CUR = "dash";
+        modePilih("dash", true);
+      }
     });
     /* tautan 🤖 di header + pil harness langsung membuka tab bot */
     ["#bot-link", "#harness-top"].forEach(function (sel) {
@@ -9605,6 +9616,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (!a) return;
       a.addEventListener("click", function (ev) {
         ev.preventDefault();
+        _MODE_CUR = "bot";
         try { history.replaceState(null, "", "#bot"); } catch (e) { /* file:// */ }
         modePilih("bot", true);
       });
@@ -9614,6 +9626,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (toPnl) {
       toPnl.addEventListener("click", function (ev) {
         ev.preventDefault();
+        _MODE_CUR = "pnl";
         try { history.replaceState(null, "", "#riwayat"); } catch (e) { /* file:// */ }
         modePilih("pnl", true);
       });
