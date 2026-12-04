@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261204a";
+  var BUILD = "qkuk-bot-20261204b";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -5926,11 +5926,227 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      api yang menyala. Bulan yang dipilih disimpan di KAL_BULAN supaya tidak
      kembali ke bulan terakhir tiap data.json disegarkan (tiap menit). */
   var KAL_BULAN = null;
+  var RW_FILTER = "all";   /* "all" | "pos" | "neg" */
+  var RW_Q = "";
+  var RW_TGL = "";         /* YYYY-MM-DD opsional saat klik sel kalender */
+  var _WALLET_LAST_VAL = null;
   var KAL_NAMA = ["Januari", "Februari", "Maret", "April", "Mei", "Juni",
                   "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   var KAL_SINGKAT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
                      "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
   function _kalDua(n) { return (n < 10 ? "0" : "") + n; }
+  function _wibTodayIso() {
+    var d = new Date(Date.now() + 7 * 3600000);
+    return d.getUTCFullYear() + "-" + _kalDua(d.getUTCMonth() + 1) + "-" + _kalDua(d.getUTCDate());
+  }
+  function _animVal(node, from, to, fmtFn) {
+    if (!node) return;
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || from == null || Math.abs(to - from) < 0.005) {
+      node.textContent = fmtFn(to);
+      return;
+    }
+    var t0 = performance.now(), dur = 520;
+    function step(now) {
+      var p = Math.min(1, (now - t0) / dur);
+      var ease = 1 - Math.pow(1 - p, 3);
+      node.textContent = fmtFn(from + (to - from) * ease);
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  function _walletSvg() {
+    var ns = "http://www.w3.org/2000/svg";
+    var s = document.createElementNS(ns, "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("fill", "none");
+    s.setAttribute("stroke", "currentColor");
+    s.setAttribute("stroke-width", "1.9");
+    s.setAttribute("stroke-linecap", "round");
+    s.setAttribute("stroke-linejoin", "round");
+    var p1 = document.createElementNS(ns, "path");
+    p1.setAttribute("d", "M21 7V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-1");
+    var r1 = document.createElementNS(ns, "rect");
+    r1.setAttribute("x", "15"); r1.setAttribute("y", "9"); r1.setAttribute("width", "7"); r1.setAttribute("height", "6"); r1.setAttribute("rx", "1.5");
+    var c1 = document.createElementNS(ns, "circle");
+    c1.setAttribute("cx", "18.2"); c1.setAttribute("cy", "12"); c1.setAttribute("r", ".9"); c1.setAttribute("fill", "currentColor");
+    s.appendChild(p1); s.appendChild(r1); s.appendChild(c1);
+    return s;
+  }
+
+  /* 4 Des 2026 — KARTU DOMPET DIGITAL + 4 KPI BENTO DI TAB RIWAYAT.
+     Menampilkan secara jelas apakah saldo dompet bertambah / berkurang dari modal awal. */
+  function renderPnlWallet(B) {
+    var host = $("#pnl-wallet");
+    if (!host) return;
+    host.innerHTML = "";
+    var dot = $("#mt-pnl-dot");
+    var mb = $("#pnl-mode-badge");
+    if (!B) {
+      if (dot) dot.className = "mt-dot flat";
+      return;
+    }
+    var mStr = String(B.mode || "live").toLowerCase();
+    if (mb) {
+      mb.textContent = mStr === "live" ? "LIVE MAINNET" : mStr.toUpperCase();
+      mb.className = "mode-badge " + (mStr === "live" ? "live" : "demo");
+    }
+
+    var EL = B.equity_live || {};
+    var DB = B.dompet_binance || null;
+    var UP = B.upnl || {};
+    var H = B.harian || {};
+    var RS = B.riset || {};
+    var RW = B.riwayat || [];
+
+    var modal = num(EL.modal) != null ? num(EL.modal) : (num(B.modal) != null ? num(B.modal) : 23);
+    var hasBinance = DB && num(DB.usdt) != null;
+    var saldo = hasBinance ? num(DB.usdt) : (num(EL.sekarang) != null ? num(EL.sekarang) : modal);
+    var realisasi = num(EL.realisasi) != null ? num(EL.realisasi) : 0;
+    var mengambang = num(UP.usd) != null ? num(UP.usd) : (num(EL.mengambang) != null ? num(EL.mengambang) : 0);
+    var delta = saldo - modal;
+    var deltaPct = modal > 0 ? (delta / modal * 100) : 0;
+    var arahCls = delta > 0.005 ? "pos" : delta < -0.005 ? "neg" : "flat";
+    var cardCls = arahCls === "pos" ? "is-up" : arahCls === "neg" ? "is-dn" : "is-flat";
+
+    if (dot) dot.className = "mt-dot " + arahCls;
+
+    /* ── Kiri: Kartu Dompet Digital ── */
+    var card = el("div", "pw-card " + cardCls);
+    var top = el("div", "pw-top");
+    var brand = el("span", "pw-brand");
+    var ico = el("span", "pw-ico");
+    ico.appendChild(_walletSvg());
+    brand.appendChild(ico);
+    brand.appendChild(el("span", null, hasBinance ? "Dompet Digital · Binance Futures" : "Dompet Equity Live · Bot"));
+    top.appendChild(brand);
+
+    var statusTxt = arahCls === "pos" ? "\u25b2 BERTAMBAH"
+      : arahCls === "neg" ? "\u25bc BERKURANG" : "\u25cf MODAL AWAL";
+    var badge = el("span", "pw-badge " + arahCls);
+    badge.appendChild(el("i"));
+    badge.appendChild(el("span", null, statusTxt));
+    top.appendChild(badge);
+    card.appendChild(top);
+
+    var main = el("div", "pw-main");
+    var balWrap = el("div", "pw-bal");
+    var balNum = el("span", null, "$" + saldo.toFixed(2));
+    balWrap.appendChild(balNum);
+    balWrap.appendChild(el("span", "pw-unit", "USDT"));
+    main.appendChild(balWrap);
+    var dSign = delta > 0 ? "+" : delta < 0 ? "\u2212" : "";
+    var dEl = el("span", "pw-delta " + arahCls,
+      dSign + "$" + Math.abs(delta).toFixed(2) + " (" + dSign + Math.abs(deltaPct).toFixed(2) + "%)");
+    main.appendChild(dEl);
+    card.appendChild(main);
+
+    var prevBal = _WALLET_LAST_VAL == null ? modal : _WALLET_LAST_VAL;
+    _WALLET_LAST_VAL = saldo;
+    _animVal(balNum, prevBal, saldo, function (v) { return "$" + v.toFixed(2); });
+
+    /* Meter pertumbuhan saldo terhadap modal awal (pusat skala 0..2x modal) */
+    var meter = el("div", "pw-meter");
+    var mh = el("div", "pw-meter-h");
+    mh.appendChild(el("span", null, "Modal awal $" + modal.toFixed(2) + " \u2192 saldo kini $" + saldo.toFixed(2)));
+    var pctLabel = arahCls === "pos" ? "tumbuh +" + deltaPct.toFixed(1) + "%"
+      : arahCls === "neg" ? "turun " + deltaPct.toFixed(1) + "%" : "seimbang 0,0%";
+    mh.appendChild(el("b", null, pctLabel));
+    meter.appendChild(mh);
+    var bar = el("div", "pw-bar");
+    var fill = el("div", "pw-bar-fill " + arahCls);
+    var pctFill = modal > 0 ? Math.max(8, Math.min(100, (saldo / (modal * 2)) * 100)) : 50;
+    bar.appendChild(fill);
+    meter.appendChild(bar);
+    card.appendChild(meter);
+    requestAnimationFrame(function () { fill.style.width = pctFill.toFixed(1) + "%"; });
+
+    /* 4 Sub-Metrik Dompet */
+    var meta = el("div", "pw-meta");
+    var addMeta = function (lbl, val, cls) {
+      var m = el("div", "pw-m");
+      m.appendChild(el("span", null, lbl));
+      m.appendChild(el("b", cls || "", val));
+      meta.appendChild(m);
+    };
+    addMeta("Modal Awal", "$" + modal.toFixed(2), "gold");
+    addMeta("Realisasi", (realisasi < 0 ? "\u2212$" : "+$") + Math.abs(realisasi).toFixed(2),
+      realisasi > 0 ? "pos" : realisasi < 0 ? "neg" : "");
+    addMeta("Mengambang", (mengambang < 0 ? "\u2212$" : "+$") + Math.abs(mengambang).toFixed(2),
+      mengambang > 0 ? "pos" : mengambang < 0 ? "neg" : "");
+    if (hasBinance && num(DB.tersedia) != null) {
+      addMeta("Tersedia", "$" + num(DB.tersedia).toFixed(2), "pos");
+    } else {
+      addMeta("Posisi Aktif", String((B.terbuka || []).length) + " open", "");
+    }
+    card.appendChild(meta);
+    host.appendChild(card);
+
+    /* ── Kanan: 4 KPI Bento Cards ── */
+    var kpis = el("div", "pw-kpis");
+    var totR = 0, totU = 0, wins = 0, losses = 0;
+    RW.forEach(function (r) {
+      var rv = num(r.r) || 0, uv = num(r.usd) || 0;
+      totR += rv; totU += uv;
+      if (rv > 0) wins++; else if (rv < 0) losses++;
+    });
+    var nTot = RW.length;
+    var wr = nTot ? (wins / nTot * 100) : null;
+    var pf = num(RS.pf);
+
+    var makeKpi = function (idx, label, val, sub, cls, extra) {
+      var k = el("div", "pw-kpi " + (cls || ""));
+      k.style.setProperty("--kd", String(idx));
+      var kl = el("div", "pw-kl");
+      kl.appendChild(el("span", null, label));
+      k.appendChild(kl);
+      k.appendChild(el("div", "pw-kv " + (cls || ""), val));
+      if (extra) k.appendChild(extra);
+      k.appendChild(el("div", "pw-ks", sub));
+      kpis.appendChild(k);
+    };
+
+    /* KPI 1: Net PnL Terealisasi */
+    makeKpi(0, "Net PnL Tertutup",
+      nTot ? (totU < 0 ? "\u2212$" : "+$") + Math.abs(totU).toFixed(2) : "$0.00",
+      nTot ? (totR > 0 ? "+" : "") + totR.toFixed(2) + "R dari " + nTot + " trade tertutup"
+        : "Mulai bersih dari modal $" + modal.toFixed(2),
+      nTot ? (totU > 0 ? "pos" : totU < 0 ? "neg" : "gold") : "gold");
+
+    /* KPI 2: Winrate + Dual W/L Bar */
+    var wlBar = el("div", "pw-wlbar");
+    var wEl = el("i", "w"), lEl = el("i", "l");
+    wEl.style.width = "0%"; lEl.style.width = "0%";
+    wlBar.appendChild(wEl); wlBar.appendChild(lEl);
+    var wPct = nTot ? (wins / nTot * 100) : 0;
+    var lPct = nTot ? (losses / nTot * 100) : 0;
+    requestAnimationFrame(function () {
+      wEl.style.width = wPct.toFixed(1) + "%";
+      lEl.style.width = lPct.toFixed(1) + "%";
+    });
+    makeKpi(1, "Win Rate",
+      wr == null ? "\u2014" : wr.toFixed(1) + "%",
+      nTot ? wins + " Profit \u00b7 " + losses + " Minus" : "Menunggu trade tertutup pertama",
+      wr == null ? "gold" : wr >= 50 ? "pos" : "neg", wlBar);
+
+    /* KPI 3: Hari Ini (WIB) */
+    var hN = num(H.n) || 0, hU = num(H.usd) || 0, hR = num(H.r) || 0;
+    makeKpi(2, "Hari Ini (WIB)",
+      hN ? (hU < 0 ? "\u2212$" : "+$") + Math.abs(hU).toFixed(2) : "$0.00",
+      hN ? (H.m || 0) + "W / " + (H.l || 0) + "L \u00b7 " + (hR > 0 ? "+" : "") + hR.toFixed(2) + "R"
+        : "Belum ada trade ditutup hari ini",
+      hN ? (hU > 0 ? "pos" : hU < 0 ? "neg" : "gold") : "gold");
+
+    /* KPI 4: Profit Factor & Rata-rata R */
+    var avgR = nTot ? (totR / nTot) : null;
+    makeKpi(3, "Profit Factor",
+      pf != null ? pf.toFixed(2) : (nTot && losses === 0 && wins > 0 ? "\u221e" : "\u2014"),
+      avgR != null ? "Rata-rata " + (avgR > 0 ? "+" : "") + avgR.toFixed(2) + "R / trade"
+        : "PF \u2265 1,5 = sehat \u00b7 Rust 1s trail aktif",
+      pf != null ? (pf >= 1.3 ? "pos" : pf < 1 ? "neg" : "gold") : "gold");
+
+    host.appendChild(kpis);
+  }
   function botKalender(B) {
     var host = $("#bot-kalender");
     if (!host) return;
@@ -6056,25 +6272,49 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var awal = new Date(thn, bln, 1).getDay();            // 0 = Minggu
     var geser = (awal + 6) % 7;                            // Senin = kolom 0
     var jmlHari = new Date(thn, bln + 1, 0).getDate();
+    var hariIniWib = _wibTodayIso();
+    var nHariPos = 0, nHariNeg = 0;
     for (var g = 0; g < geser; g++) grid.appendChild(el("div", "kal-pad"));
     for (var d = 1; d <= jmlHari; d++) {
       var tgl = KAL_BULAN + "-" + _kalDua(d);
       var r = per[tgl];
       var c = el("div", "kal-cell");
+      c.style.setProperty("--ki", String(d - 1));
+      if (tgl === hariIniWib) c.className += " kal-today";
+      if (RW_TGL && tgl === RW_TGL) c.className += " kal-sel";
       c.appendChild(el("span", "kal-d", String(d)));
       if (!r) {
         c.className += " kosong";
       } else {
         var u = num(r.usd);
+        var rv = num(r.r);
+        if (u > 0) nHariPos++;
+        else if (u < 0) nHariNeg++;
         c.className += u == null ? " flat" : u > 0 ? " pos" : u < 0 ? " neg" : " flat";
+        var subT = (num(r.n) || 0) + "t" + (rv == null ? "" : " \u00b7 " + (rv > 0 ? "+" : "") + rv.toFixed(1) + "R");
+        c.appendChild(el("span", "kal-sub", subT));
         c.appendChild(el("span", "kal-v", u == null
           ? "\u2014"
           : (u > 0 ? "+$" : u < 0 ? "\u2212$" : "$") + Math.abs(u).toFixed(2)));
         c.title = d + " " + KAL_SINGKAT[bln] + " " + thn
-          + " · " + (num(r.n) || 0) + " trade (" + (num(r.m) || 0) + "W/" + (num(r.l) || 0) + "L)"
-          + (r.wr == null ? "" : " · WR " + r.wr + "%")
-          + " · " + (u == null ? "$ tak terhitung" : (u < 0 ? "\u2212$" : "+$") + Math.abs(u).toFixed(2))
-          + " · " + (u < 0 ? "rugi" : u > 0 ? "profit" : "flat");
+          + " \u00b7 " + (num(r.n) || 0) + " trade (" + (num(r.m) || 0) + "W/" + (num(r.l) || 0) + "L)"
+          + (r.wr == null ? "" : " \u00b7 WR " + r.wr + "%")
+          + " \u00b7 " + (u == null ? "$ tak terhitung" : (u < 0 ? "\u2212$" : "+$") + Math.abs(u).toFixed(2))
+          + " \u00b7 klik untuk filter tabel riwayat";
+        c.setAttribute("role", "button");
+        c.setAttribute("tabindex", "0");
+        (function (tglPilih) {
+          var toggleTgl = function () {
+            RW_TGL = (RW_TGL === tglPilih) ? "" : tglPilih;
+            botCard();
+            var rwEl = $("#bot-riwayat");
+            if (RW_TGL && rwEl) rwEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          };
+          c.addEventListener("click", toggleTgl);
+          c.addEventListener("keydown", function (ev) {
+            if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggleTgl(); }
+          });
+        })(tgl);
         if (u > 0) {
           /* api menyala di hari profit; tinggi api mengikuti besar profit
              relatif terhadap hari terbaik bulan itu. */
@@ -6090,9 +6330,21 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       grid.appendChild(c);
     }
     host.appendChild(grid);
+    var leg = el("div", "kal-legend");
+    var addLeg = function (cls, teks) {
+      var s = el("span");
+      s.appendChild(el("i", cls));
+      s.appendChild(document.createTextNode(teks));
+      leg.appendChild(s);
+    };
+    addLeg("lg-p", "Hari profit (" + nHariPos + ")");
+    addLeg("lg-n", "Hari minus (" + nHariNeg + ")");
+    addLeg("lg-t", "Hari ini (WIB)");
+    leg.appendChild(el("span", null, "Klik kotak tanggal untuk memfilter daftar trade di bawah"));
+    host.appendChild(leg);
     if (!adakah) {
       host.appendChild(el("p", "kal-kosong",
-        "Belum ada trade yang ditutup di bulan ini — kalender terisi sendiri saat posisi ditutup."));
+        "Belum ada trade yang ditutup di bulan ini \u2014 kalender terisi otomatis begitu posisi ditutup."));
     }
   }
 
@@ -6113,6 +6365,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       table(openHost, [], [], "Bot auto-trade belum menjalankan siklus — jalankan: python3 zenbnb/autotrade/run.py once");
       if (accHost) accHost.innerHTML = "";
       botEquity([]);
+      renderPnlWallet(null);
       botKalender(null);
       equityLiveChart(null, null, null);
       botStatDb(null);
@@ -6132,6 +6385,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         + " · maks x" + (B.leverage == null ? "—" : B.leverage)
         + " · maks " + (B.maks_posisi || "—") + " posisi";
     }
+    renderPnlWallet(B);
     equityLiveChart(B.equity_hist, (B.equity_live && B.equity_live.modal != null) ? B.equity_live.modal : B.modal, B.tutup_titik);
     if (window.QKUK3D && typeof window.QKUK3D.update === "function") {
       try { window.QKUK3D.update(B, DATA); } catch (_e3d) {}
@@ -6417,16 +6671,66 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var wrapRW = $("#bot-riwayat");
     if (wrapRW) {
       wrapRW.innerHTML = "";
-      var RW = B.riwayat || [];
-      var totR = 0, totU = 0;
-      RW.forEach(function (r) { totR += num(r.r) || 0; totU += num(r.usd) || 0; });
+      var RW_ALL = B.riwayat || [];
+      var nPosAll = 0, nNegAll = 0, totR = 0, totU = 0;
+      RW_ALL.forEach(function (r) {
+        var rv = num(r.r) || 0, uv = num(r.usd) || 0;
+        totR += rv; totU += uv;
+        if (rv > 0) nPosAll++; else if (rv < 0) nNegAll++;
+      });
+      var RW = RW_ALL.filter(function (r) {
+        if (RW_FILTER === "pos" && !((num(r.r) || 0) > 0)) return false;
+        if (RW_FILTER === "neg" && !((num(r.r) || 0) < 0)) return false;
+        if (RW_Q && String(r.sym || "").toUpperCase().indexOf(RW_Q) === -1) return false;
+        if (RW_TGL) {
+          var tIso = String(r.t_wib || r.t || "").slice(0, 10);
+          if (tIso !== RW_TGL) return false;
+        }
+        return true;
+      });
       var hR = el("div", "bot-eq-h");
-      hR.appendChild(el("span", null, "riwayat trade tertutup · terbaru di atas"));
-      hR.appendChild(el("b", null, RW.length
-        ? RW.length + " trade · " + (totR > 0 ? "+" : "") + totR.toFixed(2) + "R · "
-          + (totU < 0 ? "−" : "+") + "$" + Math.abs(totU).toFixed(2)
+      hR.appendChild(el("span", null, "riwayat trade tertutup \u00b7 terbaru di atas"));
+      hR.appendChild(el("b", null, RW_ALL.length
+        ? RW_ALL.length + " trade \u00b7 " + (totR > 0 ? "+" : "") + totR.toFixed(2) + "R \u00b7 "
+          + (totU < 0 ? "\u2212" : "+") + "$" + Math.abs(totU).toFixed(2)
         : "belum ada trade tertutup"));
       wrapRW.appendChild(hR);
+
+      /* Filter bar interaktif: Semua / Profit / Minus + cari pair + tanggal dari kalender */
+      var tools = el("div", "rw-tools");
+      var pills = el("div", "rw-pills");
+      [
+        ["all", "Semua (" + RW_ALL.length + ")", ""],
+        ["pos", "Profit (" + nPosAll + ")", "p-pos"],
+        ["neg", "Minus (" + nNegAll + ")", "p-neg"]
+      ].forEach(function (item) {
+        var b = el("button", "rw-pill " + item[2] + (RW_FILTER === item[0] ? " on" : ""), item[1]);
+        b.type = "button";
+        b.addEventListener("click", function () { RW_FILTER = item[0]; botCard(); });
+        pills.appendChild(b);
+      });
+      tools.appendChild(pills);
+      var qIn = el("input", "rw-search");
+      qIn.type = "search";
+      qIn.placeholder = "cari pair\u2026 (ORDI, BTC)";
+      qIn.value = RW_Q;
+      qIn.setAttribute("aria-label", "Cari riwayat berdasarkan pair");
+      qIn.addEventListener("input", function () {
+        RW_Q = this.value.trim().toUpperCase();
+        botCard();
+        var nextIn = $("#bot-riwayat .rw-search");
+        if (nextIn) { nextIn.focus(); try { nextIn.setSelectionRange(nextIn.value.length, nextIn.value.length); } catch (_e) {} }
+      });
+      tools.appendChild(qIn);
+      if (RW_TGL) {
+        var dtTag = el("button", "rw-date-tag", "Tanggal: " + RW_TGL + " \u00d7");
+        dtTag.type = "button";
+        dtTag.title = "Klik untuk hapus filter tanggal";
+        dtTag.addEventListener("click", function () { RW_TGL = ""; botCard(); });
+        tools.appendChild(dtTag);
+      }
+      wrapRW.appendChild(tools);
+
       var boxRW = el("div", "tw");
       wrapRW.appendChild(boxRW);
       var dur = function (m) {
@@ -6436,7 +6740,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       };
       var uang = function (v) {
         var n = num(v);
-        return txt(n == null ? null : (n < 0 ? "−$" + Math.abs(n).toFixed(2) : "+$" + n.toFixed(2)),
+        return txt(n == null ? null : (n < 0 ? "\u2212$" + Math.abs(n).toFixed(2) : "+$" + n.toFixed(2)),
                    "n " + (n == null ? "" : n < 0 ? "neg" : "pos"));
       };
       table(boxRW, [
@@ -6449,24 +6753,30 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         { h: "side", c: function (r) { return side(r.dir); } },
         { h: "entry", n: true, c: function (r) { return txt(fp(r.entry), "n"); } },
         { h: "keluar", n: true, c: function (r) { return txt(r.exit == null ? null : fp(r.exit), "n"); } },
-        { h: "hasil", c: function (r) { return pill(r.status || "—", r.status_kelas || "mut"); } },
+        { h: "hasil", c: function (r) { return pill(r.status || "\u2014", r.status_kelas || "mut"); } },
         { h: "R", n: true, c: function (r) {
             var v = num(r.r);
             return txt(v == null ? null : (v > 0 ? "+" : "") + v.toFixed(2), "n " + (v == null ? "" : v < 0 ? "neg" : "pos"));
           } },
         { h: "$", n: true, c: function (r) { return uang(r.usd); } },
         { h: "durasi", n: true, c: function (r) { return dur(r.umur_menit); } },
-        /* 14 Nov — sebab keluar (time-stop / agent / TP / SL / trail) apa adanya
-           dari journal; kursor ke sel untuk kalimat lengkapnya. */
         { h: "sebab", c: function (r) {
-            if (!r.alasan) return txt("—", "dim");
+            if (!r.alasan) return txt("\u2014", "dim");
             var s = String(r.alasan);
-            var t = txt(s.length > 42 ? s.slice(0, 42) + "…" : s, "dim");
+            var t = txt(s.length > 42 ? s.slice(0, 42) + "\u2026" : s, "dim");
             t.title = s + (r.r_tp != null ? "\nR saat TP tersentuh " + (+r.r_tp).toFixed(2) : "")
-              + (r.tp_sentuh ? "\nTP pernah tersentuh — posisi ditahan" : "");
+              + (r.tp_sentuh ? "\nTP pernah tersentuh \u2014 posisi ditahan" : "");
             return t;
           } }
-      ], RW, "Belum ada trade yang ditutup — posisi yang sedang jalan ada di tabel atas.");
+      ], RW, RW_ALL.length
+        ? "Tidak ada trade yang cocok dengan filter aktif."
+        : "Belum ada trade yang ditutup \u2014 begitu posisi selesai, riwayat & hasil profit/minus langsung muncul di sini.");
+      Array.prototype.forEach.call(boxRW.querySelectorAll("tbody tr"), function (tr, i) {
+        var r = RW[i];
+        if (!r) return;
+        var rv = num(r.r);
+        if (rv != null) tr.classList.add(rv > 0 ? "rw-pos" : rv < 0 ? "rw-neg" : "rw-flat");
+      });
 
       /* 18 Nov (permintaan user) — HASIL PER KOIN (dolar): setelah trade
          ditutup, kelihatan tiap koin membawa berapa dolar (+/−), berapa kali
@@ -9213,46 +9523,81 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         if (!DATA) { $("#state").textContent = "no data"; $("#dot").classList.add("stale"); }
       });
   }
-  /* 19 Nov (permintaan user) — TAB "dashboard" vs "bot & agent".
-     Seluruh info auto-trade (equity, posisi, radar, antrean, riwayat, WAL,
-     analitik) tinggal di tab bot; dashboard utama kembali bersih. Yang
-     disembunyikan hanya tampilan — render & data tetap satu aliran, jadi tak
-     ada permintaan jaringan tambahan saat berpindah tab. */
+  /* 4 Des 2026 — TIGA TAB: "dashboard" | "bot & agent" | "riwayat" (data-mode="pnl").
+     Sliding indicator + hash #bot / #riwayat + render ulang chart SVG saat tab riwayat dibuka. */
   var MODE_KEY = "qkuk_tab";
+  var _MODE_VALID = { dash: 1, bot: 1, pnl: 1 };
+  function _modeIndUpdate() {
+    var wrap = $("#mode-tabs"), ind = $("#mt-ind");
+    if (!wrap || !ind) return;
+    var active = wrap.querySelector(".mt.on");
+    if (!active) return;
+    ind.style.width = active.offsetWidth + "px";
+    ind.style.transform = "translateX(" + (active.offsetLeft - 5) + "px)";
+    wrap.classList.add("has-ind");
+  }
   function modeTerapkan(m) {
-    var bot = m === "bot";
+    if (!_MODE_VALID[m]) m = "dash";
     Array.prototype.forEach.call(document.querySelectorAll(".wrap > section"), function (s) {
-      s.hidden = s.getAttribute("data-tab") === "bot" ? !bot : bot;
+      var dt = s.getAttribute("data-tab") || "dash";
+      s.hidden = dt !== m;
     });
     Array.prototype.forEach.call(document.querySelectorAll("#mode-tabs .mt"), function (b) {
       var on = b.getAttribute("data-mode") === m;
       b.classList.toggle("on", on);
       b.setAttribute("aria-selected", on ? "true" : "false");
     });
-    document.body.classList.toggle("mode-bot", bot);
+    document.body.classList.toggle("mode-bot", m === "bot");
+    document.body.classList.toggle("mode-pnl", m === "pnl");
+    requestAnimationFrame(_modeIndUpdate);
+    if (m === "pnl" && (DATA || BOT_LAST)) {
+      /* Pastikan SVG equity & meter dompet tergambar penuh setelah unhide */
+      requestAnimationFrame(function () {
+        var B = (DATA && DATA.bot) || BOT_LAST;
+        if (!B) return;
+        renderPnlWallet(B);
+        equityLiveChart(B.equity_hist, (B.equity_live && B.equity_live.modal != null) ? B.equity_live.modal : B.modal, B.tutup_titik);
+        botEquity(B.equity || []);
+        botEquity((((B.riset || {}).equity_r) || []).map(function (r) {
+          return { t: String(r.t || "").slice(5, 10), kum: r.kum_r, usd: r.r, n: 1 };
+        }), { host: "#bot-eqr", val: "#bot-eqr-val", unit: "R", gid: "boteqr" });
+        botKalender(B);
+      });
+    }
     try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* privat */ }
   }
   function modePilih(m, gulir) {
     modeTerapkan(m);
     if (gulir) window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  function _modeFromHash() {
+    var h = String(location.hash || "").toLowerCase();
+    if (h === "#bot" || h.indexOf("#bot-") === 0) return "bot";
+    if (h === "#riwayat" || h === "#pnl" || h.indexOf("#pnl-") === 0) return "pnl";
+    return null;
+  }
   (function modeAwal() {
     var m = "dash";
     try { m = localStorage.getItem(MODE_KEY) || "dash"; } catch (e) { m = "dash"; }
-    if (location.hash === "#bot") m = "bot";
+    var hm = _modeFromHash();
+    if (hm) m = hm;
     modeTerapkan(m);
+    window.addEventListener("resize", function () { requestAnimationFrame(_modeIndUpdate); });
     Array.prototype.forEach.call(document.querySelectorAll("#mode-tabs .mt"), function (b) {
       b.addEventListener("click", function () {
         var pilih = b.getAttribute("data-mode");
         try {
           if (pilih === "bot") history.replaceState(null, "", "#bot");
+          else if (pilih === "pnl") history.replaceState(null, "", "#riwayat");
           else history.replaceState(null, "", location.pathname + location.search);
         } catch (e) { /* file:// */ }
         modePilih(pilih, true);
       });
     });
     window.addEventListener("hashchange", function () {
-      modePilih(location.hash === "#bot" ? "bot" : "dash", true);
+      var hm2 = _modeFromHash();
+      if (hm2) modePilih(hm2, true);
+      else if (!location.hash) modePilih("dash", true);
     });
     /* tautan 🤖 di header + pil harness langsung membuka tab bot */
     ["#bot-link", "#harness-top"].forEach(function (sel) {
@@ -9264,6 +9609,15 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         modePilih("bot", true);
       });
     });
+    /* tautan lintas-tab di header Bot & Agent → buka tab Riwayat */
+    var toPnl = $("#bot-to-pnl");
+    if (toPnl) {
+      toPnl.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        try { history.replaceState(null, "", "#riwayat"); } catch (e) { /* file:// */ }
+        modePilih("pnl", true);
+      });
+    }
   })();
 
   $("#s-q").addEventListener("input", function () {

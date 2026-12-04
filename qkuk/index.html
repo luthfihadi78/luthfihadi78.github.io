@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(top!==self){document.documentElement.style.display="none";top.location=self.location}if(sessionStorage.getItem("qkuk_admin_ok")==="1"||sessionStorage.getItem("qkuk_user_ok")==="1")document.documentElement.classList.add("authed")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20261202q">
+<link rel="stylesheet" href="style.css?v=20261204b">
 </head>
 <body>
 
@@ -124,14 +124,15 @@
 
 <div class="wrap">
 
-  <!-- 19 Nov (permintaan user) — DUA TAB: "dashboard" (sinyal, bubbles, big caps)
-       dan "bot & agent" (seluruh info auto-trade). Dulu blok bot menumpuk di
-       tengah halaman sehingga dashboard utama terasa penuh. Tab ini hanya
-       menyembunyikan bagian, jadi data & render tetap satu aliran. -->
+  <!-- 4 Des 2026 — TIGA TAB: "dashboard" (sinyal, bubbles, big caps),
+       "bot & agent" (fokus operasional bot, posisi hidup, radar, antrean, agent),
+       dan "riwayat" (dompet digital, grafik equity, kalender profit/minus, semua riwayat trade). -->
   <div class="mode-tabs" id="mode-tabs" role="tablist" aria-label="Pilih tampilan">
+    <span class="mt-ind" id="mt-ind" aria-hidden="true"></span>
     <button type="button" class="mt on" data-mode="dash" role="tab" aria-selected="true">dashboard</button>
     <button type="button" class="mt" data-mode="bot" role="tab" aria-selected="false">bot &amp; agent</button>
-    <span class="mt-cap">dua tampilan, satu data — pilihan diingat di browser ini</span>
+    <button type="button" class="mt" data-mode="pnl" role="tab" aria-selected="false">riwayat <i class="mt-dot" id="mt-pnl-dot" aria-hidden="true"></i></button>
+    <span class="mt-cap">tiga tampilan, satu data — pilihan diingat di browser ini</span>
   </div>
 
   <section id="dir">
@@ -199,13 +200,12 @@
 
   <section id="bot" data-tab="bot" hidden>
     <div class="sec-h">
-      <h2><i>&gt;</i> Bot auto-trade <span class="mode-badge live" id="bot-mode-badge">LIVE</span></h2>
-      <span class="hint"><span id="bot-mode-desc">akun LIVE Binance · CROSSED · posisi, radar agent, antrean, riwayat</span>
-        · <a class="riwayat-link" href="riwayat-posisi.html">riwayat posisi lengkap →</a>
+      <h2><i>&gt;</i> Bot &amp; Agent <span class="mode-badge live" id="bot-mode-badge">LIVE</span></h2>
+      <span class="hint"><span id="bot-mode-desc">akun LIVE Binance · CROSSED · posisi hidup, radar agent, antrean</span>
+        · <a class="riwayat-link" href="#riwayat" id="bot-to-pnl">riwayat &amp; dompet →</a>
         · <a class="riwayat-link" href="playbook.html">playbook entry →</a></span>
     </div>
-    <!-- 19 Nov — pintasan di dalam tab bot: isinya panjang, jadi tiap blok
-         diberi jangkar pendek supaya tak perlu menggulir buta. -->
+    <!-- Fokus operasional Bot & Agent (riwayat trade, equity, dompet, kalender ada di tab Riwayat) -->
     <div class="bot-jump">
       <a href="#bot-agent-3d">command deck</a>
       <a href="#bot-dampak">dampak</a>
@@ -214,16 +214,13 @@
       <a href="#bot-open-h">posisi</a>
       <a href="#bot-radar">radar</a>
       <a href="#bot-antrean">antrean</a>
-      <a href="#bot-riwayat">riwayat</a>
-      <a href="#bot-kalender">kalender</a>
       <a href="#wal-cap">db/wal</a>
       <a href="#rev-cap">reversal</a>
-      <a href="#bot-analitik">analitik</a>
+      <a href="#bot-analitik">analitik agent</a>
     </div>
     <!-- 29 Nov — VISUALISASI 3D THREE.JS PERGERAKAN 12 AGENT HARNESS -->
     <div class="bot-eq a3d-box" id="bot-agent-3d"></div>
-    <!-- 24 Nov — PROFIL AGENT (versi ringkas): siapa memutus apa, supaya
-         kalau ada yang keliru bisa langsung menunjuk agentnya. -->
+    <!-- 24 Nov — PROFIL AGENT (versi ringkas) -->
     <div class="bot-eq" id="bot-agents-grid">
       <div class="bot-eq-h"><span>agent harness · siapa memutus apa</span><b>13 peran</b></div>
       <div class="ag-grid">
@@ -246,77 +243,98 @@
         <b>mengurangi</b> — tidak bikin trade baru, membalik arah, atau naikkan ukuran &gt;100%.
         <b>harness.py</b> = meja konteks, bukan pemutus.</p>
     </div>
-    <!-- 25 Nov — ringkasan operasional: apakah perbaikan bekerja, gerbang mana
-         yang terbuka, status agent, dan kesehatan relay. Diletakkan di atas
-         supaya tidak perlu menggulir untuk menjawab "kenapa tak entry?". -->
     <div id="bot-dampak"></div>
     <div id="bot-perbandingan"></div>
     <div id="bot-gerbang"></div>
     <div id="bot-agentstatus"></div>
     <div id="bot-relay"></div>
-    <!-- 19 Nov (permintaan user) — GRAFIK EQUITY DI PALING ATAS: kurva modal
-         adalah hal pertama yang dilihat, baru ringkasan, posisi, antrean. -->
-    <div class="bot-eq bot-eq-hero">
-      <div class="bot-eq-h"><span id="bot-eqv-cap">equity live · tiap siklus build · 48 jam</span><b id="bot-eqv-val">—</b></div>
-      <div class="eq-wrap">
-        <svg class="ch" id="bot-eqv" role="img" aria-label="Pergerakan equity bot per siklus build"></svg>
-        <span class="eq-now" id="bot-eqv-now" hidden></span>
-      </div>
-    </div>
     <div class="bc-sum" id="bot-sum"></div>
-    <!-- 19 Nov (permintaan user) — SKOR REGIME KOMPOSIT 0–100: konteks besar
-         sebelum melihat posisi/antrean, karena angka inilah yang mengatur
-         pengali ukuran entry. Enam komponen ditampilkan supaya jelas KENAPA
-         skornya begitu, bukan cuma angka telanjang. -->
     <div id="bot-regime"></div>
-    <!-- 17 Nov — antrean agent dipindah ke sini (atas, dekat equity live) supaya
-         setup yang sedang ditunggu langsung terpantau, bukan terkubur di
-         Analitik bot. -->
-    <!-- 18 Nov (permintaan user) — POSISI TERBUKA di paling atas: yang sedang
-         dipegang dilihat lebih dulu, baru antrean, equity, dan statistik. -->
-    <!-- 18 Nov (permintaan user) — judul kecil supaya jelas tabel ini daftar
-         posisi hidup, bukan riwayat. -->
     <div class="bot-eq-h" id="bot-open-h">
       <span>posisi terbuka · sedang dipegang</span><b id="bot-open-n">—</b>
     </div>
     <div class="tw" id="bot-open"></div>
-    <!-- 19 Nov (permintaan user) — radar agent: koin yang sedang dibaca
-         berdenyut, sorotan berpindah saat agent ganti koin. -->
     <div id="bot-radar"></div>
     <div id="bot-antrean"></div>
-    <!-- 18 Nov (permintaan user) — riwayat trade tertutup + hasil per koin
-         dipindah ke sini, langsung di bawah posisi terbuka & antrean. -->
-    <div id="bot-riwayat"></div>
-    <!-- 2 Des (permintaan user) — KALENDER PROFIT HARIAN FUTURES: satu sel
-         per tanggal, hijau kalau untung, merah kalau rugi, plus api yang
-         menyala di hari profit. Bisa digeser per bulan. -->
-    <div id="bot-kalender"></div>
-    <div class="bot-eq">
-      <div class="bot-eq-h"><span id="bot-stat-cap">statistik SQLite · per kanal</span><b id="bot-stat-n">—</b></div>
-      <div class="tw" id="bot-chan"></div>
-    </div>
-    <div class="bot-eq">
-      <div class="bot-eq-h"><span>statistik SQLite · per hari (WIB)</span><b id="bot-stat-ms">—</b></div>
-      <div class="tw" id="bot-hari"></div>
-    </div>
-    <!-- 19 Nov (permintaan user) — METRIK WAL: blokir checkpoint harus kelihatan
-         sebelum -wal tumbuh sampai disk penuh. Angkanya dari PRAGMA
-         wal_checkpoint(PASSIVE), jadi tidak mengganggu penulis. -->
     <div class="bot-eq">
       <div class="bot-eq-h"><span id="wal-cap">kesehatan DB · WAL &amp; checkpoint</span><b id="wal-status">—</b></div>
       <div class="tw" id="wal-tabel"></div>
       <p class="cap">db = berkas utama · wal = jurnal yang belum di-checkpoint · shm = indeks bersama.
         checkpoint PASSIVE: <b>busy 0</b> = bisa jalan, <b>busy 1</b> = tertahan transaksi terbuka (WAL akan tumbuh).</p>
     </div>
-    <!-- 19 Nov (permintaan user) — BLOKIR ENTRY LAWAN setelah reversal dan
-         jejak kejadiannya. Tanpa ini, bot tampak "diam" padahal sedang
-         menolak sinyal arah lawan selama 2 jam. -->
     <div class="bot-eq">
       <div class="bot-eq-h"><span id="rev-cap">reversal · blokir entry lawan &amp; jejak</span><b id="rev-status">—</b></div>
       <div class="tw" id="rev-tabel"></div>
       <p class="cap" id="rev-hasil"></p>
     </div>
-    <p class="cap">Ringkasan posisi &amp; akurasi per engine. Grafik equity, risiko, bukti historis, dan tabel engine ada di <b>Analitik bot</b> di bawah Big caps.</p>
+    <p class="cap">Tab ini khusus operasional <b>Bot &amp; Agent</b> (posisi aktif, radar, antrean, diagnostik). Dompet digital, grafik equity, kalender harian profit/minus, dan semua riwayat trade berada di tab <b>Riwayat</b>.</p>
+  </section>
+
+  <!-- 4 Des 2026 (permintaan user) — TAB BARU "RIWAYAT": khusus dompet digital,
+       grafik equity, kalender profit/minus harian, dan seluruh riwayat trade tertutup. -->
+  <section id="pnl" data-tab="pnl" hidden>
+    <div class="sec-h">
+      <h2><i>&gt;</i> Riwayat Trading &amp; Dompet <span class="mode-badge live" id="pnl-mode-badge">LIVE</span></h2>
+      <span class="hint"><span id="pnl-mode-desc">pertumbuhan dompet digital, grafik equity, kalender profit/minus, dan riwayat trade tertutup</span>
+        · <a class="riwayat-link" href="riwayat-posisi.html">arsip posisi lengkap →</a></span>
+    </div>
+    <div class="bot-jump pnl-jump">
+      <a href="#pnl-wallet">dompet</a>
+      <a href="#pnl-equity-sec">equity</a>
+      <a href="#bot-kalender">kalender</a>
+      <a href="#bot-riwayat">riwayat trade</a>
+      <a href="#pnl-stat-sec">statistik</a>
+    </div>
+
+    <!-- 1. DOMPET DIGITAL & KPI RINGKAS -->
+    <div class="pnl-wallet" id="pnl-wallet"></div>
+
+    <!-- 2. GRAFIK EQUITY LIVE + HARIAN ($) + PER TRADE (R) -->
+    <div id="pnl-equity-sec" class="pnl-block">
+      <div class="bot-eq bot-eq-hero pnl-eq-hero">
+        <div class="bot-eq-h"><span id="bot-eqv-cap">equity live · tiap siklus build · 48 jam</span><b id="bot-eqv-val">—</b></div>
+        <div class="eq-wrap">
+          <svg class="ch" id="bot-eqv" role="img" aria-label="Pergerakan equity bot per siklus build"></svg>
+          <span class="eq-now" id="bot-eqv-now" hidden></span>
+        </div>
+      </div>
+      <div class="pnl-eq-grid">
+        <div class="bot-eq pnl-card">
+          <div class="bot-eq-h"><span>equity harian · kumulatif $</span><b id="bot-eq-val">—</b></div>
+          <svg class="ch" id="bot-eq" role="img" aria-label="Kurva kumulatif untung/rugi bot dalam dolar"></svg>
+        </div>
+        <div class="bot-eq pnl-card">
+          <div class="bot-eq-h"><span>equity per trade · kumulatif R</span><b id="bot-eqr-val">—</b></div>
+          <svg class="ch" id="bot-eqr" role="img" aria-label="Kurva kumulatif bot dalam R"></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. KALENDER HARIAN PROFIT & MINUS -->
+    <div id="bot-kalender" class="pnl-block pnl-kal-wrap"></div>
+
+    <!-- 4. SEMUA RIWAYAT TRADE TERTUTUP + HASIL PER KOIN -->
+    <div id="bot-riwayat" class="pnl-block"></div>
+
+    <!-- 5. STATISTIK PERFORMA & BREAKDOWN -->
+    <div id="pnl-stat-sec" class="pnl-block">
+      <div id="bot-risiko"></div>
+      <div class="pnl-stat-grid">
+        <div class="bot-eq pnl-card">
+          <div class="bot-eq-h"><span id="bot-stat-cap">statistik SQLite · per kanal</span><b id="bot-stat-n">—</b></div>
+          <div class="tw" id="bot-chan"></div>
+        </div>
+        <div class="bot-eq pnl-card">
+          <div class="bot-eq-h"><span>statistik SQLite · per hari (WIB)</span><b id="bot-stat-ms">—</b></div>
+          <div class="tw" id="bot-hari"></div>
+        </div>
+      </div>
+      <div class="tw" id="bot-acc"></div>
+      <div id="bot-jam"></div>
+      <div id="bot-sim"></div>
+      <div id="bot-sesi"></div>
+    </div>
+    <p class="cap">Sumber: journal live bot (zenbnb/autotrade) &amp; saldo Binance Futures read-only — angka bersih setelah fee &amp; funding.</p>
   </section>
 
   <section id="signals">
@@ -385,26 +403,12 @@
        muncul setelah ringkasan bot (posisi + equity + akurasi per engine). -->
   <section id="bot-analitik" data-tab="bot" hidden>
     <div class="sec-h">
-      <h2><i>&gt;</i> Analitik bot</h2>
-      <span class="hint">equity harian &amp; per trade · pertahanan &amp; regime · risiko &amp; biaya nyata · veto agent · bukti historis · performa jam/simbol, koreksi, log</span>
-    </div>
-    <div class="bot-eq">
-      <div class="bot-eq-h"><span>equity harian · kumulatif $</span><b id="bot-eq-val">—</b></div>
-      <svg class="ch" id="bot-eq" role="img" aria-label="Kurva kumulatif untung/rugi bot dalam dolar"></svg>
-    </div>
-    <div class="bot-eq">
-      <div class="bot-eq-h"><span>equity per trade · kumulatif R</span><b id="bot-eqr-val">—</b></div>
-      <svg class="ch" id="bot-eqr" role="img" aria-label="Kurva kumulatif bot dalam R"></svg>
+      <h2><i>&gt;</i> Analitik agent &amp; sistem</h2>
+      <span class="hint">diagnostik · pertahanan · veto agent · bukti historis · strategi · koreksi · log</span>
     </div>
     <div id="bot-diag"></div>
-    <!-- 19 Nov (permintaan user) — kartu validasi & riset: hasil dua skill
-         referensi yang dijalankan manual, supaya kelihatan gunanya. Tidak
-         memengaruhi keputusan bot. -->
     <div id="bot-skill"></div>
-    <div id="bot-risiko"></div>
     <div id="bot-pertahanan"></div>
-    <div id="bot-jam"></div>
-    <div id="bot-sim"></div>
     <div id="bot-agent"></div>
     <div id="bot-situs"></div>
     <div id="bot-agents"></div>
@@ -414,13 +418,9 @@
     <div id="bot-strategi"></div>
     <div id="bot-laporan-tahan"></div>
     <div id="bot-rebound"></div>
-    <div class="tw" id="bot-acc"></div>
     <div id="bot-koreksi"></div>
-    <!-- 22 Nov (permintaan user) — kinerja per sesi trading, supaya jam
-         pembalikan arah terbaca sebagai pergantian sesi (Asia/London/NY). -->
-    <div id="bot-sesi"></div>
     <div id="bot-log"></div>
-    <p class="cap">Sumber: journal bot (zenbnb/autotrade) — bukan backtest. Mode LIVE = Binance Futures Mainnet (CROSSED); R dihitung dari entry→SL/TP bersih biaya.</p>
+    <p class="cap">Sumber: harness &amp; journal bot (zenbnb/autotrade) — grafik equity, dompet digital, kalender profit/minus, dan tabel riwayat trade ada di tab <b>Riwayat</b>.</p>
   </section>
 
 
@@ -446,6 +446,6 @@
 </div>
 
 <script src="agent3d.js?v=20261130d" defer></script>
-<script src="app.js?v=20261204a" defer></script>
+<script src="app.js?v=20261204b" defer></script>
 </body>
 </html>
