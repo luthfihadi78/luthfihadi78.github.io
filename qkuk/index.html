@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(top!==self){document.documentElement.style.display="none";top.location=self.location}if(sessionStorage.getItem("qkuk_admin_ok")==="1"||sessionStorage.getItem("qkuk_user_ok")==="1")document.documentElement.classList.add("authed")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20261204c">
+<link rel="stylesheet" href="style.css?v=20261204d">
 </head>
 <body>
 
@@ -218,22 +218,27 @@
       <a href="#bot-analitik">analitik</a>
     </div>
 
+    <!-- ══ LIVE RUST TELEMETRY PILL BAR (Upgrade #4) ═══════════════════════ -->
+    <div class="rt-bar" id="bot-rust-bar" aria-label="Telemetri live mesin Rust"></div>
+
     <!-- ══ TIER 01: LIVE MISSION CONTROL ═══════════════════════════════════ -->
-    <div class="bot-tier-h"><span>01 // live mission control</span><i>command deck · regime · posisi terbuka · radar · antrean</i></div>
+    <div class="bot-tier-h"><span>01 // live mission control</span><i>command deck 3D + regime · posisi terbuka · radar · antrean</i></div>
 
-    <!-- 1. VISUALISASI 3D AGENT COMMAND DECK -->
-    <div class="bot-eq a3d-box" id="bot-agent-3d"></div>
+    <!-- HERO BENTO 2-KOLOM SIMETRIS: Command Deck 3D (63%) + Regime Gauge (37%) -->
+    <div class="bot-hero-bento">
+      <div class="bot-eq a3d-box" id="bot-agent-3d"></div>
+      <div id="bot-regime" class="bot-hero-reg"></div>
+    </div>
 
-    <!-- 2. RINGKASAN STATUS CEPAT + REGIME KRIPTO 0–100 -->
+    <!-- Status Strip Kompak -->
     <div class="bc-sum bot-sum-bar" id="bot-sum"></div>
-    <div id="bot-regime" class="bot-card-wrap"></div>
 
-    <!-- 3. POSISI TERBUKA · SEDANG DIPEGANG -->
+    <!-- 3. POSISI TERBUKA · LIVE POSITION CARDS + PRICE RULER (SL-Entry-Mark-TP) -->
     <div class="bot-live-panel" id="bot-open-panel">
       <div class="bot-eq-h" id="bot-open-h">
         <span>posisi terbuka · sedang dipegang</span><b id="bot-open-n">—</b>
       </div>
-      <div class="tw" id="bot-open"></div>
+      <div class="pos-cards" id="bot-open"></div>
     </div>
 
     <!-- 4. RADAR AGENT · APA YANG SEDANG DIKERJAKAN -->
@@ -435,21 +440,24 @@
       <h2><i>&gt;</i> Analitik agent &amp; sistem</h2>
       <span class="hint">diagnostik · pertahanan · veto agent · bukti historis · strategi · koreksi · log</span>
     </div>
+    <!-- Kartu ringkas simetris 2 kolom; blok tabel lebar selalu 100% agar tidak terjepit -->
     <div class="bot-ana-grid">
-      <div id="bot-diag"></div>
       <div id="bot-skill"></div>
-      <div id="bot-pertahanan"></div>
       <div id="bot-agent"></div>
       <div id="bot-situs"></div>
       <div id="bot-agents"></div>
     </div>
-    <div id="bot-panel"></div>
-    <div id="bot-agent-pos"></div>
-    <div id="bot-bukti"></div>
-    <div id="bot-strategi"></div>
-    <div id="bot-laporan-tahan"></div>
-    <div id="bot-rebound"></div>
-    <div id="bot-koreksi"></div>
+    <div class="bot-ana-stack">
+      <div id="bot-diag"></div>
+      <div id="bot-pertahanan"></div>
+      <div id="bot-panel"></div>
+      <div id="bot-agent-pos"></div>
+      <div id="bot-bukti"></div>
+      <div id="bot-strategi"></div>
+      <div id="bot-laporan-tahan"></div>
+      <div id="bot-rebound"></div>
+      <div id="bot-koreksi"></div>
+    </div>
     <details class="bot-fold" id="bot-log-fold">
       <summary class="bot-fold-h">
         <span>log mentah bot &amp; keputusan terakhir</span>
@@ -485,6 +493,6 @@
 </div>
 
 <script src="agent3d.js?v=20261130d" defer></script>
-<script src="app.js?v=20261204c" defer></script>
+<script src="app.js?v=20261204d" defer></script>
 </body>
 </html>

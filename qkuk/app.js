@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261204c";
+  var BUILD = "qkuk-bot-20261204d";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -5351,13 +5351,58 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           var sub = [dasar, sisa ? "sisa " + sisa : null]
             .filter(function (x) { return x; }).join(" \u00b7 ");
           if (sub) td.appendChild(el("em", "antre-sub", sub));
-          /* 24 Nov — arah yang sedang dipantau tiap siklus. Bukan keputusan,
-             tapi bikin jelas kenapa antrean menunggu / kapan arah berubah. */
+          /* 24 Nov — arah yang sedang dipantau tiap siklus. */
           var ap = r.arah_pantau || {};
           if (ap.status) {
             var tgl = ap.mss ? "MSS" : ap.bos ? "BOS" : ap.retest ? "retest" : "";
             td.appendChild(el("em", "antre-sub",
-              "pantau: " + ap.status + (tgl ? " · " + tgl : "")));
+              "pantau: " + ap.status + (tgl ? " \u00b7 " + tgl : "")));
+          }
+          /* 4 Des (Upgrade #3) — Pullback Proximity Bar: seberapa dekat ke Fib 0.5 / entry / trigger */
+          if (r.status_antre === "Menunggu" || !r.status_antre) {
+            var pxPct = null, pxLbl = "", pxHot = false;
+            var al = String(r.alasan || "");
+            var mFib = al.match(/kini\s+Fib\s+([0-9.]+)/i);
+            var mTgt = al.match(/ke\s+Fib\s+([0-9.]+)/i);
+            var mJar = al.match(/hanya\s+([0-9.]+)%/i);
+            if (mFib) {
+              var fNow = parseFloat(mFib[1]);
+              var fTgt = mTgt ? parseFloat(mTgt[1]) : 0.5;
+              if (fTgt > 0 && isFinite(fNow)) {
+                pxPct = Math.max(8, Math.min(100, (fNow / fTgt) * 100));
+                pxLbl = "Fib " + fNow.toFixed(2) + " \u2192 " + fTgt.toFixed(2);
+                pxHot = pxPct >= 75;
+              }
+            } else if (mJar) {
+              var jp = parseFloat(mJar[1]);
+              if (isFinite(jp)) {
+                pxPct = Math.max(12, Math.min(98, 100 - jp * 18));
+                pxLbl = "jarak " + jp.toFixed(2) + "%";
+                pxHot = jp <= 0.8;
+              }
+            } else {
+              var cNow = num((r.candle || {}).harga), cEnt = num(r.entry);
+              if (cNow && cEnt && cEnt > 0) {
+                var distP = Math.abs(cNow - cEnt) / cEnt * 100;
+                pxPct = Math.max(10, Math.min(98, 100 - distP * 14));
+                pxLbl = distP <= 0.6 ? "hampir trigger (" + distP.toFixed(2) + "%)" : "ke entry " + distP.toFixed(2) + "%";
+                pxHot = distP <= 1.0;
+              } else if (num(r.sisa) != null && num(r.umur) != null) {
+                var totW = Math.max(1, num(r.sisa) + num(r.umur));
+                pxPct = Math.max(8, Math.min(98, (num(r.umur) / totW) * 100));
+                pxLbl = "waktu " + Math.round(pxPct) + "%";
+              }
+            }
+            if (pxPct != null) {
+              var prx = el("div", "antre-prox");
+              var pbar = el("span", "antre-prox-bar");
+              var pfill = el("i", "antre-prox-fill " + (pxHot ? "hot" : pxPct >= 45 ? "mid" : "low"));
+              pfill.style.width = pxPct.toFixed(0) + "%";
+              pbar.appendChild(pfill);
+              prx.appendChild(pbar);
+              prx.appendChild(el("span", "antre-prox-lbl" + (pxHot ? " hot" : ""), pxLbl));
+              td.appendChild(prx);
+            }
           }
           td.title = "status antrean: " + (r.status_antre || "Menunggu")
             + (r.umur == null ? "" : "\numur " + umurTeks(r.umur))
@@ -6348,6 +6393,232 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     }
   }
 
+  /* 4 Des 2026 (Upgrade #4) — LIVE RUST TELEMETRY PILL BAR di atas Command Deck. */
+  function renderRustBar(R) {
+    var host = $("#bot-rust-bar");
+    if (!host) return;
+    host.innerHTML = "";
+    if (!R) {
+      host.hidden = true;
+      return;
+    }
+    host.hidden = false;
+    var ok = !!R.hidup;
+    var mkPill = function (label, cls, tip) {
+      var s = el("span", "rt-pill " + (cls || ""), label);
+      if (tip) s.title = tip;
+      return s;
+    };
+    var lead = el("span", "rt-lead " + (ok ? "on" : "off"));
+    lead.appendChild(el("i", "rt-dot"));
+    lead.appendChild(el("b", null, "\ud83e\udd80 RUST " + (R.versi || "v0.3") + (ok ? " LIVE" : " OFFLINE")));
+    host.appendChild(lead);
+
+    var grp = el("div", "rt-pills");
+    grp.appendChild(mkPill(
+      "1s Trail " + (R.trail_1s ? "ON" : "OFF"),
+      R.trail_1s ? "pos" : "mut",
+      "Trailing SL & BEP via WebSocket !markPrice@arr@1s (" + (R.mark1s == null ? "\u2014" : R.mark1s.toLocaleString("id-ID") + " tick") + ")"
+    ));
+    var bgCls = R.bracket_ok ? "pos" : "warn";
+    var bgTxt = "Bracket 10s \u00b7 " + (R.bracket_ok ? "BERSIH" : R.bracket_temuan + " temuan")
+      + (R.bracket_auto_heal ? " (auto-heal)" : "");
+    grp.appendChild(mkPill(bgTxt, bgCls, "Penjaga SL/TP anti-close_bursa tiap 10 detik"));
+    var frStr = R.frames == null ? "" : (R.frames >= 1e6 ? (R.frames / 1e6).toFixed(2) + "M" : R.frames >= 1e3 ? Math.round(R.frames / 1e3) + "k" : String(R.frames));
+    grp.appendChild(mkPill(
+      "WS " + (R.streams || 162) + " stream" + (frStr ? " \u00b7 " + frStr + " fr" : ""),
+      "info",
+      "Unified DoH WebSocket /market/stream · likuidasi live: " + (R.liqs == null ? 0 : R.liqs)
+    ));
+    if (R.weight_pct != null) {
+      var wCls = R.weight_pct < 40 ? "pos" : R.weight_pct < 70 ? "warn" : "neg";
+      grp.appendChild(mkPill("Weight " + (+R.weight_pct).toFixed(1) + "%", wCls,
+        "Binance REST weight: " + (R.weight || 0) + " / 2400"));
+    }
+    if (R.rust_tm) {
+      grp.appendChild(mkPill("TM qkuk-rs", "gold", "Rust Monte Carlo Time Machine v3.1 (76\u00d7 vs NumPy)"));
+    }
+    host.appendChild(grp);
+
+    var upS = num(R.uptime_s);
+    var upTxt = upS == null ? "\u2014"
+      : upS >= 3600 ? Math.floor(upS / 3600) + "j " + Math.floor((upS % 3600) / 60) + "m"
+      : Math.floor(upS / 60) + "m";
+    var right = el("span", "rt-up", "uptime " + upTxt + " \u00b7 reconn " + (R.reconn || 0));
+    host.appendChild(right);
+  }
+
+  /* 4 Des 2026 (Upgrade #1) — LIVE POSITION CARDS + VISUAL PRICE RULER (SL — Entry — Mark — TP).
+     Menggantikan tabel horizontal 22 kolom yang harus digeser kiri-kanan. */
+  var _POS_OPEN_IDS = {};
+  function renderOpenPositionCards(host, list, rustInfo) {
+    if (!host) return;
+    host.innerHTML = "";
+    var rows = list || [];
+    if (!rows.length) {
+      var emp = el("div", "pos-empty");
+      emp.appendChild(el("b", null, "Tidak ada posisi terbuka"));
+      emp.appendChild(el("span", null, "Mesin Rust 10-engine WS & 1s Trail Guard siap mengeksekusi kandidat yang lolos harness."));
+      host.appendChild(emp);
+      return;
+    }
+    rows.forEach(function (r) {
+      var sym = String(r.sym || "\u2014");
+      var key = sym + "|" + (r.id || r.kanal || "");
+      var dir = String(r.dir || "short").toLowerCase();
+      var isLong = dir === "long";
+      var entry = num(r.entry), sl = num(r.sl_kini) != null ? num(r.sl_kini) : num(r.sl);
+      var sl0 = num(r.sl), tp = num(r.tp), mark = num(r.mark);
+      var upnl = num(r.upnl_usd), upct = num(r.upnl_pct), riskUsd = num(r.risiko_usd);
+      var rLive = (riskUsd && upnl != null) ? (upnl / riskUsd) : null;
+      var clsState = (rLive != null && rLive <= -0.5) ? "is-rugi"
+        : (upnl != null && upnl > 0) ? "is-pos" : (upnl != null && upnl < 0) ? "is-neg" : "is-flat";
+
+      var card = el("div", "pos-card " + clsState);
+
+      /* ── Baris Atas: Identitas Kiri + PnL Kanan ── */
+      var top = el("div", "pos-top");
+      var left = el("div", "pos-id");
+      left.appendChild(el("b", "pos-sym", sym));
+      left.appendChild(el("span", "pos-dir " + (isLong ? "pos" : "neg"),
+        (isLong ? "\u25b2 LONG" : "\u25bc SHORT")));
+      var ks = (r.kanal_ikut && r.kanal_ikut.length) ? r.kanal_ikut : [r.kanal];
+      left.appendChild(el("span", "pos-tag", ks.map(function (k) { return String(k || "").toUpperCase(); }).join("+")));
+      if (r.leverage != null) left.appendChild(el("span", "pos-tag gold", Math.round(r.leverage) + "x"));
+      var mUmur = num(r.umur_menit);
+      if (mUmur != null) {
+        left.appendChild(el("span", "pos-tag dim",
+          mUmur < 90 ? Math.round(mUmur) + " mnt" : (mUmur / 60).toFixed(1) + " jam"));
+      }
+      if (r.trail_aktif || (rustInfo && rustInfo.trail_1s)) {
+        left.appendChild(el("span", "pos-tag trail",
+          r.trail_aktif ? "\ud83e\udd80 TRAIL AKTIF" : "\ud83e\udd80 1s TRAIL ARMED"));
+      }
+      if (r.bounce) left.appendChild(el("span", "pos-tag warn", "BOUNCE"));
+      top.appendChild(left);
+
+      var right = el("div", "pos-pnl");
+      var pnlWrap = el("div", "pos-pnl-vals");
+      var pnlU = el("b", "pos-usd " + (upnl == null ? "dim" : upnl < 0 ? "neg" : "pos"),
+        upnl == null ? "\u2014" : (upnl < 0 ? "\u2212$" : "+$") + Math.abs(upnl).toFixed(2));
+      pnlWrap.appendChild(pnlU);
+      var subP = [];
+      if (upct != null) subP.push((upct < 0 ? "" : "+") + upct.toFixed(2) + "%");
+      if (rLive != null) subP.push((rLive > 0 ? "+" : "") + rLive.toFixed(2) + "R");
+      pnlWrap.appendChild(el("span", "pos-pct " + (upnl == null ? "dim" : upnl < 0 ? "neg" : "pos"),
+        subP.join(" \u00b7 ") || "\u2014"));
+      right.appendChild(pnlWrap);
+
+      var btn = el("button", "pos-btn", _POS_OPEN_IDS[key] ? "Tutup \u25b4" : "Detail \u25be");
+      btn.type = "button";
+      btn.setAttribute("aria-expanded", _POS_OPEN_IDS[key] ? "true" : "false");
+      right.appendChild(btn);
+      top.appendChild(right);
+      card.appendChild(top);
+
+      /* ── Baris Tengah: Visual Price Ruler (SL — Entry — Mark — TP) ── */
+      if (entry != null && sl != null && tp != null && Math.abs(entry - sl) > 0 && Math.abs(tp - entry) > 0) {
+        var riskDist = Math.abs(entry - sl);
+        var rewDist = Math.abs(tp - entry);
+        var totalSpan = riskDist + rewDist;
+        var entryPos = Math.max(18, Math.min(52, (riskDist / totalSpan) * 100));
+        var markPos = entryPos;
+        if (mark != null) {
+          var signedFromEntry = isLong ? (mark - entry) : (entry - mark);
+          if (signedFromEntry >= 0) {
+            markPos = entryPos + (signedFromEntry / rewDist) * (100 - entryPos);
+          } else {
+            markPos = entryPos + (signedFromEntry / riskDist) * entryPos;
+          }
+          markPos = Math.max(2, Math.min(98, markPos));
+        }
+
+        var ruler = el("div", "pos-ruler");
+        var track = el("div", "pos-track");
+        /* zona risiko (SL..Entry) dan zona profit (Entry..TP) */
+        var zRisk = el("span", "pos-zone-risk");
+        zRisk.style.width = entryPos.toFixed(2) + "%";
+        track.appendChild(zRisk);
+        var zProf = el("span", "pos-zone-prof");
+        zProf.style.left = entryPos.toFixed(2) + "%";
+        zProf.style.width = (100 - entryPos).toFixed(2) + "%";
+        track.appendChild(zProf);
+
+        /* isi aktif antara Entry -> Mark */
+        if (mark != null) {
+          var inProf = markPos >= entryPos;
+          var act = el("span", "pos-active " + (inProf ? "pos" : "neg"));
+          act.style.left = Math.min(entryPos, markPos).toFixed(2) + "%";
+          act.style.width = Math.max(0.8, Math.abs(markPos - entryPos)).toFixed(2) + "%";
+          track.appendChild(act);
+        }
+
+        /* garis penanda Entry */
+        var entTick = el("span", "pos-entry-tick");
+        entTick.style.left = entryPos.toFixed(2) + "%";
+        track.appendChild(entTick);
+
+        /* pin Mark Price berdenyut */
+        if (mark != null) {
+          var pin = el("span", "pos-mark-pin " + (markPos >= entryPos ? "pos" : "neg"));
+          pin.style.left = markPos.toFixed(2) + "%";
+          var pinLbl = el("em", "pos-mark-lbl", "MARK " + fp(mark));
+          pin.appendChild(pinLbl);
+          track.appendChild(pin);
+        }
+        ruler.appendChild(track);
+
+        var axis = el("div", "pos-axis");
+        axis.appendChild(el("span", "ax-sl", (r.trail_aktif ? "SL TRAIL " : "SL ") + fp(sl)));
+        axis.appendChild(el("span", "ax-en", "ENTRY " + fp(entry)));
+        axis.appendChild(el("span", "ax-tp", "TP " + fp(tp)));
+        ruler.appendChild(axis);
+        card.appendChild(ruler);
+      }
+
+      /* ── Drawer Detail 1-Klik (semua 22 kolom lama tampil rapi simetris) ── */
+      var drawer = el("div", "pos-drawer");
+      drawer.hidden = !_POS_OPEN_IDS[key];
+      var addCell = function (l, v, cls, tip) {
+        var d = el("div", "pos-dc");
+        d.appendChild(el("span", null, l));
+        var b = el("b", cls || "", v == null || v === "" ? "\u2014" : String(v));
+        if (tip) b.title = tip;
+        d.appendChild(b);
+        drawer.appendChild(d);
+      };
+      var fUsd = function (v) { var n = num(v); return n == null ? "\u2014" : "$" + n.toFixed(2); };
+      addCell("Margin $", fUsd(r.margin_usd));
+      addCell("Risiko $ (1R)", fUsd(r.risiko_usd), "neg");
+      addCell("Target TP $", fUsd(r.tp_usd), "pos");
+      addCell("Skor & TF", (r.skor == null ? "\u2014" : Math.round(r.skor)) + " \u00b7 " + (r.tf_analisa || "\u2014") + "/" + (r.tf_entry || "\u2014"));
+      var fAg = num(r.faktor_agent);
+      addCell("Ukuran Agent", fAg == null ? "100%" : Math.round(fAg * 100) + "%");
+      var ag = r.agent || {};
+      addCell("Putusan Agent", ag.aksi ? (ag.aksi + (ag.yakin != null ? " " + Math.round(ag.yakin) : "")) : "\u2014",
+        String(ag.aksi || "").toLowerCase() === "setuju" ? "pos" : String(ag.aksi || "").toLowerCase() === "tolak" ? "neg" : "warn",
+        ag.alasan || "");
+      var pu = r.putusan || {};
+      addCell("Kelola Posisi", pu.aksi || "tahan", "gold", pu.alasan || "");
+      addCell("SL Awal / Likuidasi", (sl0 ? fp(sl0) : "\u2014") + (r.liq_jarak_pct != null ? " \u00b7 liq " + (+r.liq_jarak_pct).toFixed(1) + "%" : ""));
+      if (pu.alasan) {
+        var note = el("div", "pos-note", "Catatan kelola: " + pu.alasan);
+        drawer.appendChild(note);
+      }
+      card.appendChild(drawer);
+
+      btn.addEventListener("click", function () {
+        var open = drawer.hidden;
+        drawer.hidden = !open;
+        _POS_OPEN_IDS[key] = open;
+        btn.textContent = open ? "Tutup \u25b4" : "Detail \u25be";
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+
+      host.appendChild(card);
+    });
+  }
+
   function botCard() {
     var openHost = $("#bot-open"), accHost = $("#bot-acc"), sum = $("#bot-sum");
     if (!openHost) return;
@@ -6385,6 +6656,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         + " · maks x" + (B.leverage == null ? "—" : B.leverage)
         + " · maks " + (B.maks_posisi || "—") + " posisi";
     }
+    renderRustBar(DATA && DATA.rust_daemon);
     renderPnlWallet(B);
     equityLiveChart(B.equity_hist, (B.equity_live && B.equity_live.modal != null) ? B.equity_live.modal : B.modal, B.tutup_titik);
     if (window.QKUK3D && typeof window.QKUK3D.update === "function") {
@@ -6547,113 +6819,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var OPn = B.terbuka || [], UPn = 0;
       OPn.forEach(function (r) { UPn += num(r.upnl_usd) || 0; });
       hON.textContent = OPn.length
-        ? OPn.length + " posisi · " + (UPn < 0 ? "−$" : "+$") + Math.abs(UPn).toFixed(2)
+        ? OPn.length + " posisi \u00b7 " + (UPn < 0 ? "\u2212$" : "+$") + Math.abs(UPn).toFixed(2)
         : "tidak ada posisi";
-      hON.style.color = OPn.length && UPn < 0 ? "var(--neg)" : OPn.length ? "var(--pos)" : "";
+      hON.style.color = OPn.length && UPn < 0 ? "var(--dn)" : OPn.length ? "var(--up)" : "";
     }
-    /* 12 Nov — nominal uang: margin terpakai, risiko (1R), dan target TP. */
-    var usd = function (v) {
-      var n = num(v);
-      return txt(n == null ? null : "$" + n.toFixed(2), "n");
-    };
-    table(openHost, [
-      { h: "engine", c: function (r) {
-          var ks = (r.kanal_ikut && r.kanal_ikut.length) ? r.kanal_ikut : [r.kanal];
-          return txt(ks.map(function (k) { return String(k || "").toUpperCase(); }).join(" + "), "st");
-        } },
-      /* 13 Nov — TF yang benar-benar dipakai engine ini (analisa & entry). */
-      { h: "TF analisa", c: function (r) { return txt(r.tf_analisa || "—", "dim"); } },
-      { h: "TF entry", c: function (r) { return txt(r.tf_entry || "—", "dim"); } },
-      /* 14 Nov — BONCE: target dipotong ≤0,8R + time-stop, bukan trade tren. */
-      { h: "bounce", c: function (r) {
-          return r.bounce ? txt("ya", "warn") : txt("—", "dim");
-        } },
-      { h: "time-stop", n: true, c: function (r) {
-          var m = num(r.time_stop_menit);
-          return m == null ? txt("—", "dim") : txt(m + "m", "dim");
-        } },
-      { h: "pair", c: function (r) { return txt(r.sym); } },
-      { h: "side", c: function (r) { return side(r.dir); } },
-      { h: "entry", n: true, c: function (r) { return txt(fp(r.entry), "n"); } },
-      { h: "stop", n: true, c: function (r) { return txt(fp(r.sl), "n"); } },
-      { h: "target", n: true, c: function (r) { return txt(r.tp == null ? null : fp(r.tp), "n"); } },
-      /* 12 Nov — PnL BERJALAN: harga mark + untung/rugi mengambang. */
-      { h: "mark", n: true, c: function (r) { return txt(r.mark == null ? null : fp(r.mark), "n"); } },
-      { h: "PnL $", n: true, c: function (r) {
-          var v = num(r.upnl_usd);
-          if (v == null) return txt(null);
-          return txt((v < 0 ? "−$" : "+$") + Math.abs(v).toFixed(2), "n " + (v < 0 ? "neg" : "pos"));
-        } },
-      { h: "PnL %", n: true, c: function (r) {
-          var p = num(r.upnl_pct);
-          if (p == null) return txt(null);
-          return txt((p < 0 ? "" : "+") + p.toFixed(2) + "%", "n " + (p < 0 ? "neg" : "pos"));
-        } },
-      { h: "margin $", n: true, c: function (r) { return usd(r.margin_usd); } },
-      { h: "risiko $", n: true, c: function (r) { return usd(r.risiko_usd); } },
-      { h: "TP $", n: true, c: function (r) { return usd(r.tp_usd); } },
-      { h: "skor", n: true, c: function (r) { return txt(r.skor == null ? null : (+r.skor).toFixed(0), "n"); } },
-      { h: "umur", n: true, c: function (r) {
-          var m = num(r.umur_menit);
-          return txt(m == null ? null : (m < 90 ? Math.round(m) + " mnt" : (m / 60).toFixed(1) + " jam"), "n dim");
-        } },
-      { h: "ukuran agent", n: true, c: function (r) {
-          var f = num(r.faktor_agent);
-          return txt(f == null ? "100%" : Math.round(f * 100) + "%", "n dim");
-        } },
-      /* 12 Nov (permintaan user) — putusan agent untuk posisi ini: setuju,
-         tolak, atau kecilkan. Arahkan kursor ke lencana untuk alasannya. */
-      { h: "agent", c: function (r) {
-          var a = r.agent || {};
-          if (!a.aksi) return txt("—", "dim");
-          var ak = String(a.aksi).toLowerCase();
-          var cls = ak === "setuju" ? "pos" : ak === "tolak" ? "neg" : "warn";
-          var y = num(a.yakin);
-          var n = pill(y == null ? ak : ak + " " + Math.round(y), cls);
-          if (a.alasan) n.title = a.alasan;
-          return n;
-        } },
-      /* 14 Nov (permintaan user) — KENAPA ditahan: alasan kelola.py + skor
-         momentum multi-TF, umur posisi, dan R saat putusan. Arahkan kursor
-         ke lencana untuk kalimat lengkapnya. */
-      { h: "sebab", c: function (r) {
-          var u = r.putusan || {};
-          if (!u.alasan) return txt("—", "dim");
-          var m = u.momentum || {};
-          var ak = String(u.aksi || "tahan").toLowerCase();
-          var n = pill(ak === "tutup" ? "tutup" : "tahan", ak === "tutup" ? "neg" : "warn");
-          var ket = u.alasan;
-          if (m.skor != null) ket += "\nmomentum " + (m.skor > 0 ? "+" : "") + m.skor + (m.arah ? " (" + m.arah + ")" : "");
-          if (u.umur_menit != null) ket += "\numur " + Math.round(u.umur_menit) + " mnt";
-          if (u.r != null) ket += " · " + (+u.r).toFixed(2) + "R";
-          n.title = ket;
-          return n;
-        } },
-      /* 14 Nov — batas leverage per pair: leverage pakai, maks bursa, dan
-         jarak likuidasi vs jarak SL (kursor untuk rinciannya). */
-      { h: "lev", n: true, c: function (r) {
-          if (r.leverage == null) return txt("—", "dim");
-          var t = txt(Math.round(r.leverage) + "x", "n dim");
-          t.title = "leverage pakai " + Math.round(r.leverage) + "x"
-            + (r.lev_maks == null ? "" : " · maks pair " + Math.round(r.lev_maks) + "x")
-            + (r.liq_jarak_pct == null ? "" : "\nlikuidasi ≈ " + (+r.liq_jarak_pct).toFixed(2) + "% gerak harga")
-            + (r.sl_jarak_pct == null ? "" : "\njarak SL " + (+r.sl_jarak_pct).toFixed(2) + "% → SL kena lebih dulu");
-          return t;
-        } },
-      /* 12 Nov — status tegas tiap baris: masih OPEN. */
-      { h: "status", c: function () { return pill("OPEN", "pos"); } }
-    ], B.terbuka || [], "Bot tidak sedang memegang posisi.", function (tr, r) {
-      /* 18 Nov (permintaan user) — posisi yang rugi mengambang >0,5R diberi
-         latar merah tipis supaya langsung terlihat tanpa menjumlah manual. */
-      var _ru = num(r.risiko_usd), _u = num(r.upnl_usd);
-      if (_ru && _u != null) {
-        var _R = _u / _ru;
-        if (_R <= -0.5) {
-          tr.classList.add("rowrugi");
-          tr.title = "rugi mengambang " + _R.toFixed(2) + "R (ambang sorot −0,5R)";
-        }
-      }
-    });
+    /* 4 Des (Upgrade #1) — Live Position Cards dengan Price Ruler SL—Entry—Mark—TP */
+    renderOpenPositionCards(openHost, B.terbuka || [], DATA && DATA.rust_daemon);
 
     botEquity(B.equity || []);
     /* 12 Nov — kurva kedua: kumulatif R per trade (dari blok riset). */
