@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://fapi.binance.com https://api.binance.com https://textdb.dev https://api.coingecko.com https://api.coinpaprika.com https://stablecoins.llama.fi https://api.alternative.me https://api.geckoterminal.com; object-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' 'sha256-e2t2T+pBqcPh8bSqjSNuTc6+tXfygJn1VsmYsKqkhQ8=' 'sha256-95J2J4Mx0occNK9lH+9k4YHFHzVAAO6NXs35cMbOul8='">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://fapi.binance.com https://api.binance.com https://textdb.dev https://api.coingecko.com https://api.coinpaprika.com https://stablecoins.llama.fi https://api.alternative.me https://api.geckoterminal.com; object-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' 'sha256-e2t2T+pBqcPh8bSqjSNuTc6+tXfygJn1VsmYsKqkhQ8=' 'sha256-1WDYUY6JuWByU1yET4pSBx0Khpb4ff2JfRKsSXQFpaI='">
 <script>try{if(top!==self){document.documentElement.style.display="none";top.location=self.location}}catch(e){}</script>
 <meta charset="utf-8">
 <title>QKUK — Riwayat Pilihan Admin (arsip)</title>
@@ -52,7 +52,7 @@ fetch("picks-data.json?t=" + Date.now(), { cache: "no-store" })
   /* 1 Nov — engine SWING (tf "4h") & WYCKOFF dimatikan (permintaan user) →
      pick mereka dibuang dari riwayat; kurva bulanan dihitung ulang dari
      baris tersisa supaya angkanya tidak membawa jejak engine yang mati. */
-  var eng = { "ob": "BRICK", "2h": "HARVEST", "ob4h": "BASTION 4H", "ob2h": "SCALP 2H", "15m": "DART", "30m": "REA", "1h": "SNIPER" };
+  var eng = { "apex4h": "APEX 4H", "ob": "BRICK", "2h": "HARVEST", "ob4h": "BASTION 4H", "ob2h": "SCALP 2H", "ob1d": "OB 1D", "tile": "TILE 30M", "15m": "DART", "30m": "REA", "1h": "SNIPER" };
   var MATI = { "4h": 1, "wyckoff": 1, "wyk": 1, "tell": 1, "whale": 1 };   /* pick engine mati = tak ditampilkan */
   var rows = (d.rows || []).filter(function (r) { return !MATI[r.tf]; });
   /* ── kurva bar per bulan (dihitung ulang dari baris bersih) ── */
