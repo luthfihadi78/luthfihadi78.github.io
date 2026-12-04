@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261204e";
+  var BUILD = "qkuk-bot-20261204f";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -4235,40 +4235,61 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var fak = num(RG.faktor_ukuran);
     host.innerHTML = "";
 
-    var box = el("div", "rgx " + kls);
+    var box = el("div", "rgx rgx-v2 " + kls);
     var head = el("div", "rgx-head");
     var hl = el("span", null, "regime kripto · skor komposit 0–100");
     head.appendChild(hl);
-    var meta = el("b", null,
-      (fak == null ? "pengali ukuran —" : "pengali ukuran ×" + fak.toFixed(2))
-      + " · " + (RG.dibuat ? String(RG.dibuat).slice(11, 16) + " UTC" : "—")
-      + (RG.sumber ? " · " + RG.sumber : ""));
-    head.appendChild(meta);
+    var hRight = el("div", "rgx-meta");
+    if (fak != null) {
+      hRight.appendChild(el("span", "rgx-mult " + kls, "ukuran ×" + fak.toFixed(2)));
+    }
+    hRight.appendChild(el("b", null,
+      (RG.dibuat ? String(RG.dibuat).slice(11, 16) + " UTC" : "—")
+      + (RG.sumber ? " · " + RG.sumber : "")));
+    head.appendChild(hRight);
     box.appendChild(head);
 
     var body = el("div", "rgx-body");
     var dial = el("div", "rgx-dial");
+    var ringBox = el("div", "rgx-dial-ring");
+    ringBox.appendChild(el("i", "rgx-halo " + kls));
+
     var NS = "http://www.w3.org/2000/svg";
     var svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 92 92");
+    svg.setAttribute("viewBox", "0 0 116 116");
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", "skor regime " + Math.round(skor) + " dari 100, " + lab);
-    var lingkar = 2 * Math.PI * 36;
+
+    /* Outer dashed orbital telemetry ring (continuous gentle spin) */
+    var orb = document.createElementNS(NS, "circle");
+    orb.setAttribute("cx", "58"); orb.setAttribute("cy", "58"); orb.setAttribute("r", "52");
+    orb.setAttribute("class", "rgx-orbit " + kls);
+    svg.appendChild(orb);
+
+    /* Inner dial arcs rotated -90° so 0% starts cleanly at 12 o'clock */
+    var arcG = document.createElementNS(NS, "g");
+    arcG.setAttribute("transform", "rotate(-90 58 58)");
+    var lingkar = 2 * Math.PI * 42;
     var bg = document.createElementNS(NS, "circle");
-    bg.setAttribute("cx", "46"); bg.setAttribute("cy", "46"); bg.setAttribute("r", "36");
+    bg.setAttribute("cx", "58"); bg.setAttribute("cy", "58"); bg.setAttribute("r", "42");
     bg.setAttribute("class", "rgx-ring-bg");
-    svg.appendChild(bg);
+    arcG.appendChild(bg);
     var fg = document.createElementNS(NS, "circle");
-    fg.setAttribute("cx", "46"); fg.setAttribute("cy", "46"); fg.setAttribute("r", "36");
+    fg.setAttribute("cx", "58"); fg.setAttribute("cy", "58"); fg.setAttribute("r", "42");
     fg.setAttribute("class", "rgx-ring-fg " + kls);
     fg.setAttribute("stroke-dasharray", String(lingkar.toFixed(1)));
     fg.setAttribute("stroke-dashoffset", String(lingkar.toFixed(1)));
-    svg.appendChild(fg);
-    dial.appendChild(svg);
+    arcG.appendChild(fg);
+    svg.appendChild(arcG);
+    ringBox.appendChild(svg);
+
     var tengah = el("div", "rgx-tengah");
-    tengah.appendChild(el("b", null, String(Math.round(skor))));
+    var skorEl = el("b", null, "0");
+    tengah.appendChild(skorEl);
     tengah.appendChild(el("span", null, "/100"));
-    dial.appendChild(tengah);
+    ringBox.appendChild(tengah);
+    dial.appendChild(ringBox);
+
     var pile = el("span", "rgx-lab " + kls);
     pile.appendChild(el("i", null));
     pile.appendChild(el("span", null, lab));
@@ -4280,16 +4301,18 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var wrap = el("div", "rgx-komp");
     keys.forEach(function (k, i) {
       var v = komp[k] || {}, s = Math.max(0, Math.min(100, num(v.skor) || 0));
-      var row = el("div", "rgx-row");
+      var rk = _rgKls(s);
+      var row = el("div", "rgx-row is-" + rk);
+      row.style.animationDelay = (i * 55) + "ms";
       var rowHead = el("div", "rgx-row-h");
       rowHead.appendChild(el("span", "rgx-nm", RG_NAMA[k] || k.replace(/_/g, " ")));
       var bob = num(v.bobot);
       rowHead.appendChild(el("em", "rgx-bb", bob == null ? "" : bob + "%"));
-      rowHead.appendChild(el("b", "rgx-v n " + _rgKls(s), String(Math.round(s))));
+      rowHead.appendChild(el("b", "rgx-v n " + rk, String(Math.round(s))));
       row.appendChild(rowHead);
       var bar = el("span", "rgx-bar");
       var fill = el("i", null);
-      fill.className = _rgKls(s);
+      fill.className = rk;
       fill.style.width = "0%";
       bar.appendChild(fill);
       row.appendChild(bar);
@@ -4297,7 +4320,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         + (bob == null ? "" : " · bobot " + bob + "%")
         + "\n" + JSON.stringify(v.detail || {});
       wrap.appendChild(row);
-      setTimeout(function () { fill.style.width = s + "%"; }, 60 + i * 55);
+      setTimeout(function () { fill.style.width = s + "%"; }, 80 + i * 65);
     });
     body.appendChild(wrap);
     box.appendChild(body);
@@ -4312,10 +4335,26 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       box.appendChild(el("p", "rgx-note rgx-dim",
         "ukuran entry ×" + fak.toFixed(2) + " — " + petunjuk + ". Skor tidak pernah memblokir entry, hanya mengecilkan."));
     }
-    setTimeout(function () {
-      fg.setAttribute("stroke-dashoffset",
-        String((lingkar * (1 - skor / 100)).toFixed(1)));
-    }, 40);
+    /* Smooth cubic ease-out count-up + arc sweep (respects reduced-motion) */
+    var targetSkor = Math.round(skor);
+    var noMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (noMotion) {
+      skorEl.textContent = String(targetSkor);
+      fg.setAttribute("stroke-dashoffset", String((lingkar * (1 - skor / 100)).toFixed(1)));
+    } else {
+      setTimeout(function () {
+        fg.setAttribute("stroke-dashoffset",
+          String((lingkar * (1 - skor / 100)).toFixed(1)));
+      }, 45);
+      var tStart = null, dur = 820;
+      (function tickSkor(ts) {
+        if (!tStart) tStart = ts;
+        var p = Math.min(1, (ts - tStart) / dur);
+        var eased = 1 - Math.pow(1 - p, 3);
+        skorEl.textContent = String(Math.round(targetSkor * eased));
+        if (p < 1) requestAnimationFrame(tickSkor);
+      })(performance.now());
+    }
   }
 
   /* 19 Nov (permintaan user) — RADAR AGENT versi KARTU (bento).
