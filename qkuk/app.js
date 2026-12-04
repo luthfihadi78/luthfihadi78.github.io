@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261204d";
+  var BUILD = "qkuk-bot-20261204e";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -7593,6 +7593,26 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       { h: "total $", n: true, c: function (r) { return usd(r.usd); } },
       { h: "terbuka", n: true, c: function (r) { return txt(r.open, "n dim"); } }
     ], barisAcc, "Belum ada trade bot yang tertutup — akurasi muncul setelah TP/SL pertama.");
+    _balanceBotGrids();
+  }
+
+  /* 4 Des 2026 — Penyeimbang simetri grid 2-kolom: jika jumlah kartu aktif
+     (non-kosong & tidak hidden) ganjil, kartu terakhir otomatis melebar 100%
+     agar tidak pernah ada ruang kosong sebelah kanan. */
+  function _balanceBotGrids() {
+    [".bot-ops-grid", ".bot-ana-grid"].forEach(function (sel) {
+      var grid = $(sel);
+      if (!grid) return;
+      var vis = [];
+      Array.prototype.forEach.call(grid.children, function (ch) {
+        ch.classList.remove("is-span-full");
+        if (ch.hidden || ch.classList.contains("bot-ops-wide")) return;
+        if (ch.innerHTML.trim().length > 0) vis.push(ch);
+      });
+      if (vis.length % 2 === 1) {
+        vis[vis.length - 1].classList.add("is-span-full");
+      }
+    });
   }
 
   /* 15 Nov (permintaan user) — jumlah agent + log komunikasi terstruktur.
@@ -9721,6 +9741,15 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     document.body.classList.toggle("mode-bot", m === "bot");
     document.body.classList.toggle("mode-pnl", m === "pnl");
     requestAnimationFrame(_modeIndUpdate);
+    if (m === "bot") {
+      /* Pastikan kanvas Command Deck 2D Retina & grid simetri terukur ulang setelah unhide */
+      requestAnimationFrame(function () {
+        if (window.QKUK3D && typeof window.QKUK3D.resize === "function") {
+          try { window.QKUK3D.resize(); } catch (_e3r) {}
+        }
+        _balanceBotGrids();
+      });
+    }
     if (m === "pnl" && (DATA || BOT_LAST)) {
       /* Pastikan SVG equity & meter dompet tergambar penuh setelah unhide */
       requestAnimationFrame(function () {
