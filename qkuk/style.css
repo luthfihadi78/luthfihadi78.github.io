@@ -1528,33 +1528,37 @@ select.lg-sel{margin-left:auto}
 .jrk-last{color:var(--fg-2)}
 .jrk-c{font-variant-numeric:tabular-nums}
 
-/* ── 4 Des 2026: 4 Nuansa Latar Gauge Live (Pilihan User) ───────────────
-   Crash     = Red Alert Cockpit (vignette + scanline + dual beacons + lava)
-   Netral    = Zero-G Deep Mist (moonlight halo + static micro-dot equilibrium)
-   Long      = Emerald Current (jade-emerald updraft + warm gold whisper)
-   Altseason = Cyber-Prism Aurora (lime-cyan aurora ribbons + digital grid)
-   Short/Deg = dipertahankan seperti semula. */
+/* ── 4 Des 2026: Nuansa Latar Gauge Live (Zero-Lag 60fps, GPU-safe) ──────
+   Tanpa animasi `filter:` atau conic-gradient raksasa yang membebani GPU Retina.
+   Hanya gradien statis + napas `opacity` murni (compositor-only, 0% repaint):
+   • Crash     = Blood Moon Eclipse (#5) + Black Swan Storm (#3)
+   • Netral    = Zero-G Deep Mist (cahaya bulan tipis + grid titik mikro)
+   • Long      = Emerald Current (updraft zamrud tenang + bisikan emas)
+   • Altseason = Cyber-Prism Aurora (pita lime-cyan + grid digital tipis)
+   • Short/Deg = dipertahankan. */
 #tema{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;overflow:hidden;
-  transition:opacity 1.2s ease}
-#tema::before,#tema::after{content:"";position:absolute;inset:-25%;pointer-events:none;
-  opacity:0;transition:opacity 1.1s ease}
+  transition:opacity 1s ease;contain:strict}
+#tema::before{content:"";position:absolute;pointer-events:none;opacity:0;
+  transition:opacity 1s ease;will-change:opacity}
 
-/* CRASH: Red Alert Cockpit + Volcanic Underglow + CRT Scanlines + Dual Beacons */
+/* CRASH: Blood Moon Eclipse (#5) + Black Swan Dark Storm (#3) — 0% filter repaint */
 body.tema-crash #tema{opacity:1;background:
-  radial-gradient(ellipse 95% 85% at 50% 45%,transparent 48%,rgba(42,7,9,.72) 100%),
-  radial-gradient(125% 58% at 50% 116%,rgba(220,38,38,.40),transparent 62%),
-  radial-gradient(82% 40% at 15% 112%,rgba(234,88,12,.26),transparent 60%),
-  radial-gradient(82% 40% at 85% 112%,rgba(185,28,28,.34),transparent 60%),
-  repeating-linear-gradient(0deg,rgba(255,77,77,.032) 0 1px,transparent 1px 4px);
-  animation:tema-api 3.8s ease-in-out infinite}
-body.tema-crash #tema::before{opacity:.85;
-  background:conic-gradient(from 120deg at 14% 8%,transparent 0deg,rgba(255,68,68,.20) 24deg,transparent 56deg);
-  transform-origin:14% 8%;animation:tema-beacon-l 7.5s ease-in-out infinite alternate}
-body.tema-crash #tema::after{opacity:.85;
-  background:conic-gradient(from 210deg at 86% 8%,transparent 0deg,rgba(255,109,94,.18) 24deg,transparent 56deg);
-  transform-origin:86% 8%;animation:tema-beacon-r 8.6s ease-in-out infinite alternate}
+  radial-gradient(ellipse 92% 82% at 50% 42%,transparent 48%,rgba(26,5,7,.76) 100%),
+  radial-gradient(105% 44% at 50% 108%,rgba(148,22,28,.28),transparent 62%),
+  linear-gradient(180deg,rgba(20,6,8,.82) 0%,rgba(7,11,9,.15) 45%,rgba(18,5,7,.52) 100%)}
+body.tema-crash #tema::before{
+  /* Siluet Gerhana Bulan Merah (Blood Moon Corona) di belakang bagian atas gauge */
+  left:50%;top:42px;width:360px;height:360px;margin-left:-180px;border-radius:50%;
+  background:radial-gradient(circle at 50% 50%,
+    rgba(6,8,8,.92) 0%,
+    rgba(6,8,8,.88) 38%,
+    rgba(220,38,38,.40) 44%,
+    rgba(255,88,72,.20) 50%,
+    rgba(153,27,27,.09) 62%,
+    transparent 74%);
+  opacity:.72;animation:tema-breathe 6.5s ease-in-out infinite}
 
-/* NETRAL: Zero-G Deep Mist (cahaya bulan redup di tengah + titik mikro statis) */
+/* NETRAL: Zero-G Deep Mist */
 body.tema-netral #tema{opacity:1;background:
   radial-gradient(64% 46% at 50% 22%,rgba(216,200,154,.075),transparent 68%),
   radial-gradient(85% 42% at 50% 108%,rgba(156,176,166,.06),transparent 64%),
@@ -1566,17 +1570,17 @@ body.tema-short #tema{opacity:1;background:
   radial-gradient(110% 50% at 50% 116%,rgba(232,135,124,.16),transparent 62%),
   radial-gradient(70% 34% at 20% 110%,rgba(232,135,124,.10),transparent 60%)}
 
-/* LONG: Emerald Current (updraft zamrud tenang + bisikan emas kanan bawah) */
+/* LONG: Emerald Current */
 body.tema-long #tema{opacity:1;background:
   radial-gradient(115% 58% at 50% 116%,rgba(16,185,129,.25),transparent 64%),
   radial-gradient(80% 42% at 14% 106%,rgba(6,78,59,.42),transparent 62%),
   radial-gradient(58% 36% at 86% 108%,rgba(216,200,154,.16),transparent 62%),
   radial-gradient(70% 34% at 75% 18%,rgba(45,212,167,.07),transparent 65%)}
-body.tema-long #tema::before{opacity:.75;
-  background:radial-gradient(55% 42% at 62% 72%,rgba(45,212,167,.10),transparent 68%);
-  animation:tema-current 9s ease-in-out infinite alternate}
+body.tema-long #tema::before{inset:0;
+  background:radial-gradient(56% 42% at 64% 74%,rgba(45,212,167,.11),transparent 68%);
+  opacity:.65;animation:tema-breathe 8s ease-in-out infinite}
 
-/* ALTSEASON: Cyber-Prism Aurora (pita lime-cyan atas & bawah + grid digital) */
+/* ALTSEASON: Cyber-Prism Aurora */
 body.tema-altseason #tema{opacity:1;background:
   radial-gradient(112% 52% at 50% 114%,rgba(182,243,107,.24),transparent 62%),
   radial-gradient(84% 42% at 14% 106%,rgba(34,211,238,.20),transparent 60%),
@@ -1585,25 +1589,19 @@ body.tema-altseason #tema{opacity:1;background:
   linear-gradient(rgba(34,211,238,.062) 1px,transparent 1px),
   linear-gradient(90deg,rgba(34,211,238,.062) 1px,transparent 1px);
   background-size:auto,auto,auto,auto,44px 44px,44px 44px}
-body.tema-altseason #tema::before{opacity:.9;
+body.tema-altseason #tema::before{inset:0;
   background:
-    radial-gradient(62% 28% at 32% 16%,rgba(182,243,107,.16),transparent 66%),
-    radial-gradient(58% 28% at 74% 22%,rgba(34,211,238,.16),transparent 66%);
-  animation:tema-aurora 11s ease-in-out infinite alternate}
+    radial-gradient(62% 28% at 30% 16%,rgba(182,243,107,.16),transparent 66%),
+    radial-gradient(58% 28% at 72% 22%,rgba(34,211,238,.16),transparent 66%);
+  opacity:.75;animation:tema-breathe 7.5s ease-in-out infinite}
 
 body.tema-deg #tema{opacity:1;background:
   radial-gradient(100% 48% at 50% 116%,rgba(238,180,76,.16),transparent 62%)}
 
-@keyframes tema-api{0%,100%{filter:brightness(1)}18%{filter:brightness(1.20)}
-  37%{filter:brightness(.90)}55%{filter:brightness(1.14)}74%{filter:brightness(.95)}}
-@keyframes tema-beacon-l{0%{transform:rotate(-24deg)}100%{transform:rotate(28deg)}}
-@keyframes tema-beacon-r{0%{transform:rotate(26deg)}100%{transform:rotate(-26deg)}}
-@keyframes tema-current{0%{transform:translate(-4%,3%) scale(1)}100%{transform:translate(5%,-4%) scale(1.08)}}
-@keyframes tema-aurora{0%{transform:translate(-6%,0) scale(1)}50%{transform:translate(5%,3%) scale(1.06)}
-  100%{transform:translate(-2%,-2%) scale(1.02)}}
+@keyframes tema-breathe{0%,100%{opacity:.52}50%{opacity:.92}}
 @media (prefers-reduced-motion:reduce){
-  body.tema-crash #tema,body.tema-crash #tema::before,body.tema-crash #tema::after,
-  body.tema-long #tema::before,body.tema-altseason #tema::before{animation:none!important}
+  body.tema-crash #tema::before,body.tema-long #tema::before,body.tema-altseason #tema::before{
+    animation:none!important}
 }
 
 /* ── 16 Okt: lapisan partikel nuansa (#nuansa) — pasar jadi "hidup" ──
