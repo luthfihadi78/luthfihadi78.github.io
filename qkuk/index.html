@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(top!==self){document.documentElement.style.display="none";top.location=self.location}if(sessionStorage.getItem("qkuk_admin_ok")==="1"||sessionStorage.getItem("qkuk_user_ok")==="1")document.documentElement.classList.add("authed")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20261204b">
+<link rel="stylesheet" href="style.css?v=20261204c">
 </head>
 <body>
 
@@ -205,69 +205,98 @@
         · <a class="riwayat-link" href="#riwayat" id="bot-to-pnl">riwayat &amp; dompet →</a>
         · <a class="riwayat-link" href="playbook.html">playbook entry →</a></span>
     </div>
-    <!-- Fokus operasional Bot & Agent (riwayat trade, equity, dompet, kalender ada di tab Riwayat) -->
+    <!-- Pintasan sesuai urutan baru: Mission Control dulu, baru operasional & sistem -->
     <div class="bot-jump">
       <a href="#bot-agent-3d">command deck</a>
-      <a href="#bot-dampak">dampak</a>
-      <a href="#bot-perbandingan">live vs RFC</a>
-      <a href="#bot-gerbang">gerbang</a>
+      <a href="#bot-regime">regime</a>
       <a href="#bot-open-h">posisi</a>
       <a href="#bot-radar">radar</a>
       <a href="#bot-antrean">antrean</a>
-      <a href="#wal-cap">db/wal</a>
-      <a href="#rev-cap">reversal</a>
-      <a href="#bot-analitik">analitik agent</a>
+      <a href="#bot-ops-tier">operasional</a>
+      <a href="#bot-agents-fold">13 agent</a>
+      <a href="#bot-sys-tier">db &amp; reversal</a>
+      <a href="#bot-analitik">analitik</a>
     </div>
-    <!-- 29 Nov — VISUALISASI 3D THREE.JS PERGERAKAN 12 AGENT HARNESS -->
+
+    <!-- ══ TIER 01: LIVE MISSION CONTROL ═══════════════════════════════════ -->
+    <div class="bot-tier-h"><span>01 // live mission control</span><i>command deck · regime · posisi terbuka · radar · antrean</i></div>
+
+    <!-- 1. VISUALISASI 3D AGENT COMMAND DECK -->
     <div class="bot-eq a3d-box" id="bot-agent-3d"></div>
-    <!-- 24 Nov — PROFIL AGENT (versi ringkas) -->
-    <div class="bot-eq" id="bot-agents-grid">
-      <div class="bot-eq-h"><span>agent harness · siapa memutus apa</span><b>13 peran</b></div>
-      <div class="ag-grid">
-        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>Agent ENTRY</b><span>setuju / tolak / tunggu / kecilkan</span></div>
-        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>Agent POSISI</b><span>tahan / tutup + usul SL</span></div>
-        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>technical</b><span>skor QKUK, lantai arah</span></div>
-        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>microstructure</b><span>footprint / CVD / OI</span></div>
-        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>regime</b><span>TRENDING / RANGING / HIGH_VOL</span></div>
-        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>memory</b><span>trade serupa → WR &amp; EV</span></div>
-        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>fade</b><span>crowding saat RANGING</span></div>
-        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>structure</b><span>IFVG / imbalance / S-R</span></div>
-        <div class="ag-card"><span class="ag-st on">BARU</span><b>pd_zone</b><span>Fib 0/0.5/1 P/D · EQL &amp; EQH</span></div>
-        <div class="ag-card"><span class="ag-st shadow">BAYANGAN</span><b>debat &amp; risiko</b><span>bull/bear → trader → risk gate</span></div>
-        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>BTC monitor</b><span>arah BTC 5m–4h</span></div>
-        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>riset harian</b><span>bedah sinyal + ilmu komposisi</span></div>
-        <div class="ag-card"><span class="ag-st on">AKTIF</span><b>notifikasi</b><span>suara + alarm duplikat</span></div>
+
+    <!-- 2. RINGKASAN STATUS CEPAT + REGIME KRIPTO 0–100 -->
+    <div class="bc-sum bot-sum-bar" id="bot-sum"></div>
+    <div id="bot-regime" class="bot-card-wrap"></div>
+
+    <!-- 3. POSISI TERBUKA · SEDANG DIPEGANG -->
+    <div class="bot-live-panel" id="bot-open-panel">
+      <div class="bot-eq-h" id="bot-open-h">
+        <span>posisi terbuka · sedang dipegang</span><b id="bot-open-n">—</b>
       </div>
-      <p class="cap">Tujuh analis deterministik (termasuk <b>pd_zone</b>: Fib 0/0,5/1 Harga Premium &amp; Discount + <b>EQL</b> Equal Low &amp; <b>EQH</b> Equal High)
-        dikirim ke LLM lewat field <b>panel</b> dan dicatat di setiap entry &amp; sell. Agent hanya boleh
-        <b>mengurangi</b> — tidak bikin trade baru, membalik arah, atau naikkan ukuran &gt;100%.
-        <b>harness.py</b> = meja konteks, bukan pemutus.</p>
+      <div class="tw" id="bot-open"></div>
     </div>
-    <div id="bot-dampak"></div>
-    <div id="bot-perbandingan"></div>
-    <div id="bot-gerbang"></div>
-    <div id="bot-agentstatus"></div>
-    <div id="bot-relay"></div>
-    <div class="bc-sum" id="bot-sum"></div>
-    <div id="bot-regime"></div>
-    <div class="bot-eq-h" id="bot-open-h">
-      <span>posisi terbuka · sedang dipegang</span><b id="bot-open-n">—</b>
+
+    <!-- 4. RADAR AGENT · APA YANG SEDANG DIKERJAKAN -->
+    <div id="bot-radar" class="bot-card-wrap"></div>
+
+    <!-- 5. ANTREAN AKTIF · PENDING.JSON -->
+    <div id="bot-antrean" class="bot-card-wrap"></div>
+
+    <!-- ══ TIER 02: OPERASIONAL, GERBANG & PERAN AGENT ═════════════════════ -->
+    <div class="bot-tier-h" id="bot-ops-tier"><span>02 // operasional &amp; gerbang</span><i>status harness · gerbang arah · dampak · live vs RFC · relay</i></div>
+    <div class="bot-ops-grid">
+      <div id="bot-gerbang"></div>
+      <div id="bot-agentstatus"></div>
+      <div id="bot-dampak"></div>
+      <div id="bot-perbandingan"></div>
+      <div id="bot-relay" class="bot-ops-wide"></div>
     </div>
-    <div class="tw" id="bot-open"></div>
-    <div id="bot-radar"></div>
-    <div id="bot-antrean"></div>
-    <div class="bot-eq">
-      <div class="bot-eq-h"><span id="wal-cap">kesehatan DB · WAL &amp; checkpoint</span><b id="wal-status">—</b></div>
-      <div class="tw" id="wal-tabel"></div>
-      <p class="cap">db = berkas utama · wal = jurnal yang belum di-checkpoint · shm = indeks bersama.
-        checkpoint PASSIVE: <b>busy 0</b> = bisa jalan, <b>busy 1</b> = tertahan transaksi terbuka (WAL akan tumbuh).</p>
+
+    <!-- 13 Peran Agent Harness (rapi dalam panel lipat 1-klik) -->
+    <details class="bot-fold" id="bot-agents-fold">
+      <summary class="bot-fold-h">
+        <span>agent harness · siapa memutus apa</span>
+        <b>13 peran · klik untuk lihat</b>
+      </summary>
+      <div class="bot-fold-body" id="bot-agents-grid">
+        <div class="ag-grid">
+          <div class="ag-card"><span class="ag-st on">AKTIF</span><b>Agent ENTRY</b><span>setuju / tolak / tunggu / kecilkan</span></div>
+          <div class="ag-card"><span class="ag-st on">AKTIF</span><b>Agent POSISI</b><span>tahan / tutup + usul SL</span></div>
+          <div class="ag-card"><span class="ag-st on">AKTIF</span><b>technical</b><span>skor QKUK, lantai arah</span></div>
+          <div class="ag-card"><span class="ag-st on">AKTIF</span><b>microstructure</b><span>footprint / CVD / OI</span></div>
+          <div class="ag-card"><span class="ag-st on">AKTIF</span><b>regime</b><span>TRENDING / RANGING / HIGH_VOL</span></div>
+          <div class="ag-card"><span class="ag-st on">AKTIF</span><b>memory</b><span>trade serupa → WR &amp; EV</span></div>
+          <div class="ag-card"><span class="ag-st on">AKTIF</span><b>fade</b><span>crowding saat RANGING</span></div>
+          <div class="ag-card"><span class="ag-st on">AKTIF</span><b>structure</b><span>IFVG / imbalance / S-R</span></div>
+          <div class="ag-card"><span class="ag-st on">BARU</span><b>pd_zone</b><span>Fib 0/0.5/1 P/D · EQL &amp; EQH</span></div>
+          <div class="ag-card"><span class="ag-st shadow">BAYANGAN</span><b>debat &amp; risiko</b><span>bull/bear → trader → risk gate</span></div>
+          <div class="ag-card"><span class="ag-st on">AKTIF</span><b>BTC monitor</b><span>arah BTC 5m–4h</span></div>
+          <div class="ag-card"><span class="ag-st on">AKTIF</span><b>riset harian</b><span>bedah sinyal + ilmu komposisi</span></div>
+          <div class="ag-card"><span class="ag-st on">AKTIF</span><b>notifikasi</b><span>suara + alarm duplikat</span></div>
+        </div>
+        <p class="cap">Tujuh analis deterministik (termasuk <b>pd_zone</b>: Fib 0/0,5/1 Harga Premium &amp; Discount + <b>EQL</b> Equal Low &amp; <b>EQH</b> Equal High)
+          dikirim ke LLM lewat field <b>panel</b> dan dicatat di setiap entry &amp; sell. Agent hanya boleh
+          <b>mengurangi</b> — tidak bikin trade baru, membalik arah, atau naikkan ukuran &gt;100%.
+          <b>harness.py</b> = meja konteks, bukan pemutus.</p>
+      </div>
+    </details>
+
+    <!-- ══ TIER 03: KESEHATAN SISTEM & REVERSAL ════════════════════════════ -->
+    <div class="bot-tier-h" id="bot-sys-tier"><span>03 // kesehatan sistem</span><i>SQLite WAL · blokir entry lawan &amp; jejak reversal</i></div>
+    <div class="bot-sys-grid">
+      <div class="bot-eq pnl-card">
+        <div class="bot-eq-h"><span id="wal-cap">kesehatan DB · WAL &amp; checkpoint</span><b id="wal-status">—</b></div>
+        <div class="tw" id="wal-tabel"></div>
+        <p class="cap">db = berkas utama · wal = jurnal yang belum di-checkpoint · shm = indeks bersama.
+          checkpoint PASSIVE: <b>busy 0</b> = bisa jalan, <b>busy 1</b> = tertahan transaksi terbuka.</p>
+      </div>
+      <div class="bot-eq pnl-card">
+        <div class="bot-eq-h"><span id="rev-cap">reversal · blokir entry lawan &amp; jejak</span><b id="rev-status">—</b></div>
+        <div class="tw" id="rev-tabel"></div>
+        <p class="cap" id="rev-hasil"></p>
+      </div>
     </div>
-    <div class="bot-eq">
-      <div class="bot-eq-h"><span id="rev-cap">reversal · blokir entry lawan &amp; jejak</span><b id="rev-status">—</b></div>
-      <div class="tw" id="rev-tabel"></div>
-      <p class="cap" id="rev-hasil"></p>
-    </div>
-    <p class="cap">Tab ini khusus operasional <b>Bot &amp; Agent</b> (posisi aktif, radar, antrean, diagnostik). Dompet digital, grafik equity, kalender harian profit/minus, dan semua riwayat trade berada di tab <b>Riwayat</b>.</p>
+    <p class="cap">Tab ini khusus operasional <b>Bot &amp; Agent</b> (mission control, posisi aktif, radar, antrean, diagnostik). Dompet digital, grafik equity, kalender profit/minus, dan riwayat trade ada di tab <b>Riwayat</b>.</p>
   </section>
 
   <!-- 4 Des 2026 (permintaan user) — TAB BARU "RIWAYAT": khusus dompet digital,
@@ -406,12 +435,14 @@
       <h2><i>&gt;</i> Analitik agent &amp; sistem</h2>
       <span class="hint">diagnostik · pertahanan · veto agent · bukti historis · strategi · koreksi · log</span>
     </div>
-    <div id="bot-diag"></div>
-    <div id="bot-skill"></div>
-    <div id="bot-pertahanan"></div>
-    <div id="bot-agent"></div>
-    <div id="bot-situs"></div>
-    <div id="bot-agents"></div>
+    <div class="bot-ana-grid">
+      <div id="bot-diag"></div>
+      <div id="bot-skill"></div>
+      <div id="bot-pertahanan"></div>
+      <div id="bot-agent"></div>
+      <div id="bot-situs"></div>
+      <div id="bot-agents"></div>
+    </div>
     <div id="bot-panel"></div>
     <div id="bot-agent-pos"></div>
     <div id="bot-bukti"></div>
@@ -419,7 +450,15 @@
     <div id="bot-laporan-tahan"></div>
     <div id="bot-rebound"></div>
     <div id="bot-koreksi"></div>
-    <div id="bot-log"></div>
+    <details class="bot-fold" id="bot-log-fold">
+      <summary class="bot-fold-h">
+        <span>log mentah bot &amp; keputusan terakhir</span>
+        <b>klik untuk buka log</b>
+      </summary>
+      <div class="bot-fold-body">
+        <div id="bot-log"></div>
+      </div>
+    </details>
     <p class="cap">Sumber: harness &amp; journal bot (zenbnb/autotrade) — grafik equity, dompet digital, kalender profit/minus, dan tabel riwayat trade ada di tab <b>Riwayat</b>.</p>
   </section>
 
@@ -446,6 +485,6 @@
 </div>
 
 <script src="agent3d.js?v=20261130d" defer></script>
-<script src="app.js?v=20261204b" defer></script>
+<script src="app.js?v=20261204c" defer></script>
 </body>
 </html>

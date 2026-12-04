@@ -3021,8 +3021,62 @@ body.mode-pnl #pnl>.sec-h>span.hint{font-size:9.5px}
 #bot-riwayat tbody tr.rw-pos td:first-child{box-shadow:inset 3px 0 0 var(--up)}
 #bot-riwayat tbody tr.rw-neg td:first-child{box-shadow:inset 3px 0 0 var(--dn)}
 
+/* ═══ 4 Des 2026 — SUSUNAN 3-TIER RAPI TAB BOT & AGENT ═══════════════════ */
+.bot-tier-h{display:flex;align-items:center;gap:12px;margin:22px 0 12px;padding-bottom:6px;
+  border-bottom:1px solid var(--line)}
+.bot-tier-h:first-of-type{margin-top:8px}
+.bot-tier-h span{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--ac);white-space:nowrap}
+.bot-tier-h i{font-style:normal;font-family:var(--mono);font-size:9.5px;color:var(--fg-3);
+  letter-spacing:.04em}
+@media(max-width:640px){.bot-tier-h{flex-direction:column;align-items:flex-start;gap:2px}}
+
+.bot-sum-bar{margin:10px 0 12px}
+.bot-card-wrap{margin:12px 0}
+
+/* Panel highlight untuk Posisi Terbuka agar langsung jadi pusat perhatian */
+.bot-live-panel{position:relative;margin:14px 0 16px;padding:14px 16px 12px;
+  border:1px solid rgba(110,231,183,.30);border-top:2px solid var(--ac);
+  border-radius:14px;background:
+    radial-gradient(100% 140% at 0% 0%,rgba(110,231,183,.07) 0%,transparent 55%),
+    var(--s1);
+  box-shadow:0 10px 28px rgba(0,0,0,.28);
+  transition:border-color .22s ease,box-shadow .22s ease}
+.bot-live-panel:hover{border-color:rgba(110,231,183,.48);box-shadow:0 12px 32px rgba(0,0,0,.34)}
+.bot-live-panel .bot-eq-h{margin-top:0;margin-bottom:10px}
+.bot-live-panel .tw{margin:0}
+
+/* Grid 2-kolom untuk Operasional, Sistem, dan Analitik Agent */
+.bot-ops-grid,.bot-sys-grid,.bot-ana-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0 14px;
+  align-items:start}
+.bot-ops-grid>*:empty,.bot-ana-grid>*:empty{display:none}
+.bot-ops-wide{grid-column:1 / -1}
+.bot-ops-grid .op-card,.bot-ana-grid .bot-eq,.bot-ana-grid .op-card{margin:0;height:100%}
+@media(max-width:880px){
+  .bot-ops-grid,.bot-sys-grid,.bot-ana-grid{grid-template-columns:1fr}
+}
+
+/* Panel lipat rapi (13 Peran Agent & Log Mentah) */
+.bot-fold{margin:12px 0 16px;border:1px solid var(--line);border-radius:12px;
+  background:var(--s1);overflow:hidden;transition:border-color .2s ease}
+.bot-fold:hover,.bot-fold[open]{border-color:var(--line-2)}
+.bot-fold-h{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 16px;cursor:pointer;list-style:none;user-select:none;
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--fg-2);transition:color .18s ease,background .18s ease}
+.bot-fold-h::-webkit-details-marker{display:none}
+.bot-fold-h:hover{color:var(--fg);background:rgba(110,231,183,.04)}
+.bot-fold-h span::before{content:"\25b8";display:inline-block;margin-right:8px;color:var(--ac);
+  transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.bot-fold[open] .bot-fold-h span::before{transform:rotate(90deg)}
+.bot-fold-h b{font-size:10px;font-weight:600;letter-spacing:.08em;color:var(--fg-3)}
+.bot-fold-body{padding:0 16px 14px;border-top:1px solid var(--line);
+  animation:qk-tab-in .26s cubic-bezier(.22,1,.36,1) both}
+.bot-fold-body .ag-grid{margin-top:12px}
+
 @media(prefers-reduced-motion:reduce){
-  .wrap > section:not([hidden]),.pw-card,.pw-kpi,.kal-cell,.kal-cell.neg,.pw-card::before,.pw-badge i{
+  .wrap > section:not([hidden]),.pw-card,.pw-kpi,.kal-cell,.kal-cell.neg,.pw-card::before,.pw-badge i,.bot-fold-body{
     animation:none!important}
-  .mt-ind,.pw-bar-fill,.pw-wlbar i{transition:none!important}
+  .mt-ind,.pw-bar-fill,.pw-wlbar i,.bot-fold-h span::before{transition:none!important}
 }
