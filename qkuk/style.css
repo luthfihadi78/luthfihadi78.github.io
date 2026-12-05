@@ -429,6 +429,21 @@ svg.ch#bot-eqv{height:460px}
   letter-spacing:.03em;padding:4px 0}
 .antre-riwayat summary:hover,.antre-riwayat[open] summary{color:var(--ac)}
 .antre-riwayat .tw{max-height:320px;margin-top:8px}
+.rb-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 8px}
+.rb-pills{display:flex;flex-wrap:wrap;gap:6px}
+.rb-pill{appearance:none;border:1px solid var(--line);background:var(--s1);color:var(--fg-2);
+  font:inherit;font-size:10.5px;padding:3px 9px;border-radius:999px;cursor:pointer;
+  transition:border-color .15s,color .15s,background .15s}
+.rb-pill:hover{border-color:var(--line-2);color:var(--fg)}
+.rb-pill.on{border-color:rgba(110,231,183,.5);color:var(--ac);background:var(--ac-w)}
+.rb-pill.on.warn{border-color:rgba(245,196,92,.5);color:#F5C45C;background:rgba(245,196,92,.12)}
+.rb-pill.on.neg{border-color:rgba(232,135,124,.5);color:var(--dn);background:rgba(232,135,124,.12)}
+.rb-hint{font-size:10px;color:var(--fg-3)}
+#bot-rebound .rb-scroll{max-height:380px;overflow-y:auto;overflow-x:auto}
+#bot-rebound .rb-scroll table{min-width:740px}
+#bot-rebound td.rb-sebab{white-space:normal;word-break:break-word;min-width:290px;max-width:540px;
+  line-height:1.45;color:var(--fg-2)}
+#bot-rebound .rb-meta{display:block;margin-top:2px;font-size:10px;color:var(--fg-3)}
 
 /* 24 Nov — kartu profil agent di tab bot */
 #bot-agents{margin:4px 0 18px}

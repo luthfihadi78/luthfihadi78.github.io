@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261205b";
+  var BUILD = "qkuk-bot-20261205c";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -5743,15 +5743,19 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
 
   /* 14 Nov (permintaan user) — SINYAL LONG REBOUND: mana yang dibuka, ditahan
      menunggu momentum, atau ditolak, beserta alasan syarat rebound dari journal
-     (momentum alt, BTC tidak jatuh lagi). */
-  function botRebound(RS) {
+     (momentum alt, BTC tidak jatuh lagi). Diupgrade 5 Des: scroll log 150 baris,
+     filter status, dan tampilkan teks alasan lengkap tanpa dipotong. */
+  var RB_FILTER = "all";
+  function botRebound(RS, resetScroll) {
     var host = $("#bot-rebound");
     if (!host) return;
+    var prevBox = host.querySelector(".rb-scroll");
+    var prevTop = (!resetScroll && prevBox) ? prevBox.scrollTop : 0;
     host.innerHTML = "";
     var rows = RS || [];
     var h = el("div", "bot-eq-h");
     h.appendChild(el("span", null, "sinyal long rebound \u00b7 dibuka / ditahan / ditolak"));
-    h.appendChild(el("b", null, rows.length ? rows.length + " sinyal terakhir" : "belum ada sinyal"));
+    h.appendChild(el("b", null, rows.length ? rows.length + " log tercatat" : "belum ada sinyal"));
     host.appendChild(h);
     if (!rows.length) {
       host.appendChild(el("p", "cap",
@@ -5759,7 +5763,36 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         + "Long rebound hanya dibuka bila momentum alt sudah naik & BTC tidak jatuh lagi."));
       return;
     }
-    var box = el("div", "tw");
+    var cnt = { all: rows.length, dibuka: 0, ditahan: 0, ditolak: 0 };
+    rows.forEach(function (r) {
+      if (r.status === "dibuka") cnt.dibuka++;
+      else if (r.status === "ditahan") cnt.ditahan++;
+      else cnt.ditolak++;
+    });
+    var bar = el("div", "rb-bar");
+    var pills = el("div", "rb-pills");
+    [
+      { k: "all",     lbl: "Semua (" + cnt.all + ")",       cls: "" },
+      { k: "dibuka",  lbl: "Dibuka (" + cnt.dibuka + ")",   cls: "" },
+      { k: "ditahan", lbl: "Ditahan (" + cnt.ditahan + ")", cls: "warn" },
+      { k: "ditolak", lbl: "Ditolak (" + cnt.ditolak + ")", cls: "neg" }
+    ].forEach(function (p) {
+      var cls = "rb-pill" + (RB_FILTER === p.k ? " on" : "") + (p.cls ? " " + p.cls : "");
+      var b = el("button", cls, p.lbl);
+      b.type = "button";
+      b.onclick = function () {
+        RB_FILTER = p.k;
+        botRebound(rows, true);
+      };
+      pills.appendChild(b);
+    });
+    bar.appendChild(pills);
+    bar.appendChild(el("span", "rb-hint", "\u2195 gulir untuk lihat log lengkap"));
+    host.appendChild(bar);
+    var shown = RB_FILTER === "all" ? rows : rows.filter(function (r) {
+      return String(r.status || "") === RB_FILTER;
+    });
+    var box = el("div", "tw rb-scroll");
     host.appendChild(box);
     table(box, [
       { h: "waktu", c: function (r) { return txt(r.waktu || r.t, "dim"); } },
@@ -5770,21 +5803,31 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           return pill(r.status || "\u2014", cls);
         } },
       { h: "momentum alt", n: true, c: function (r) {
-          if (r.skor == null) return txt("—", "dim");
+          if (r.skor == null) return txt("\u2014", "dim");
           return txt((r.skor > 0 ? "+" : "") + r.skor + (r.arah ? " " + r.arah : ""),
                      "n " + (r.skor > 0 ? "pos" : r.skor < 0 ? "neg" : "dim"));
         } },
       { h: "sebab", c: function (r) {
-          var s = String(r.rebound_alasan || r.alasan || "\u2014");
-          var t = txt(s.length > 54 ? s.slice(0, 54) + "\u2026" : s, "dim");
-          t.title = (r.rebound_alasan ? "syarat rebound: " + r.rebound_alasan + "\n" : "")
+          var td = el("td", "rb-sebab");
+          var utama = String(r.rebound_alasan || r.alasan || "\u2014");
+          td.appendChild(el("span", null, utama));
+          if (r.rebound_alasan && r.alasan && r.alasan !== r.rebound_alasan) {
+            td.appendChild(el("span", "rb-meta", "putusan bot: " + r.alasan));
+          }
+          var metaParts = [];
+          if (r.regime) {
+            metaParts.push("regime " + r.regime
+              + (r.regime_skor == null ? "" : " (" + r.regime_skor + "/100)"));
+          }
+          if (r.leverage != null) metaParts.push("lev " + Math.round(r.leverage) + "x");
+          if (metaParts.length) td.appendChild(el("span", "rb-meta", metaParts.join(" \u00b7 ")));
+          td.title = (r.rebound_alasan ? "syarat rebound: " + r.rebound_alasan + "\n" : "")
             + (r.alasan ? "putusan bot: " + r.alasan + "\n" : "")
-            + (r.regime ? "regime " + r.regime : "")
-            + (r.regime_skor == null ? "" : " (" + r.regime_skor + "/100)")
-            + (r.leverage == null ? "" : "\nleverage " + Math.round(r.leverage) + "x");
-          return t;
+            + metaParts.join(" \u00b7 ");
+          return td;
         } }
-    ], rows, "Belum ada sinyal long rebound.");
+    ], shown, "Tidak ada log untuk filter ini.");
+    if (prevTop > 0) box.scrollTop = prevTop;
     host.appendChild(el("p", "cap",
       "syarat long rebound: momentum alt \u2265 +" + "2 (15m & 1h di atas EMA9) "
       + "dan BTC tidak jatuh lagi (1h > \u22120,4%, candle 15m tidak merah). "
