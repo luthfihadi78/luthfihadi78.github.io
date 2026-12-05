@@ -3428,6 +3428,72 @@ body.mode-pnl #pnl>.sec-h>span.hint{font-size:9.5px}
 .pos-note{grid-column:1 / -1;font-size:10px;color:var(--fg-2);padding:6px 9px;
   border-radius:6px;background:rgba(216,200,154,.06);border:1px solid rgba(216,200,154,.2)}
 
+/* 5 Des — Compact Open Positions List + Share Button */
+.pos-list{display:flex;flex-direction:column;gap:8px}
+.pos-row{border-radius:11px;padding:11px 14px;border:1px solid var(--line-2);background:var(--s2);
+  display:flex;flex-direction:column;gap:8px;transition:border-color .18s,background .18s}
+.pos-row:hover{border-color:rgba(110,231,183,.42)}
+.pos-row.is-pos{border-left:3px solid var(--up)}
+.pos-row.is-neg{border-left:3px solid var(--dn)}
+.pos-row.is-rugi{border-left:3px solid var(--dn);
+  background:linear-gradient(90deg,rgba(232,135,124,.09),var(--s2) 45%)}
+.pos-row.is-flat{border-left:3px solid var(--gold)}
+.pos-row-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pos-row-left{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.pos-row-mid{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  font-family:var(--mono);font-size:11px;color:var(--fg-2);font-variant-numeric:tabular-nums}
+.pos-row-mid b{color:var(--fg);font-weight:600}
+.pos-row-right{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
+.pos-share-btn,.sig-share-btn{appearance:none;font-family:var(--mono);font-size:10.5px;
+  font-weight:600;letter-spacing:.03em;padding:5px 10px;border-radius:7px;
+  border:1px solid rgba(110,231,183,.38);background:rgba(110,231,183,.09);color:var(--ac);
+  cursor:pointer;white-space:nowrap;transition:background .16s,border-color .16s,transform .12s}
+.pos-share-btn:hover,.sig-share-btn:hover{background:rgba(110,231,183,.18);border-color:var(--ac)}
+.sig-share-btn{padding:3px 8px;font-size:10px}
+@media(max-width:720px){
+  .pos-row-bar{flex-direction:column;align-items:stretch;gap:8px}
+  .pos-row-right{margin-left:0;justify-content:space-between}
+}
+
+/* 5 Des — Qkuk Terminal Futures Share Card Modal */
+.sh-modal{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:14px}
+.sh-modal[hidden]{display:none}
+.sh-backdrop{position:absolute;inset:0;background:rgba(3,5,8,.78);backdrop-filter:blur(6px)}
+.sh-dialog{position:relative;z-index:2;width:100%;max-width:440px;max-height:94vh;overflow-y:auto;
+  border-radius:16px;border:1px solid var(--line-2);background:var(--s1);padding:14px 16px;
+  box-shadow:0 24px 64px rgba(0,0,0,.65);display:flex;flex-direction:column;gap:12px}
+.sh-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sh-head b{display:block;font-size:13.5px;color:var(--fg)}
+.sh-head span{display:block;font-size:10.5px;color:var(--fg-3);font-family:var(--mono)}
+.sh-close{appearance:none;width:30px;height:30px;border-radius:8px;border:1px solid var(--line-2);
+  background:var(--s2);color:var(--fg-2);cursor:pointer;font-size:13px;line-height:1}
+.sh-close:hover{color:var(--fg);border-color:var(--ac)}
+.sh-canvas-wrap{display:flex;justify-content:center;align-items:center;padding:8px;
+  border-radius:12px;background:#040608;border:1px solid var(--line)}
+.sh-canvas{width:100%;max-width:320px;height:auto;border-radius:8px;display:block}
+.sh-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.sh-pills{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.sh-lbl{font-size:10px;color:var(--fg-3);text-transform:uppercase;letter-spacing:.08em;margin-right:2px}
+.sh-pill{appearance:none;border:1px solid var(--line-2);background:var(--s2);color:var(--fg-2);
+  font-family:var(--mono);font-size:10.5px;padding:4px 9px;border-radius:999px;cursor:pointer;
+  transition:border-color .15s,color .15s,background .15s}
+.sh-pill:hover{color:var(--fg);border-color:var(--fg-3)}
+.sh-pill.on{border-color:rgba(110,231,183,.55);color:var(--ac);background:rgba(110,231,183,.14)}
+.sh-toast{min-height:16px;font-size:11px;text-align:center;color:var(--ac);opacity:0;
+  transition:opacity .18s;font-family:var(--mono)}
+.sh-toast.on{opacity:1}
+.sh-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sh-btn{appearance:none;padding:10px 12px;border-radius:10px;font-family:var(--sans);
+  font-size:12px;font-weight:600;cursor:pointer;transition:opacity .15s,border-color .15s}
+.sh-btn-primary{border:1px solid rgba(110,231,183,.65);background:#0ECB81;color:#04120B}
+.sh-btn-primary:hover{opacity:.92}
+.sh-btn-sec{border:1px solid var(--line-2);background:var(--s2);color:var(--fg)}
+.sh-btn-sec:hover{border-color:var(--ac);color:var(--ac)}
+@media(max-width:560px){
+  .sh-actions{grid-template-columns:1fr}
+  .sh-canvas{max-width:270px}
+}
+
 /* 3. Pullback Proximity Bar di tabel Antrean Aktif */
 .antre-prox{display:flex;align-items:center;gap:6px;margin-top:5px}
 .antre-prox-bar{position:relative;flex:1 1 50px;min-width:42px;max-width:72px;height:5px;

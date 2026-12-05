@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261205c";
+  var BUILD = "qkuk-bot-20261205d";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -2563,6 +2563,63 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             + (r.flip ? " — ARAH DIPERBAIKI: kamu ambil "
               + (r.dir === "long" ? "short" : "long") + ", R dihitung dari arahmu" : "")
             + (r.note ? " — " + r.note : "");
+          return td; } });
+    kolom.push({ h: "bagikan", c: function (r) {
+          var td = el("td", "st");
+          var b = el("button", "sig-share-btn", "\ud83d\udce4");
+          b.type = "button";
+          b.title = "Bagikan kartu sinyal Qkuk Terminal";
+          b.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            if (!window.QKUK_SHARE) return;
+            var isW = r._jenis === "watch";
+            var ent = num(isW ? r.lv : r.e);
+            var sl = isW ? null : num(r.s);
+            var tp = isW ? null : num(r.t);
+            var pnlR = isW ? num(r.r) : num(r.pnl);
+            var closed = isW ? Boolean(r.h) : (r.st === "closed");
+            var exitPx = null;
+            if (closed && pnlR != null) {
+              if (pnlR > 0 && tp != null) exitPx = tp;
+              else if (pnlR < 0 && sl != null) exitPx = sl;
+            }
+            var livePx = (LPRICE[r.sym] && LPRICE[r.sym].p) ? LPRICE[r.sym].p : null;
+            var rawK = (DATA && DATA.live && DATA.live[r._tf] && DATA.live[r._tf].nama)
+              ? DATA.live[r._tf].nama : String(r._tf || "");
+            var kLbl = String(rawK).replace(/[^\x20-\x7E]/g, "").trim() || String(r._tf || "").toUpperCase();
+            if (isW && kLbl.indexOf("WL") === -1) kLbl = "WL " + kLbl;
+            var stLbl = closed
+              ? (pnlR > 0 ? "WIN \u00b7 TARGET HIT" : pnlR < 0 ? "LOSS \u00b7 STOP HIT" : "CLOSED")
+              : (isW ? "WATCHLIST" : "SINYAL AKTIF");
+            window.QKUK_SHARE.open({
+              sym: r.sym,
+              dir: r.dir,
+              entry: ent,
+              last: livePx,
+              exit: exitPx,
+              sl: sl,
+              tp: tp,
+              leverage: (DATA && DATA.bot && num(DATA.bot.leverage)) || 10,
+              pnlR: pnlR,
+              kanal: kLbl,
+              status: stLbl,
+              waktu: (r.ts_kirim || r.ts || "") + " WIB",
+              kind: closed ? "closed" : "signal"
+            });
+            if (!closed && livePx == null && r.sym) {
+              fetch("https://fapi.binance.com/fapi/v1/ticker/price?symbol=" + encodeURIComponent(r.sym), { cache: "no-store" })
+                .then(function (res) { return res.ok ? res.json() : null; })
+                .then(function (j) {
+                  var px = j && num(j.price);
+                  if (px && window.QKUK_SHARE && window.QKUK_SHARE.refreshLast) {
+                    LPRICE[r.sym] = { p: px, t: Date.now() };
+                    window.QKUK_SHARE.refreshLast(r.sym, px);
+                  }
+                })
+                .catch(function () {});
+            }
+          });
+          td.appendChild(b);
           return td; } });
     /* 18 Nov (permintaan user) — COUNTER VISIBLE: kalau tabel terlihat
        "cuma 2 baris", angka ini langsung menunjukkan apakah datanya memang
@@ -6903,12 +6960,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     host.appendChild(right);
   }
 
-  /* 4 Des 2026 (Upgrade #1) — LIVE POSITION CARDS + VISUAL PRICE RULER (SL — Entry — Mark — TP).
-     Menggantikan tabel horizontal 22 kolom yang harus digeser kiri-kanan. */
+  /* 5 Des 2026 (permintaan user) — Daftar ringkas Posisi Terbuka + tombol Bagikan
+     (menghasilkan kartu Futures Qkuk Terminal siap unduh PNG / kirim ke teman) + drawer Detail 1-klik. */
   var _POS_OPEN_IDS = {};
   function renderOpenPositionCards(host, list, rustInfo) {
     if (!host) return;
     host.innerHTML = "";
+    host.className = "pos-list";
     var rows = list || [];
     if (!rows.length) {
       var emp = el("div", "pos-empty");
@@ -6928,17 +6986,18 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var rLive = (riskUsd && upnl != null) ? (upnl / riskUsd) : null;
       var clsState = (rLive != null && rLive <= -0.5) ? "is-rugi"
         : (upnl != null && upnl > 0) ? "is-pos" : (upnl != null && upnl < 0) ? "is-neg" : "is-flat";
+      var ks = (r.kanal_ikut && r.kanal_ikut.length) ? r.kanal_ikut : [r.kanal];
+      var kTxt = ks.map(function (k) { return String(k || "").toUpperCase(); }).join("+");
 
-      var card = el("div", "pos-card " + clsState);
+      var rowEl = el("div", "pos-row " + clsState);
+      var bar = el("div", "pos-row-bar");
 
-      /* ── Baris Atas: Identitas Kiri + PnL Kanan ── */
-      var top = el("div", "pos-top");
-      var left = el("div", "pos-id");
+      /* ── Kiri: Pair + Arah + Engine + Lev + Umur ── */
+      var left = el("div", "pos-row-left");
       left.appendChild(el("b", "pos-sym", sym));
       left.appendChild(el("span", "pos-dir " + (isLong ? "pos" : "neg"),
         (isLong ? "\u25b2 LONG" : "\u25bc SHORT")));
-      var ks = (r.kanal_ikut && r.kanal_ikut.length) ? r.kanal_ikut : [r.kanal];
-      left.appendChild(el("span", "pos-tag", ks.map(function (k) { return String(k || "").toUpperCase(); }).join("+")));
+      left.appendChild(el("span", "pos-tag", kTxt));
       if (r.leverage != null) left.appendChild(el("span", "pos-tag gold", Math.round(r.leverage) + "x"));
       var mUmur = num(r.umur_menit);
       if (mUmur != null) {
@@ -6947,12 +7006,23 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       }
       if (r.trail_aktif || (rustInfo && rustInfo.trail_1s)) {
         left.appendChild(el("span", "pos-tag trail",
-          r.trail_aktif ? "\ud83e\udd80 TRAIL AKTIF" : "\ud83e\udd80 1s TRAIL ARMED"));
+          r.trail_aktif ? "\ud83e\udd80 TRAIL" : "\ud83e\udd80 1s GUARD"));
       }
       if (r.bounce) left.appendChild(el("span", "pos-tag warn", "BOUNCE"));
-      top.appendChild(left);
+      bar.appendChild(left);
 
-      var right = el("div", "pos-pnl");
+      /* ── Tengah: Harga Masuk -> Terakhir, SL & TP ringkas ── */
+      var mid = el("div", "pos-row-mid");
+      var spEnt = el("span");
+      spEnt.innerHTML = "Masuk <b>" + fp(entry) + "</b> \u2192 Mark <b>" + fp(mark) + "</b>";
+      mid.appendChild(spEnt);
+      var spLvl = el("span");
+      spLvl.textContent = "SL " + fp(sl) + " \u00b7 TP " + fp(tp);
+      mid.appendChild(spLvl);
+      bar.appendChild(mid);
+
+      /* ── Kanan: PnL + Bagikan + Detail ── */
+      var right = el("div", "pos-row-right");
       var pnlWrap = el("div", "pos-pnl-vals");
       var pnlU = el("b", "pos-usd " + (upnl == null ? "dim" : upnl < 0 ? "neg" : "pos"),
         upnl == null ? "\u2014" : (upnl < 0 ? "\u2212$" : "+$") + Math.abs(upnl).toFixed(2));
@@ -6964,74 +7034,40 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         subP.join(" \u00b7 ") || "\u2014"));
       right.appendChild(pnlWrap);
 
+      var btnShare = el("button", "pos-share-btn", "\ud83d\udce4 Bagikan");
+      btnShare.type = "button";
+      btnShare.title = "Buat & download kartu profit Futures Qkuk Terminal";
+      btnShare.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        if (!window.QKUK_SHARE) return;
+        window.QKUK_SHARE.open({
+          sym: sym,
+          dir: dir,
+          entry: entry,
+          last: mark,
+          sl: sl,
+          tp: tp,
+          leverage: num(r.leverage) || 10,
+          baseLeverage: num(r.leverage) || 10,
+          roiPct: upct,
+          pnlR: rLive,
+          pnlUsd: upnl,
+          kanal: kTxt,
+          status: r.trail_aktif ? "OPEN \u00b7 TRAIL AKTIF" : "OPEN POSISI",
+          waktu: r.waktu || "",
+          kind: "open"
+        });
+      });
+      right.appendChild(btnShare);
+
       var btn = el("button", "pos-btn", _POS_OPEN_IDS[key] ? "Tutup \u25b4" : "Detail \u25be");
       btn.type = "button";
       btn.setAttribute("aria-expanded", _POS_OPEN_IDS[key] ? "true" : "false");
       right.appendChild(btn);
-      top.appendChild(right);
-      card.appendChild(top);
+      bar.appendChild(right);
+      rowEl.appendChild(bar);
 
-      /* ── Baris Tengah: Visual Price Ruler (SL — Entry — Mark — TP) ── */
-      if (entry != null && sl != null && tp != null && Math.abs(entry - sl) > 0 && Math.abs(tp - entry) > 0) {
-        var riskDist = Math.abs(entry - sl);
-        var rewDist = Math.abs(tp - entry);
-        var totalSpan = riskDist + rewDist;
-        var entryPos = Math.max(18, Math.min(52, (riskDist / totalSpan) * 100));
-        var markPos = entryPos;
-        if (mark != null) {
-          var signedFromEntry = isLong ? (mark - entry) : (entry - mark);
-          if (signedFromEntry >= 0) {
-            markPos = entryPos + (signedFromEntry / rewDist) * (100 - entryPos);
-          } else {
-            markPos = entryPos + (signedFromEntry / riskDist) * entryPos;
-          }
-          markPos = Math.max(2, Math.min(98, markPos));
-        }
-
-        var ruler = el("div", "pos-ruler");
-        var track = el("div", "pos-track");
-        /* zona risiko (SL..Entry) dan zona profit (Entry..TP) */
-        var zRisk = el("span", "pos-zone-risk");
-        zRisk.style.width = entryPos.toFixed(2) + "%";
-        track.appendChild(zRisk);
-        var zProf = el("span", "pos-zone-prof");
-        zProf.style.left = entryPos.toFixed(2) + "%";
-        zProf.style.width = (100 - entryPos).toFixed(2) + "%";
-        track.appendChild(zProf);
-
-        /* isi aktif antara Entry -> Mark */
-        if (mark != null) {
-          var inProf = markPos >= entryPos;
-          var act = el("span", "pos-active " + (inProf ? "pos" : "neg"));
-          act.style.left = Math.min(entryPos, markPos).toFixed(2) + "%";
-          act.style.width = Math.max(0.8, Math.abs(markPos - entryPos)).toFixed(2) + "%";
-          track.appendChild(act);
-        }
-
-        /* garis penanda Entry */
-        var entTick = el("span", "pos-entry-tick");
-        entTick.style.left = entryPos.toFixed(2) + "%";
-        track.appendChild(entTick);
-
-        /* pin Mark Price berdenyut */
-        if (mark != null) {
-          var pin = el("span", "pos-mark-pin " + (markPos >= entryPos ? "pos" : "neg"));
-          pin.style.left = markPos.toFixed(2) + "%";
-          var pinLbl = el("em", "pos-mark-lbl", "MARK " + fp(mark));
-          pin.appendChild(pinLbl);
-          track.appendChild(pin);
-        }
-        ruler.appendChild(track);
-
-        var axis = el("div", "pos-axis");
-        axis.appendChild(el("span", "ax-sl", (r.trail_aktif ? "SL TRAIL " : "SL ") + fp(sl)));
-        axis.appendChild(el("span", "ax-en", "ENTRY " + fp(entry)));
-        axis.appendChild(el("span", "ax-tp", "TP " + fp(tp)));
-        ruler.appendChild(axis);
-        card.appendChild(ruler);
-      }
-
-      /* ── Drawer Detail 1-Klik (semua 22 kolom lama tampil rapi simetris) ── */
+      /* ── Drawer Detail 1-Klik ── */
       var drawer = el("div", "pos-drawer");
       drawer.hidden = !_POS_OPEN_IDS[key];
       var addCell = function (l, v, cls, tip) {
@@ -7060,7 +7096,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         var note = el("div", "pos-note", "Catatan kelola: " + pu.alasan);
         drawer.appendChild(note);
       }
-      card.appendChild(drawer);
+      rowEl.appendChild(drawer);
 
       btn.addEventListener("click", function () {
         var open = drawer.hidden;
@@ -7070,7 +7106,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         btn.setAttribute("aria-expanded", open ? "true" : "false");
       });
 
-      host.appendChild(card);
+      host.appendChild(rowEl);
     });
   }
 
@@ -7393,6 +7429,34 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             t.title = s + (r.r_tp != null ? "\nR saat TP tersentuh " + (+r.r_tp).toFixed(2) : "")
               + (r.tp_sentuh ? "\nTP pernah tersentuh \u2014 posisi ditahan" : "");
             return t;
+          } },
+        { h: "bagikan", c: function (r) {
+            var td = el("td", "st");
+            var b = el("button", "sig-share-btn", "\ud83d\udce4");
+            b.type = "button";
+            b.title = "Bagikan kartu profit/trade Qkuk Terminal";
+            b.addEventListener("click", function (ev) {
+              ev.stopPropagation();
+              if (!window.QKUK_SHARE) return;
+              var ks = (r.kanal_ikut && r.kanal_ikut.length) ? r.kanal_ikut : [r.kanal];
+              var kTxt = ks.map(function (k) { return String(k || "").toUpperCase(); }).join("+");
+              var stLbl = String(r.status || "CLOSED").toUpperCase();
+              window.QKUK_SHARE.open({
+                sym: r.sym,
+                dir: r.dir,
+                entry: num(r.entry),
+                exit: num(r.exit),
+                leverage: num(r.leverage) || (DATA && DATA.bot && num(DATA.bot.leverage)) || 10,
+                pnlR: num(r.r),
+                pnlUsd: num(r.usd),
+                kanal: kTxt,
+                status: stLbl,
+                waktu: (r.waktu || r.t || "") + " WIB",
+                kind: "closed"
+              });
+            });
+            td.appendChild(b);
+            return td;
           } }
       ], RW, RW_ALL.length
         ? "Tidak ada trade yang cocok dengan filter aktif."
