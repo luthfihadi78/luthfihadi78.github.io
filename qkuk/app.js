@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261205a";
+  var BUILD = "qkuk-bot-20261205b";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -344,19 +344,19 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* ── 4 Des 2026 — NUANSA PARTIKEL v3 (ZERO-LAG 60FPS, 100% BATCHED) ──
      Nol `createLinearGradient` per partikel, nol `save/restore` di dalam loop,
      DPR dibatasi 1.5× → beban GPU <2% di laptop Retina & HP:
-     • crash     = Blood Rain (#3) + Blood Moon Silent Ash (#5) + guntur jauh tipis
+     • crash     = Blood Rain (#3) + Blood Moon Ash (#5) + 166 Bara & Percikan Api Membara (60fps)
      • netral    = Zero-G Deep Mist (debu bintang melayang datar horizontal)
      • long      = Emerald Current (garis arus + cahaya zamrud-emas naik-kanan)
      • altseason = Cyber-Prism Aurora (sprite aurora cached + warp streaks naik)
      • short/deg = dipertahankan (batched). */
   var NU = { cv: null, cx: null, W: 0, H: 0, parts: [], mode: null,
-             raf: 0, last: 0, auSp: null,
+             raf: 0, last: 0, auSp: null, emSp: null,
              k: { next: 0, t0: -9, pts: null },     // kilat (short)
              th: { next: 0, t0: -9 } };             // guntur jauh redup (crash)
   var NU_REDUCED = false;
   try { NU_REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
   var NU_KEDALIM = { zerog: 64, current: 38, pulsa: 24, warp: 52, aspark: 18,
-                     driz: 110, brain: 54, ash: 32, debu: 28 };
+                     driz: 110, brain: 54, ash: 32, ember: 120, espark: 46, debu: 28 };
   function nuAuroraSprite() {   // 1 sprite pita aurora pra-render (nol alokasi per frame)
     if (NU.auSp) return NU.auSp;
     var s = document.createElement("canvas"); s.width = 256; s.height = 64;
@@ -375,6 +375,22 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     gy.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = gy; g.fillRect(0, 0, 256, 64);
     NU.auSp = s; return s;
+  }
+  function nuEmberSprites() {   // 3 sprite bara api (crimson, amber-oranye, inti putih-emas)
+    if (NU.emSp) return NU.emSp;
+    var pal = [
+      [[0, "rgba(254,202,202,0.96)"], [.32, "rgba(239,68,68,0.84)"], [.68, "rgba(185,28,28,0.28)"], [1, "rgba(185,28,28,0)"]],
+      [[0, "rgba(254,240,138,0.98)"], [.28, "rgba(249,115,22,0.88)"], [.66, "rgba(220,38,38,0.32)"], [1, "rgba(220,38,38,0)"]],
+      [[0, "rgba(255,255,255,1.0)"], [.25, "rgba(253,224,71,0.94)"], [.60, "rgba(251,146,60,0.42)"], [1, "rgba(234,88,12,0)"]],
+    ];
+    NU.emSp = pal.map(function (stops) {
+      var s = document.createElement("canvas"); s.width = 28; s.height = 28;
+      var g = s.getContext("2d"), rg = g.createRadialGradient(14, 14, 0, 14, 14, 14);
+      stops.forEach(function (st) { rg.addColorStop(st[0], st[1]); });
+      g.fillStyle = rg; g.fillRect(0, 0, 28, 28);
+      return s;
+    });
+    return NU.emSp;
   }
   function nuResize() {
     if (!NU.cv) return;
@@ -453,6 +469,26 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       p.sw = 8 + r() * 14;
       p.r = 1.0 + r() * 1.6;
       p.b = r() < .6 ? 0 : 1;               // 0=abu gelap, 1=bara merah redup
+    } else if (kind === "ember") {          // CRASH: Bara api membara berterbangan naik berombak
+      p.x = r() * (NU.W + 60) - 30;
+      p.y = isi ? r() * NU.H : NU.H + 8 + r() * 48;
+      p.vx = -22 + r() * 58;
+      p.vy = -(30 + r() * 88);
+      p.sw = 18 + r() * 34;
+      p.fs = 1.4 + r() * 2.6;
+      p.r = 2.6 + r() * 5.8;
+      p.b = r() < .26 ? 2 : r() < .68 ? 1 : 0; // 0=crimson, 1=amber-oranye, 2=white-hot spark
+      p.ttl = 3.2 + r() * 4.4;
+      p.umur = isi ? r() * p.ttl : 0;
+    } else if (kind === "espark") {         // CRASH: Percikan bara cepat melesat naik
+      p.x = r() * (NU.W + 40) - 20;
+      p.y = isi ? r() * NU.H : NU.H + 12 + r() * 60;
+      p.vx = -35 + r() * 85;
+      p.vy = -(105 + r() * 155);
+      p.ln = 7 + r() * 14;
+      p.b = r() < .45 ? 0 : 1;              // 0=oranye, 1=emas terang
+      p.ttl = 1.4 + r() * 2.2;
+      p.umur = isi ? r() * p.ttl : 0;
     } else if (kind === "driz") {           // SHORT: gerimis merah gelap (tetap)
       p.x = r() * (NU.W + 40) - 20; p.y = isi ? r() * NU.H : -14;
       p.vx = -12 - r() * 12; p.vy = 320 + r() * 150;
@@ -514,6 +550,16 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         p.x += Math.sin(t * p.fs + p.ph) * p.sw * dt;
         p.y += p.vy * dt;
         if (p.y > H + 12) alive = false;
+      } else if (p.k === "ember") {
+        p.x += (p.vx + Math.sin(t * p.fs + p.ph) * p.sw) * dt;
+        p.y += p.vy * dt;
+        p.umur += dt;
+        if (p.umur > p.ttl || p.y < -24 || p.x < -40 || p.x > W + 40) alive = false;
+      } else if (p.k === "espark") {
+        p.x += (p.vx + Math.sin(t * p.fs * 1.4 + p.ph) * 28) * dt;
+        p.y += p.vy * dt;
+        p.umur += dt;
+        if (p.umur > p.ttl || p.y < -24 || p.x < -40 || p.x > W + 40) alive = false;
       } else if (p.k === "driz") {
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.y > H + 14) alive = false;
@@ -547,7 +593,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         cx.stroke();
       }
       /* 2. Silent Ash (#5) — 2 batched fill calls! */
-      var ashStyles = ["rgba(165,135,138,0.30)", "rgba(232,96,86,0.48)"];
+      var ashStyles = ["rgba(165,135,138,0.28)", "rgba(232,96,86,0.44)"];
       for (var al = 0; al < 2; al++) {
         cx.fillStyle = ashStyles[al];
         cx.beginPath();
@@ -557,7 +603,34 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         }
         cx.fill();
       }
-      /* 3. Guntur jauh redup (1 fillRect saja, 0% lag) */
+      /* 3. Percikan bara api melesat cepat — 2 batched stroke calls! */
+      var spCols = ["rgba(249,115,22,0.72)", "rgba(253,224,71,0.85)"];
+      var spW = [1.3, 1.1];
+      for (var sl = 0; sl < 2; sl++) {
+        cx.strokeStyle = spCols[sl]; cx.lineWidth = spW[sl];
+        cx.beginPath();
+        for (i = 0; i < n; i++) {
+          p = pts[i]; if (p.k !== "espark" || p.b !== sl) continue;
+          var invs = 1 / (Math.hypot(p.vx, p.vy) || 1);
+          cx.moveTo(p.x - p.vx * invs * p.ln, p.y - p.vy * invs * p.ln);
+          cx.lineTo(p.x, p.y);
+        }
+        cx.stroke();
+      }
+      /* 4. Partikel bara api berpendar (3 sprite cache, zero gradient allocation!) */
+      var sps = nuEmberSprites();
+      cx.globalCompositeOperation = "lighter";
+      for (i = 0; i < n; i++) {
+        p = pts[i]; if (p.k !== "ember") continue;
+        var life = Math.min(1, p.umur / p.ttl);
+        var alEm = Math.sin(life * Math.PI) * (.55 + .45 * Math.sin(t * (p.fs * 3.1) + p.ph));
+        if (alEm <= .04) continue;
+        var sz = p.r * (.78 + .32 * Math.sin(life * Math.PI));
+        cx.globalAlpha = alEm;
+        cx.drawImage(sps[p.b], p.x - sz, p.y - sz, sz * 2, sz * 2);
+      }
+      cx.globalAlpha = 1; cx.globalCompositeOperation = "source-over";
+      /* 5. Guntur jauh redup (1 fillRect saja, 0% lag) */
       var ta = t - NU.th.t0;
       if (ta >= 0 && ta < .48) {
         var te = ta < .11 ? (1 - ta / .11)
@@ -752,10 +825,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
               : m === "long" ? ["current", "pulsa"]
               : m === "altseason" ? ["warp", "aspark"]
               : m === "short" ? ["driz"]
-              : m === "crash" ? ["brain", "ash"]
+              : m === "crash" ? ["brain", "ash", "ember", "espark"]
               : ["debu"];
+    var scaleMob = (NU.W < 640) ? .62 : 1;
     jenis.forEach(function (k) {
       var c = NU_KEDALIM[k] || 24;
+      if (k === "ember" || k === "espark") c = Math.max(12, Math.round(c * scaleMob));
       for (var q = 0; q < c; q++) nuSpawn(k, true);
     });
     if (!NU.raf && !document.hidden && NU.cx) { NU.last = 0; NU.raf = requestAnimationFrame(nuLoop); }

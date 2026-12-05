@@ -1541,11 +1541,13 @@ select.lg-sel{margin-left:auto}
 #tema::before{content:"";position:absolute;pointer-events:none;opacity:0;
   transition:opacity 1s ease;will-change:opacity}
 
-/* CRASH: Blood Moon Eclipse (#5) + Black Swan Dark Storm (#3) — 0% filter repaint */
+/* CRASH: Blood Moon Eclipse (#5) + Black Swan Dark Storm (#3) + Bara Membara — 0% filter repaint */
 body.tema-crash #tema{opacity:1;background:
-  radial-gradient(ellipse 92% 82% at 50% 42%,transparent 48%,rgba(26,5,7,.76) 100%),
-  radial-gradient(105% 44% at 50% 108%,rgba(148,22,28,.28),transparent 62%),
-  linear-gradient(180deg,rgba(20,6,8,.82) 0%,rgba(7,11,9,.15) 45%,rgba(18,5,7,.52) 100%)}
+  radial-gradient(ellipse 92% 82% at 50% 42%,transparent 46%,rgba(26,5,7,.78) 100%),
+  radial-gradient(115% 42% at 50% 106%,rgba(234,88,12,.30),rgba(185,28,28,.22) 48%,transparent 72%),
+  radial-gradient(80% 30% at 20% 102%,rgba(239,68,68,.18),transparent 65%),
+  radial-gradient(80% 30% at 80% 102%,rgba(249,115,22,.16),transparent 65%),
+  linear-gradient(180deg,rgba(20,6,8,.82) 0%,rgba(7,11,9,.14) 44%,rgba(28,7,6,.56) 100%)}
 body.tema-crash #tema::before{
   /* Siluet Gerhana Bulan Merah (Blood Moon Corona) di belakang bagian atas gauge */
   left:50%;top:42px;width:360px;height:360px;margin-left:-180px;border-radius:50%;
