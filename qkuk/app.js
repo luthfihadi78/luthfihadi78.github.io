@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261206d";
+  var BUILD = "qkuk-bot-20261206e";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -10335,6 +10335,31 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (b) b.hidden = !isCreatorTabAllowed();
     requestAnimationFrame(_modeIndUpdate);
   }
+  function syncCreatorBearer(akun, pass) {
+    try {
+      var h = window.location.hostname, pt = window.location.port;
+      var sameOrigin = (h === "127.0.0.1" || h === "localhost") && pt === "8788";
+      var bases = sameOrigin ? [window.location.origin] : ["http://127.0.0.1:8788", "http://localhost:8788"];
+      function tryIdx(idx) {
+        if (idx >= bases.length) return;
+        fetch(bases[idx] + "/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: akun, password: pass })
+        }).then(function (r) {
+          return r.ok ? r.json() : null;
+        }).then(function (j) {
+          if (j && j.token) {
+            sessionStorage.setItem("qkuk_creator_bearer", j.token);
+            sessionStorage.setItem("qkuk_creator_api", bases[idx]);
+          } else {
+            tryIdx(idx + 1);
+          }
+        }).catch(function () { tryIdx(idx + 1); });
+      }
+      tryIdx(0);
+    } catch (e) {}
+  }
   function _modeIndUpdate() {
     var wrap = $("#mode-tabs"), ind = $("#mt-ind");
     if (!wrap || !ind) return;
@@ -12325,8 +12350,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           var hit = ADMINS[akun].who;
           SS.set("qkuk_admin_ok", "1");
           SS.set("qkuk_admin_who", hit);
-          if (ADMINS[akun].creator) SS.set("qkuk_creator_ok", "1");
-          else SS.del("qkuk_creator_ok");
+          if (ADMINS[akun].creator) {
+            SS.set("qkuk_creator_ok", "1");
+            syncCreatorBearer(akun, p);
+          } else SS.del("qkuk_creator_ok");
           syncCreatorTab();
           st.textContent = "selamat datang, " + hit + " ✓";
           setTimeout(function () { admClose(); reapply(); }, 450);
@@ -13245,6 +13272,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     try {
       SS.del("qkuk_admin_ok"); SS.del("qkuk_user_ok"); SS.del("qkuk_creator_ok");
       sessionStorage.removeItem("qkuk_creator_bearer");
+      sessionStorage.removeItem("qkuk_creator_api");
     } catch (e) {}
     location.reload();                       // gerbang menyambut lagi dengan animasinya
   }
@@ -13463,8 +13491,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           var hit = ADMINS[akun].who;
           SS.set("qkuk_admin_ok", "1");
           SS.set("qkuk_admin_who", hit);
-          if (ADMINS[akun].creator) SS.set("qkuk_creator_ok", "1");
-          else SS.del("qkuk_creator_ok");
+          if (ADMINS[akun].creator) {
+            SS.set("qkuk_creator_ok", "1");
+            syncCreatorBearer(akun, p);
+          } else SS.del("qkuk_creator_ok");
           syncCreatorTab();
           finish();
           naikkanHash(akun, p).then(function () {

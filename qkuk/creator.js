@@ -4,8 +4,17 @@
 (function () {
   "use strict";
 
-  var API = "http://127.0.0.1:8788";
+  var API_KEY = "qkuk_creator_api";
   var TOK_KEY = "qkuk_creator_bearer";
+  var API = (function () {
+    try {
+      var h = window.location.hostname, pt = window.location.port;
+      if ((h === "127.0.0.1" || h === "localhost") && pt === "8788") return window.location.origin;
+      var saved = sessionStorage.getItem(API_KEY);
+      if (saved) return saved;
+    } catch (e) {}
+    return "http://127.0.0.1:8788";
+  })();
   var host = null;
   var curData = null;
 
@@ -193,8 +202,40 @@
     ];
   }
 
+  function probeHealth() {
+    var h = window.location.hostname, pt = window.location.port;
+    var candidates = ((h === "127.0.0.1" || h === "localhost") && pt === "8788")
+      ? [window.location.origin]
+      : [API, "http://127.0.0.1:8788", "http://localhost:8788"].filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+    function step(idx) {
+      if (idx >= candidates.length) {
+        S.health = null;
+        render();
+        return;
+      }
+      fetch(candidates[idx] + "/api/health", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (j && j.ok) {
+            API = candidates[idx];
+            try { sessionStorage.setItem(API_KEY, API); } catch (e) {}
+            S.health = j;
+            render();
+          } else {
+            step(idx + 1);
+          }
+        })
+        .catch(function () { step(idx + 1); });
+    }
+    step(0);
+  }
+
   function refreshAnalytics() {
-    apiFetch("/api/health").then(function (h) { S.health = h; render(); }).catch(function () {});
+    try {
+      var tok = sessionStorage.getItem(TOK_KEY);
+      if (tok && !S.token) S.token = tok;
+    } catch (e) {}
+    probeHealth();
     if (!S.token) return;
     Promise.all([
       apiFetch("/api/analytics"),
@@ -387,9 +428,14 @@
     box.appendChild(el("p", "cap",
       "Autentikasi sesi ke server Rust ringan (127.0.0.1:8788 · PBKDF2 + HMAC + Supermemory) agar pembuatan prompt, video Antigravity, antrean otomatis, dan auto-publish Instagram terlindungi."));
     if (S.health && S.health.ok) {
-      box.appendChild(el("div", "cr-ok-pill", "● Backend Rust `qkuk-creator` AKTIF · Path Video: " + S.health.vid_dir));
+      box.appendChild(el("div", "cr-ok-pill", "● Backend Rust `qkuk-creator` AKTIF (" + API + ") · Path Video: " + S.health.vid_dir));
     } else {
-      box.appendChild(el("div", "cr-warn-pill", "● Backend Rust belum merespons di 127.0.0.1:8788 — jalankan `qkuk-creator`"));
+      var wRow = el("div", "cr-warn-pill");
+      wRow.appendChild(document.createTextNode("● Backend Rust belum merespons di " + API + " "));
+      var bRetry = el("button", "sh-pill", "🔄 Cek Ulang Koneksi Rust"); bRetry.type = "button";
+      bRetry.addEventListener("click", function () { probeHealth(); });
+      wRow.appendChild(bRetry);
+      box.appendChild(wRow);
     }
     var frm = el("div", "cr-login-form");
     var uIn = el("input", "cr-in"); uIn.type = "text"; uIn.value = "Qkuk"; uIn.placeholder = "Username (Qkuk)";
@@ -406,12 +452,27 @@
         S.toast = "Sesi Rust Creator terbuka ✓";
         refreshAnalytics();
         render();
-      }).catch(function (e) { err.textContent = e.message; });
+      }).catch(function (e) {
+        var msg = String(e && e.message ? e.message : e);
+        if (/failed to fetch|load failed|networkerror/i.test(msg)) {
+          err.textContent = "Browser memblokir atau belum menjangkau server lokal " + API + ". Pastikan `qkuk-creator` aktif di Mac ini, atau klik tombol Buka Studio Lokal di bawah (bebas blokir HTTPS Safari/Brave).";
+        } else {
+          err.textContent = msg;
+        }
+      });
     }
     btn.addEventListener("click", go);
     pIn.addEventListener("keydown", function (ev) { if (ev.key === "Enter") go(); });
     frm.appendChild(uIn); frm.appendChild(pIn); frm.appendChild(btn);
     box.appendChild(frm); box.appendChild(err);
+    var altBar = el("div", "cr-sub-sw");
+    var bLocal = el("a", "cr-btn-sec", "🌐 Buka Studio Lokal (http://127.0.0.1:8788/#creator)");
+    bLocal.href = "http://127.0.0.1:8788/#creator";
+    bLocal.target = "_blank";
+    bLocal.rel = "noopener noreferrer";
+    altBar.appendChild(bLocal);
+    altBar.appendChild(el("span", "cap", "Pakai link lokal di Mac ini bila Safari/Brave memblokir akses dari GitHub Pages (HTTPS → HTTP)."));
+    box.appendChild(altBar);
     root.appendChild(box);
   }
 
@@ -1049,7 +1110,13 @@
     curData = data || curData;
     host = document.getElementById("creator");
     if (!host) return;
-    if (!S.analytics && !S.health) refreshAnalytics();
+    try {
+      var tok = sessionStorage.getItem(TOK_KEY);
+      if (tok && tok !== S.token) S.token = tok;
+      var savedApi = sessionStorage.getItem(API_KEY);
+      if (savedApi) API = savedApi;
+    } catch (e) {}
+    if (!S.health || (S.token && !S.analytics)) refreshAnalytics();
     render();
   }
 
