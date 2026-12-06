@@ -3444,12 +3444,15 @@ body.mode-pnl #pnl>.sec-h>span.hint{font-size:9.5px}
   font-family:var(--mono);font-size:11px;color:var(--fg-2);font-variant-numeric:tabular-nums}
 .pos-row-mid b{color:var(--fg);font-weight:600}
 .pos-row-right{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
-.pos-share-btn,.sig-share-btn{appearance:none;font-family:var(--mono);font-size:10.5px;
+.pos-share-btn,.sig-share-btn,.s-recap-btn{appearance:none;font-family:var(--mono);font-size:10.5px;
   font-weight:600;letter-spacing:.03em;padding:5px 10px;border-radius:7px;
   border:1px solid rgba(110,231,183,.38);background:rgba(110,231,183,.09);color:var(--ac);
   cursor:pointer;white-space:nowrap;transition:background .16s,border-color .16s,transform .12s}
-.pos-share-btn:hover,.sig-share-btn:hover{background:rgba(110,231,183,.18);border-color:var(--ac)}
+.pos-share-btn:hover,.sig-share-btn:hover,.s-recap-btn:hover{background:rgba(110,231,183,.18);border-color:var(--ac)}
 .sig-share-btn{padding:3px 8px;font-size:10px}
+.s-recap-btn{padding:6px 12px;font-size:11px;display:inline-flex;align-items:center;gap:5px}
+.bot-live-panel #bot-open-h{align-items:center;gap:8px;flex-wrap:wrap}
+.bot-open-acts{display:flex;align-items:center;gap:10px;margin-left:auto}
 @media(max-width:720px){
   .pos-row-bar{flex-direction:column;align-items:stretch;gap:8px}
   .pos-row-right{margin-left:0;justify-content:space-between}
@@ -3471,6 +3474,7 @@ body.mode-pnl #pnl>.sec-h>span.hint{font-size:9.5px}
 .sh-canvas-wrap{display:flex;justify-content:center;align-items:center;padding:8px;
   border-radius:12px;background:#040608;border:1px solid var(--line)}
 .sh-canvas{width:100%;max-width:320px;height:auto;border-radius:8px;display:block}
+.sh-canvas.stories{max-width:255px}
 .sh-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .sh-pills{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .sh-lbl{font-size:10px;color:var(--fg-3);text-transform:uppercase;letter-spacing:.08em;margin-right:2px}
@@ -3492,6 +3496,7 @@ body.mode-pnl #pnl>.sec-h>span.hint{font-size:9.5px}
 @media(max-width:560px){
   .sh-actions{grid-template-columns:1fr}
   .sh-canvas{max-width:270px}
+  .sh-canvas.stories{max-width:215px}
 }
 
 /* 3. Pullback Proximity Bar di tabel Antrean Aktif */

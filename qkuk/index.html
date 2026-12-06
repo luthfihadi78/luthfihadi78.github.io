@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(top!==self){document.documentElement.style.display="none";top.location=self.location}if(sessionStorage.getItem("qkuk_admin_ok")==="1"||sessionStorage.getItem("qkuk_user_ok")==="1")document.documentElement.classList.add("authed")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20261206a">
+<link rel="stylesheet" href="style.css?v=20261206b">
 </head>
 <body>
 
@@ -236,7 +236,11 @@
     <!-- 3. POSISI TERBUKA · LIVE POSITION CARDS + PRICE RULER (SL-Entry-Mark-TP) -->
     <div class="bot-live-panel" id="bot-open-panel">
       <div class="bot-eq-h" id="bot-open-h">
-        <span>posisi terbuka · sedang dipegang</span><b id="bot-open-n">—</b>
+        <span>posisi terbuka · sedang dipegang</span>
+        <div class="bot-open-acts">
+          <button type="button" class="pos-share-btn" id="bot-recap-btn" title="Bagikan rekap entri &amp; TP hari ini untuk IG Stories">&#128228; Rekap Hari Ini</button>
+          <b id="bot-open-n">—</b>
+        </div>
       </div>
       <div class="pos-cards" id="bot-open"></div>
     </div>
@@ -401,6 +405,7 @@
         <option value="30">30 hari</option>
         <option value="all">semua</option>
       </select>
+      <button type="button" class="s-recap-btn" id="s-recap-btn" title="Buat kartu Rekap Entri &amp; TP untuk IG Stories">&#128228; Rekap Stories</button>
     </div>
     <div class="s-perf" id="s-perf"></div>
     <!-- 22 Nov — perbandingan engine OB 1H (BRICK) / BASTION 4H / OB 1D / TILE -->
@@ -493,7 +498,7 @@
 </div>
 
 <script src="agent3d.js?v=20261130d" defer></script>
-<script src="share-card.js?v=20261206a" defer></script>
-<script src="app.js?v=20261206a" defer></script>
+<script src="share-card.js?v=20261206b" defer></script>
+<script src="app.js?v=20261206b" defer></script>
 </body>
 </html>

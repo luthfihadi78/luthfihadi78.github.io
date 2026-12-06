@@ -39,8 +39,21 @@
   avatarImg.onload = function () { avatarReady = true; };
   avatarImg.src = AVATAR_URI;
 
+  var F_SANS = '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  var F_MONO = '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
   var modal = null;
-  var state = { item: null, lev: 10, useTp: false, hideUsd: false };
+  var state = {
+    mode: "single",
+    item: null,
+    lev: 10,
+    useTp: false,
+    hideUsd: false,
+    recapAll: [],
+    recapAspect: "stories",
+    recapFilter: "today",
+    recapTitle: "",
+    recapDate: ""
+  };
   var toastTimer = null;
 
   function num(v) {
@@ -195,6 +208,28 @@
     };
   }
 
+  function drawAvatarRing(ctx, ax, ay, ar) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(ax, ay, ar, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.fillStyle = "#0C1410";
+    ctx.fill();
+    ctx.clip();
+    if (avatarReady && avatarImg.naturalWidth) {
+      ctx.drawImage(avatarImg, ax - ar, ay - ar, ar * 2, ar * 2);
+    } else {
+      drawHexMark(ctx, ax, ay, ar * 0.65, "#6EE7B7", 4, "#6EE7B7");
+    }
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(ax, ay, ar + 1.5, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(110,231,183,0.65)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
   function renderCard(canvas) {
     if (!canvas || !state.item) return;
     var W = 1080, H = 1440;
@@ -203,9 +238,6 @@
     var ctx = canvas.getContext("2d");
     var it = state.item;
     var M = computeMetrics();
-
-    var F_SANS = '"Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    var F_MONO = '"Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
     /* 1. Deep Obsidian Gradient Background */
     var bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -244,37 +276,21 @@
     ctx.restore();
 
     /* 2. Top Header: Circular Qkuk Terminal Avatar + Title + Timestamp/Engine */
-    var ax = 122, ay = 132, ar = 46;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(ax, ay, ar, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.fillStyle = "#0C1410";
-    ctx.fill();
-    ctx.clip();
-    if (avatarReady && avatarImg.naturalWidth) {
-      ctx.drawImage(avatarImg, ax - ar, ay - ar, ar * 2, ar * 2);
-    } else {
-      drawHexMark(ctx, ax, ay, ar * 0.65, "#6EE7B7", 4, "#6EE7B7");
-    }
-    ctx.restore();
-
-    ctx.beginPath();
-    ctx.arc(ax, ay, ar + 1.5, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(110,231,183,0.65)";
-    ctx.lineWidth = 3;
-    ctx.stroke();
+    drawAvatarRing(ctx, 122, 132, 46);
 
     ctx.textBaseline = "alphabetic";
+    ctx.font = "800 38px " + F_SANS;
+    var hwQ = ctx.measureText("QKUK").width;
+    ctx.fillStyle = "#6EE7B7";
+    ctx.fillText("QKUK", 192, 128);
     ctx.fillStyle = "#F9FAFB";
-    ctx.font = "700 40px " + F_SANS;
-    ctx.fillText("Qkuk Terminal", 192, 128);
+    ctx.fillText("TERMINAL", 192 + hwQ + 11, 128);
 
     var tsLine = (it.waktu ? String(it.waktu) : fmtNowWib());
     if (it.kanal) tsLine += "  \u00b7  " + String(it.kanal).toUpperCase();
     ctx.fillStyle = "#9CA3AF";
-    ctx.font = "500 26px " + F_MONO;
-    ctx.fillText(tsLine, 192, 168);
+    ctx.font = "500 24px " + F_MONO;
+    ctx.fillText(tsLine, 192, 166);
 
     /* 3. Middle Hero: Pair Perpetual + Side | Lev | Pill */
     var symText = String(it.sym || "BTCUSDT").toUpperCase();
@@ -391,34 +407,367 @@
       ctx.fillText(rrStr, 765, 1038);
     }
 
-    /* 6. Footer Bar + Verified QR Code (bersih tanpa URL website) */
-    ctx.fillStyle = "#1B212A";
-    ctx.fillRect(0, 1142, W, 2);
+    /* 6. Footer Bar + Verified QR Code (simetris & bersih tanpa URL website) */
+    drawBrandFooter(ctx, W, 1142, "FUTURES");
+  }
 
-    /* Qkuk Terminal Brand Mark (dirapikan vertikal sejajar QR) */
-    drawHexMark(ctx, 114, 1276, 36, "#6EE7B7", 4.8, "#6EE7B7");
+  function drawBrandFooter(ctx, W, topY, pillLabel) {
+    var cy = topY + 148;
+    ctx.fillStyle = "#1B212A";
+    ctx.fillRect(0, topY, W, 2);
+
+    /* Accent hairline di tengah atas footer bar */
+    var accGrad = ctx.createLinearGradient(72, topY, 420, topY);
+    accGrad.addColorStop(0, "#6EE7B7");
+    accGrad.addColorStop(1, "rgba(110,231,183,0)");
+    ctx.fillStyle = accGrad;
+    ctx.fillRect(72, topY, 348, 2);
+
+    /* Qkuk Terminal Brand Mark: simetris vertikal & sejajar penuh */
+    drawHexMark(ctx, 114, cy, 42, "#6EE7B7", 5.0, "#6EE7B7");
+
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "800 44px " + F_SANS;
+    var wQ = ctx.measureText("QKUK").width;
+    ctx.fillStyle = "#6EE7B7";
+    ctx.fillText("QKUK", 180, cy - 6);
+    ctx.fillStyle = "#F9FAFB";
+    ctx.fillText("TERMINAL", 180 + wQ + 13, cy - 6);
+
+    /* Baris bawah sejajar: Pill Tag simetris + handle sosmed resmi (tanpa URL repo/web) */
+    var tag = String(pillLabel || "FUTURES").toUpperCase();
+    ctx.font = "700 18px " + F_MONO;
+    var tagW = Math.max(114, Math.ceil(ctx.measureText(tag).width + 32));
+    var pillY = cy + 12;
+    ctx.fillStyle = "rgba(110,231,183,0.12)";
+    ctx.strokeStyle = "rgba(110,231,183,0.45)";
+    ctx.lineWidth = 1.5;
+    rrect(ctx, 180, pillY, tagW, 32, 8);
+    ctx.fill();
+    ctx.stroke();
 
     ctx.fillStyle = "#6EE7B7";
-    ctx.font = "700 30px " + F_MONO;
-    ctx.fillText("QKUK", 168, 1266);
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+    ctx.fillText(tag, 180 + tagW / 2, pillY + 17);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
 
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "800 54px " + F_SANS;
-    ctx.fillText("TERMINAL", 166, 1322);
+    ctx.fillStyle = "#9CA3AF";
+    ctx.font = "500 19px " + F_MONO;
+    ctx.fillText("IG @qkuklagi  \u00b7  TikTok @QkukLagi", 180 + tagW + 16, cy + 34);
 
-    /* Futures pill tag beside QKUK */
-    ctx.fillStyle = "rgba(110,231,183,0.12)";
-    ctx.strokeStyle = "rgba(110,231,183,0.4)";
+    /* QR Code Square on Bottom Right (plain text brand, tanpa URL) */
+    drawQr(ctx, 812, topY + 52, 192);
+  }
+
+  function wibDayStr(offsetDays) {
+    try {
+      var d = new Date(Date.now() + 7 * 3600000 + (offsetDays || 0) * 86400000);
+      return d.toISOString().slice(0, 10);
+    } catch (e) { return ""; }
+  }
+
+  function isWinRecapItem(r) {
+    var st = String(r.outcome || r.status || "").toUpperCase();
+    var rv = num(r.r);
+    return (rv != null && rv > 0) || st.indexOf("TP") !== -1 || st.indexOf("WIN") !== -1 || st.indexOf("TARGET") !== -1;
+  }
+
+  function isLossRecapItem(r) {
+    var st = String(r.outcome || r.status || "").toUpperCase();
+    var rv = num(r.r);
+    return (rv != null && rv < 0) || st.indexOf("SL") !== -1 || st.indexOf("LOSS") !== -1;
+  }
+
+  function isOpenRecapItem(r) {
+    return r.kind === "open" || String(r.outcome || "").toUpperCase() === "OPEN";
+  }
+
+  function getFilteredRecapItems() {
+    var list = Array.isArray(state.recapAll) ? state.recapAll : [];
+    var today = wibDayStr(0);
+    var yesterday = wibDayStr(-1);
+    var flt = state.recapFilter || "today";
+    var out = list.filter(function (r) {
+      if (flt === "today") return !r.dayKey || r.dayKey === today;
+      if (flt === "yesterday") return r.dayKey === yesterday;
+      if (flt === "tp") return isWinRecapItem(r) && (!r.dayKey || r.dayKey === today);
+      if (flt === "open") return isOpenRecapItem(r);
+      return true;
+    });
+    if (flt === "tp" && out.length === 0) {
+      out = list.filter(function (r) { return isWinRecapItem(r); });
+    }
+    return out;
+  }
+
+  function formatRecapBadge(r) {
+    var rv = num(r.r);
+    var st = String(r.outcome || r.status || "").toUpperCase();
+    if (isOpenRecapItem(r)) {
+      var pct = num(r.roiPct);
+      if (pct != null) {
+        return {
+          text: "LIVE " + fmtPctId(pct),
+          tone: pct >= 0 ? "pos" : "neg",
+          sub: r.tp != null ? ("TP " + fmtPx(r.tp)) : "POSISI AKTIF"
+        };
+      }
+      return {
+        text: r.source === "signal" ? "SINYAL" : "OPEN",
+        tone: "emerald",
+        sub: r.tp != null ? ("TP " + fmtPx(r.tp)) : "BERJALAN"
+      };
+    }
+    if (isWinRecapItem(r)) {
+      var tpTxt = rv != null ? ("TP +" + rv.toFixed(2) + "R") : "TP HIT";
+      var pctW = num(r.roiPct);
+      var subW = pctW != null ? fmtPctId(pctW) : (r.exit != null ? ("OUT " + fmtPx(r.exit)) : "PROFIT");
+      return { text: tpTxt, tone: "pos", sub: subW };
+    }
+    if (rv === 0 || st.indexOf("BEP") !== -1) {
+      return { text: "BEP 0.00R", tone: "warn", sub: r.exit != null ? ("OUT " + fmtPx(r.exit)) : "AMAN" };
+    }
+    if (isLossRecapItem(r)) {
+      var slTxt = rv != null ? ("SL " + rv.toFixed(2) + "R") : "SL HIT";
+      return { text: slTxt, tone: "neg", sub: r.exit != null ? ("OUT " + fmtPx(r.exit)) : "TERTUTUP" };
+    }
+    return { text: st || "CLOSED", tone: "neutral", sub: r.exit != null ? fmtPx(r.exit) : "" };
+  }
+
+  function renderRecapCard(canvas) {
+    if (!canvas) return;
+    var isStories = state.recapAspect !== "feed";
+    var W = 1080;
+    var H = isStories ? 1920 : 1440;
+    if (canvas.width !== W) canvas.width = W;
+    if (canvas.height !== H) canvas.height = H;
+    var ctx = canvas.getContext("2d");
+
+    /* 1. Deep Obsidian Gradient + Emerald Radial Glow */
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#050709");
+    bg.addColorStop(0.5, "#0A0F14");
+    bg.addColorStop(1, "#050709");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    var rad = ctx.createRadialGradient(540, 320, 30, 540, 320, 680);
+    rad.addColorStop(0, "rgba(110,231,183,0.12)");
+    rad.addColorStop(0.6, "rgba(14,203,129,0.035)");
+    rad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, W, H);
+
+    /* Subtle Geometric Watermark */
+    ctx.save();
+    ctx.globalAlpha = 0.045;
+    drawHexMark(ctx, 880, 270, 240, "#E5E7EB", 28, "#6EE7B7");
+    ctx.restore();
+
+    /* 2. Top Brand Header (safe margin untuk IG Stories) */
+    var hdrY = isStories ? 142 : 112;
+    drawAvatarRing(ctx, 118, hdrY, 44);
+
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "800 38px " + F_SANS;
+    var hwQ = ctx.measureText("QKUK").width;
+    ctx.fillStyle = "#6EE7B7";
+    ctx.fillText("QKUK", 184, hdrY - 4);
+    ctx.fillStyle = "#F9FAFB";
+    ctx.fillText("TERMINAL", 184 + hwQ + 11, hdrY - 4);
+
+    var fltLabel = state.recapFilter === "yesterday"
+      ? ("REKAP KEMARIN \u00b7 " + wibDayStr(-1))
+      : state.recapFilter === "tp"
+        ? ("HIT TP HARI INI \u00b7 " + wibDayStr(0))
+        : state.recapFilter === "open"
+          ? "POSISI & SINYAL AKTIF LIVE"
+          : ("REKAP ENTRI & TP \u00b7 " + (state.recapDate || wibDayStr(0)));
+    ctx.fillStyle = "#9CA3AF";
+    ctx.font = "500 22px " + F_MONO;
+    ctx.fillText(fltLabel + " WIB", 184, hdrY + 32);
+
+    /* Right LIVE pill */
+    ctx.fillStyle = "rgba(110,231,183,0.11)";
+    ctx.strokeStyle = "rgba(110,231,183,0.42)";
     ctx.lineWidth = 1.5;
-    rrect(ctx, 266, 1238, 126, 32, 7);
+    rrect(ctx, W - 242, hdrY - 26, 170, 44, 22);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = "#6EE7B7";
+    ctx.beginPath();
+    ctx.arc(W - 214, hdrY - 4, 6, 0, Math.PI * 2);
+    ctx.fill();
     ctx.font = "700 18px " + F_MONO;
-    ctx.fillText("FUTURES", 289, 1260);
+    ctx.fillText("LIVE FEED", W - 196, hdrY + 2);
 
-    /* QR Code Square on Bottom Right */
-    drawQr(ctx, 812, 1194, 192);
+    /* 3. Compute KPI Stats */
+    var items = getFilteredRecapItems();
+    var cntWin = 0, cntOpen = 0, cntLoss = 0, sumR = 0, hasClosedR = false;
+    items.forEach(function (r) {
+      if (isOpenRecapItem(r)) cntOpen++;
+      else if (isWinRecapItem(r)) cntWin++;
+      else if (isLossRecapItem(r)) cntLoss++;
+      var rv = num(r.r);
+      if (rv != null && !isOpenRecapItem(r)) {
+        sumR += rv;
+        hasClosedR = true;
+      }
+    });
+
+    var kpiY = hdrY + 86;
+    var kpiGap = 18;
+    var kpiW = (936 - kpiGap * 3) / 4;
+    var kpiH = 114;
+    var netText = hasClosedR ? ((sumR > 0 ? "+" : "") + sumR.toFixed(2) + "R") : (cntOpen + " AKTIF");
+    var netCol = hasClosedR ? (sumR >= 0 ? "#0ECB81" : "#F6465D") : "#6EE7B7";
+    var kpis = [
+      { lbl: "TOTAL LIST", val: String(items.length), col: "#F9FAFB" },
+      { lbl: "HIT TP / WIN", val: String(cntWin), col: "#0ECB81" },
+      { lbl: "OPEN AKTIF", val: String(cntOpen), col: "#6EE7B7" },
+      { lbl: hasClosedR ? "NET R TERTUTUP" : "STATUS", val: netText, col: netCol }
+    ];
+    kpis.forEach(function (k, idx) {
+      var kx = 72 + idx * (kpiW + kpiGap);
+      ctx.fillStyle = "#0F141B";
+      ctx.strokeStyle = "#1E2632";
+      ctx.lineWidth = 1.5;
+      rrect(ctx, kx, kpiY, kpiW, kpiH, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#6B7280";
+      ctx.font = "600 17px " + F_MONO;
+      ctx.fillText(k.lbl, kx + 18, kpiY + 34);
+
+      ctx.fillStyle = k.col;
+      ctx.font = "800 34px " + F_SANS;
+      ctx.fillText(k.val, kx + 18, kpiY + 86);
+    });
+
+    /* 4. Signal & Position Rows */
+    var listY = kpiY + kpiH + 28;
+    var footerTopY = isStories ? 1618 : 1142;
+    var availH = footerTopY - 34 - listY;
+    var rowH = isStories ? 86 : 74;
+    var rowGap = 10;
+    var maxRows = Math.max(4, Math.floor((availH - 26) / (rowH + rowGap)));
+    var showItems = items.slice(0, maxRows);
+
+    /* Column header strip */
+    ctx.fillStyle = "#6B7280";
+    ctx.font = "600 17px " + F_MONO;
+    ctx.fillText("PAIR & ENTRI", 88, listY + 14);
+    ctx.textAlign = "right";
+    ctx.fillText("HASIL / TARGET", 992, listY + 14);
+    ctx.textAlign = "left";
+
+    var curY = listY + 30;
+    if (showItems.length === 0) {
+      ctx.fillStyle = "#0F141B";
+      ctx.strokeStyle = "#1E2632";
+      ctx.lineWidth = 1.5;
+      rrect(ctx, 72, curY + 20, 936, 170, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#D1D5DB";
+      ctx.font = "700 28px " + F_SANS;
+      ctx.fillText("Belum ada entri atau TP di filter ini", W / 2, curY + 95);
+      ctx.fillStyle = "#6B7280";
+      ctx.font = "500 20px " + F_MONO;
+      ctx.fillText("Coba ubah filter Kemarin / Aktif / TP di bawah", W / 2, curY + 135);
+      ctx.textAlign = "left";
+    } else {
+      showItems.forEach(function (r) {
+        var isLong = String(r.dir || "short").toLowerCase() === "long";
+        var b = formatRecapBadge(r);
+
+        ctx.fillStyle = "#0D1218";
+        ctx.strokeStyle = b.tone === "pos" ? "rgba(14,203,129,0.28)"
+          : b.tone === "neg" ? "rgba(246,70,93,0.24)" : "#1C232D";
+        ctx.lineWidth = 1.5;
+        rrect(ctx, 72, curY, 936, rowH, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        /* Left Accent Bar */
+        ctx.fillStyle = b.tone === "pos" ? "#0ECB81"
+          : b.tone === "neg" ? "#F6465D"
+            : b.tone === "warn" ? "#F59E0B" : "#6EE7B7";
+        rrect(ctx, 72, curY + 14, 5, rowH - 28, 3);
+        ctx.fill();
+
+        /* Direction pill */
+        var dirY = curY + (rowH - 32) / 2;
+        ctx.fillStyle = isLong ? "rgba(14,203,129,0.14)" : "rgba(246,70,93,0.14)";
+        rrect(ctx, 94, dirY, 82, 32, 8);
+        ctx.fill();
+        ctx.fillStyle = isLong ? "#0ECB81" : "#F6465D";
+        ctx.font = "700 17px " + F_MONO;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(isLong ? "LONG" : "SHORT", 135, dirY + 17);
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+
+        /* Symbol + Meta */
+        var symTxt = String(r.sym || "PAIR").toUpperCase();
+        ctx.fillStyle = "#F9FAFB";
+        ctx.font = "700 26px " + F_SANS;
+        ctx.fillText(symTxt, 192, curY + (isStories ? 36 : 32));
+
+        var metaParts = [];
+        if (r.kanal) metaParts.push(String(r.kanal).toUpperCase());
+        if (r.entry != null) metaParts.push("Entry " + fmtPx(r.entry));
+        if (r.timeShort) metaParts.push(r.timeShort + " WIB");
+        ctx.fillStyle = "#9CA3AF";
+        ctx.font = "500 18px " + F_MONO;
+        ctx.fillText(metaParts.join(" \u00b7 "), 192, curY + (isStories ? 66 : 58));
+
+        /* Right Result Badge */
+        var bCol = b.tone === "pos" ? "#0ECB81"
+          : b.tone === "neg" ? "#F6465D"
+            : b.tone === "warn" ? "#FBBF24" : "#6EE7B7";
+        var bBg = b.tone === "pos" ? "rgba(14,203,129,0.14)"
+          : b.tone === "neg" ? "rgba(246,70,93,0.14)"
+            : b.tone === "warn" ? "rgba(245,158,11,0.14)" : "rgba(110,231,183,0.12)";
+        ctx.font = "700 20px " + F_MONO;
+        var bw = Math.max(150, Math.ceil(ctx.measureText(b.text).width + 32));
+        var bx = 990 - bw;
+        var by = curY + 14;
+        ctx.fillStyle = bBg;
+        rrect(ctx, bx, by, bw, 34, 9);
+        ctx.fill();
+        ctx.fillStyle = bCol;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(b.text, bx + bw / 2, by + 18);
+        ctx.textAlign = "right";
+        ctx.textBaseline = "alphabetic";
+        if (b.sub) {
+          ctx.fillStyle = "#9CA3AF";
+          ctx.font = "500 17px " + F_MONO;
+          ctx.fillText(b.sub, 988, curY + (isStories ? 70 : 62));
+        }
+        ctx.textAlign = "left";
+
+        curY += rowH + rowGap;
+      });
+
+      if (items.length > showItems.length) {
+        ctx.fillStyle = "#9CA3AF";
+        ctx.font = "600 19px " + F_MONO;
+        ctx.textAlign = "center";
+        ctx.fillText("+ " + (items.length - showItems.length) + " posisi/sinyal lainnya · IG @qkuklagi", W / 2, curY + 20);
+        ctx.textAlign = "left";
+      }
+    }
+
+    /* 5. Symmetrical Brand Footer Bar + QR Code (zero URL) */
+    drawBrandFooter(ctx, W, footerTopY, "DAILY RECAP");
   }
 
   function showToast(msg) {
@@ -434,6 +783,35 @@
   function refreshUI() {
     if (!modal) return;
     var c = modal.querySelector(".sh-canvas");
+    var isRecap = state.mode === "recap";
+    var isStories = isRecap && state.recapAspect !== "feed";
+    if (c) c.classList.toggle("stories", isStories);
+
+    var hTitle = modal.querySelector(".sh-head b");
+    var hSub = modal.querySelector(".sh-head span");
+    if (hTitle) hTitle.textContent = isRecap ? "Rekap Stories Harian" : "Bagikan Kartu Futures";
+    if (hSub) {
+      hSub.textContent = isRecap
+        ? ("Qkuk Terminal \u00b7 " + (isStories ? "1080\u00d71920 Stories 9:16" : "1080\u00d71440 Feed 4:5"))
+        : "Qkuk Terminal \u00b7 1080\u00d71440 PNG";
+    }
+
+    var singleCtrl = modal.querySelector(".sh-ctrl-single");
+    var recapCtrl = modal.querySelector(".sh-ctrl-recap");
+    if (singleCtrl) singleCtrl.style.display = isRecap ? "none" : "";
+    if (recapCtrl) recapCtrl.style.display = isRecap ? "" : "none";
+
+    if (isRecap) {
+      renderRecapCard(c);
+      Array.prototype.forEach.call(modal.querySelectorAll(".sh-asp-pill"), function (b) {
+        b.classList.toggle("on", b.getAttribute("data-asp") === state.recapAspect);
+      });
+      Array.prototype.forEach.call(modal.querySelectorAll(".sh-flt-pill"), function (b) {
+        b.classList.toggle("on", b.getAttribute("data-flt") === state.recapFilter);
+      });
+      return;
+    }
+
     renderCard(c);
     var pills = modal.querySelectorAll(".sh-lev-pill");
     Array.prototype.forEach.call(pills, function (b) {
@@ -484,7 +862,7 @@
         '<div class="sh-canvas-wrap">' +
           '<canvas class="sh-canvas" width="1080" height="1440"></canvas>' +
         '</div>' +
-        '<div class="sh-controls">' +
+        '<div class="sh-controls sh-ctrl-single">' +
           '<div class="sh-pills" role="group" aria-label="Leverage">' +
             '<span class="sh-lbl">Leverage</span>' +
             '<button type="button" class="sh-pill sh-lev-pill" data-lev="1">1x</button>' +
@@ -495,6 +873,19 @@
           '<div class="sh-pills">' +
             '<button type="button" class="sh-pill sh-mode-btn">Mode: Harga Live</button>' +
             '<button type="button" class="sh-pill sh-priv-btn">Sembunyikan $</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sh-controls sh-ctrl-recap" style="display:none">' +
+          '<div class="sh-pills" role="group" aria-label="Ukuran Kartu">' +
+            '<span class="sh-lbl">Rasio</span>' +
+            '<button type="button" class="sh-pill sh-asp-pill" data-asp="stories">IG Stories 9:16</button>' +
+            '<button type="button" class="sh-pill sh-asp-pill" data-asp="feed">Feed 4:5</button>' +
+          '</div>' +
+          '<div class="sh-pills" role="group" aria-label="Filter Rekap">' +
+            '<button type="button" class="sh-pill sh-flt-pill" data-flt="today">Hari Ini</button>' +
+            '<button type="button" class="sh-pill sh-flt-pill" data-flt="yesterday">Kemarin</button>' +
+            '<button type="button" class="sh-pill sh-flt-pill" data-flt="tp">TP / Win</button>' +
+            '<button type="button" class="sh-pill sh-flt-pill" data-flt="open">Aktif</button>' +
           '</div>' +
         '</div>' +
         '<div class="sh-toast" aria-live="polite"></div>' +
@@ -527,8 +918,24 @@
       state.hideUsd = !state.hideUsd;
       refreshUI();
     });
+    Array.prototype.forEach.call(wrap.querySelectorAll(".sh-asp-pill"), function (b) {
+      b.addEventListener("click", function () {
+        state.recapAspect = b.getAttribute("data-asp") === "feed" ? "feed" : "stories";
+        refreshUI();
+      });
+    });
+    Array.prototype.forEach.call(wrap.querySelectorAll(".sh-flt-pill"), function (b) {
+      b.addEventListener("click", function () {
+        state.recapFilter = b.getAttribute("data-flt") || "today";
+        refreshUI();
+      });
+    });
 
     function getFilename() {
+      if (state.mode === "recap") {
+        var dStr = state.recapFilter === "yesterday" ? wibDayStr(-1) : wibDayStr(0);
+        return "qkuk-rekap-" + state.recapFilter + "-" + (dStr || "daily") + "-" + state.recapAspect + ".png";
+      }
       var it = state.item || {};
       return "qkuk-" + String(it.sym || "SIGNAL").toUpperCase() + "-" +
         String(it.dir || "pos").toLowerCase() + "-" + Math.round(state.lev) + "x.png";
@@ -549,7 +956,9 @@
       var fname = getFilename();
       c.toBlob(function (blob) {
         if (!blob) return;
-        var title = "Qkuk Terminal \u00b7 " + String(it.sym || "") + " " + String(it.dir || "").toUpperCase();
+        var title = state.mode === "recap"
+          ? ("Qkuk Terminal \u00b7 Rekap Harian (" + (state.recapFilter || "today") + ")")
+          : ("Qkuk Terminal \u00b7 " + String(it.sym || "") + " " + String(it.dir || "").toUpperCase());
         var file = typeof File === "function" ? new File([blob], fname, { type: "image/png" }) : null;
         if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
           navigator.share({ files: [file], title: title, text: title })
@@ -581,15 +990,7 @@
     return wrap;
   }
 
-  function openModal(item) {
-    ensureModal();
-    state.item = item || {};
-    var defLev = num(item && item.leverage);
-    state.lev = (defLev && defLev > 0) ? Math.round(defLev) : 10;
-    state.useTp = Boolean(item && item.kind === "signal" && item.exit == null && item.last == null && item.tp != null);
-    state.hideUsd = false;
-    modal.hidden = false;
-    refreshUI();
+  function waitFontsAndAvatar() {
     if (!avatarReady) {
       var prevOnload = avatarImg.onload;
       avatarImg.onload = function () {
@@ -605,8 +1006,35 @@
     }
   }
 
+  function openModal(item) {
+    ensureModal();
+    state.mode = "single";
+    state.item = item || {};
+    var defLev = num(item && item.leverage);
+    state.lev = (defLev && defLev > 0) ? Math.round(defLev) : 10;
+    state.useTp = Boolean(item && item.kind === "signal" && item.exit == null && item.last == null && item.tp != null);
+    state.hideUsd = false;
+    modal.hidden = false;
+    refreshUI();
+    waitFontsAndAvatar();
+  }
+
+  function openRecapModal(items, opts) {
+    ensureModal();
+    var o = opts || {};
+    state.mode = "recap";
+    state.recapAll = Array.isArray(items) ? items : [];
+    state.recapAspect = o.aspect === "feed" ? "feed" : "stories";
+    state.recapFilter = o.filter || "today";
+    state.recapTitle = o.title || "";
+    state.recapDate = o.date || wibDayStr(0);
+    modal.hidden = false;
+    refreshUI();
+    waitFontsAndAvatar();
+  }
+
   function refreshLast(sym, px) {
-    if (modal && !modal.hidden && state.item &&
+    if (modal && !modal.hidden && state.mode === "single" && state.item &&
         String(state.item.sym || "").toUpperCase() === String(sym || "").toUpperCase()) {
       var p = num(px);
       if (p != null) {
@@ -616,5 +1044,5 @@
     }
   }
 
-  window.QKUK_SHARE = { open: openModal, refreshLast: refreshLast };
+  window.QKUK_SHARE = { open: openModal, openRecap: openRecapModal, refreshLast: refreshLast };
 })();

@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261206a";
+  var BUILD = "qkuk-bot-20261206b";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -10395,6 +10395,161 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* 24 Okt — urutan tabel Big caps top 50. */
   $("#bc-sort").addEventListener("change", function () {
     bSort = this.value; bigcaps();
+  });
+
+  function extractRecapTime(str) {
+    var s = String(str || "").trim();
+    var mIso = s.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/);
+    if (mIso) return { dayKey: mIso[1], timeShort: mIso[2] || "" };
+    var monMap = { jan:"01", feb:"02", mar:"03", apr:"04", may:"05", jun:"06",
+      jul:"07", aug:"08", sep:"09", oct:"10", nov:"11", dec:"12" };
+    var mMon = s.match(/^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{2}:\d{2})/);
+    if (mMon) {
+      var yr = new Date(Date.now() + 7 * 3600000).getUTCFullYear();
+      var mo = monMap[mMon[2].toLowerCase()] || "01";
+      var dy = ("0" + mMon[1]).slice(-2);
+      return { dayKey: yr + "-" + mo + "-" + dy, timeShort: mMon[3] };
+    }
+    var todayWib = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    return { dayKey: todayWib, timeShort: "" };
+  }
+
+  function collectRecapItems() {
+    var out = [];
+    var seen = {};
+    var B = (DATA && DATA.bot) || BOT_LAST || {};
+    var defLev = num(B.leverage) || 10;
+    var todayWib = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+
+    function addUnique(item) {
+      var sym = String(item.sym || "").toUpperCase();
+      if (!sym) return;
+      var k = sym + "|" + String(item.dir || "").toLowerCase() + "|" + (item.dayKey || todayWib) + "|" + (item.kind || "");
+      if (seen[k]) return;
+      seen[k] = true;
+      out.push(item);
+    }
+
+    (B.terbuka || []).forEach(function (r) {
+      var ks = (r.kanal_ikut && r.kanal_ikut.length) ? r.kanal_ikut : [r.kanal];
+      var kt = extractRecapTime(r.dibuka || r.waktu);
+      var ent = num(r.entry);
+      var mark = (LPRICE[r.sym] && num(LPRICE[r.sym].p)) || num(r.mark);
+      var riskUsd = num(r.risiko_usd), upnl = num(r.upnl_usd), upct = num(r.upnl_pct);
+      if (mark != null && ent != null && ent > 0) {
+        var sgn = String(r.dir || "").toLowerCase() === "long" ? 1 : -1;
+        var lev = num(r.leverage) || defLev;
+        upct = ((mark - ent) / ent) * sgn * lev * 100;
+      }
+      addUnique({
+        sym: r.sym,
+        dir: r.dir,
+        entry: ent,
+        tp: num(r.tp),
+        sl: num(r.sl_kini) != null ? num(r.sl_kini) : num(r.sl),
+        exit: null,
+        r: (riskUsd && upnl != null) ? (upnl / riskUsd) : null,
+        roiPct: upct,
+        usd: upnl,
+        kanal: ks.map(function (k) { return String(k || "").toUpperCase(); }).join("+"),
+        status: r.trail_aktif ? "OPEN TRAIL" : "OPEN",
+        outcome: "OPEN",
+        kind: "open",
+        source: "bot",
+        dayKey: kt.dayKey || todayWib,
+        timeShort: kt.timeShort
+      });
+    });
+
+    (B.riwayat || []).forEach(function (r) {
+      var ks = (r.kanal_ikut && r.kanal_ikut.length) ? r.kanal_ikut : [r.kanal];
+      var kt = extractRecapTime(r.t_wib || r.t || r.waktu);
+      var ent = num(r.entry), ex = num(r.exit), rv = num(r.r);
+      var lev = num(r.leverage) || defLev;
+      var roi = (ent != null && ent > 0 && ex != null && ex > 0)
+        ? ((ex - ent) / ent) * (String(r.dir || "").toLowerCase() === "long" ? 1 : -1) * lev * 100
+        : null;
+      addUnique({
+        sym: r.sym,
+        dir: r.dir,
+        entry: ent,
+        tp: num(r.tp),
+        sl: num(r.sl),
+        exit: ex,
+        r: rv,
+        roiPct: roi,
+        usd: num(r.usd),
+        kanal: ks.map(function (k) { return String(k || "").toUpperCase(); }).join("+"),
+        status: String(r.status || "CLOSED").toUpperCase(),
+        outcome: (rv != null && rv > 0) ? "TP" : (rv != null && rv < 0) ? "SL" : "BEP",
+        kind: "closed",
+        source: "bot",
+        dayKey: kt.dayKey,
+        timeShort: kt.timeShort
+      });
+    });
+
+    if (DATA && DATA.live) {
+      Object.keys(DATA.live).forEach(function (tf) {
+        var blk = DATA.live[tf];
+        if (!blk || !Array.isArray(blk.sinyal)) return;
+        var kLbl = String(blk.nama || tf).replace(/[^\x20-\x7E]/g, "").trim() || tf.toUpperCase();
+        blk.sinyal.forEach(function (r) {
+          var kt = extractRecapTime(r.ts_kirim || r.ts);
+          var ent = num(r.e), tp = num(r.t), sl = num(r.s), pnl = num(r.pnl);
+          var isOpen = r.st === "fired";
+          var livePx = (LPRICE[r.sym] && num(LPRICE[r.sym].p)) || null;
+          var roi = null;
+          var sgn = String(r.dir || "").toLowerCase() === "long" ? 1 : -1;
+          if (isOpen && livePx != null && ent != null && ent > 0) {
+            roi = ((livePx - ent) / ent) * sgn * defLev * 100;
+          } else if (!isOpen && pnl != null && ent != null && ent > 0) {
+            var exPx = pnl > 0 ? tp : (pnl < 0 ? sl : ent);
+            if (exPx != null) roi = ((exPx - ent) / ent) * sgn * defLev * 100;
+          }
+          addUnique({
+            sym: r.sym,
+            dir: r.dir,
+            entry: ent,
+            tp: tp,
+            sl: sl,
+            exit: !isOpen ? (pnl != null && pnl > 0 ? tp : pnl != null && pnl < 0 ? sl : null) : null,
+            r: pnl,
+            roiPct: roi,
+            kanal: kLbl,
+            status: isOpen ? "SINYAL AKTIF" : (pnl != null && pnl > 0 ? "WIN TP" : pnl != null && pnl < 0 ? "LOSS SL" : "CLOSED"),
+            outcome: isOpen ? "OPEN" : (pnl != null && pnl > 0 ? "TP" : pnl != null && pnl < 0 ? "SL" : "CLOSED"),
+            kind: isOpen ? "open" : "closed",
+            source: "signal",
+            dayKey: kt.dayKey,
+            timeShort: kt.timeShort
+          });
+        });
+      });
+    }
+
+    out.sort(function (a, b) {
+      if ((a.dayKey || "") !== (b.dayKey || "")) return (b.dayKey || "").localeCompare(a.dayKey || "");
+      if (a.kind !== b.kind) return a.kind === "open" ? -1 : 1;
+      return String(b.timeShort || "").localeCompare(String(a.timeShort || ""));
+    });
+    return out;
+  }
+
+  ["#s-recap-btn", "#bot-recap-btn"].forEach(function (sel) {
+    var btn = $(sel);
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      if (!window.QKUK_SHARE || !window.QKUK_SHARE.openRecap) return;
+      var items = collectRecapItems();
+      var todayWib = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+      var hasToday = items.some(function (x) { return !x.dayKey || x.dayKey === todayWib; });
+      window.QKUK_SHARE.openRecap(items, {
+        aspect: "stories",
+        filter: hasToday ? "today" : (items.some(function (x) { return x.kind === "open"; }) ? "open" : "yesterday"),
+        date: todayWib
+      });
+    });
   });
 
   /* ── notifikasi watchlist / sinyal baru ──
