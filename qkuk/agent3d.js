@@ -50,6 +50,7 @@
     { id: "eksekusi", cls: "m-eksekusi", lbl: "🚀 Eksekusi",  hint: "Pratinjau animasi saat order dieksekusi (emerald warp conduit → BROKER)" },
     { id: "tolak",    cls: "m-tolak",    lbl: "🛡️ Tolak",     hint: "Pratinjau animasi saat sinyal ditolak/veto (perisai heksagonal merah + defleksi paket)" },
     { id: "antre",    cls: "m-antre",    lbl: "⏳ Antre 15m", hint: "Pratinjau animasi saat menunggu pullback Fib 0.5 15m (orbit parkir PD ZONE)" },
+    { id: "pump2",    cls: "m-pump2",    lbl: "🔥 Jalur 2 Pump", hint: "Pantau koin pasca-pump keras durasi panjang di orbit luar menunggu market melemah" },
     { id: "hold",     cls: "m-hold",     lbl: "🟢 Hold",      hint: "Pratinjau animasi saat posisi LIVE dikawal POSISI AI + Exit Lock" }
   ];
 
@@ -121,6 +122,7 @@
     if (phase === "eksekusi") return C.up;
     if (phase === "tolak") return C.red;
     if (phase === "antre") return C.amber;
+    if (phase === "pump2") return "#FB923C";
     if (phase === "hold") return C.mint;
     return C.gold;
   }
@@ -131,6 +133,7 @@
     if (phase === "eksekusi") return "rgba(45,212,167," + a + ")";
     if (phase === "tolak") return "rgba(240,125,114," + a + ")";
     if (phase === "antre") return "rgba(245,196,92," + a + ")";
+    if (phase === "pump2") return "rgba(251,146,60," + a + ")";
     if (phase === "hold") return "rgba(110,231,183," + a + ")";
     return "rgba(216,200,154," + a + ")";
   }
@@ -141,6 +144,7 @@
     if (phase === "eksekusi") return workers && workers > 1 ? ("🚀 EKSEKUSI " + workers + "×") : "🚀 EKSEKUSI";
     if (phase === "tolak") return "🛡️ DITOLAK";
     if (phase === "antre") return "⏳ ANTRE 15M";
+    if (phase === "pump2") return "🔥 JALUR 2 PUMP";
     if (phase === "hold") return "🟢 HOLD · LOCK";
     return "◎ SIAGA";
   }
@@ -416,6 +420,7 @@
     var queue = ((B.antrean || {}).baris_aktif || (B.antrean || {}).baris || []);
     st.openCount = open.length;
     st.queueCount = queue.length;
+    st.pumpWatch = B.pump_watch || { items: [], market_buruk: {} };
 
     /* Agent status & Debate extraction */
     var aSt = {}, aDet = {};
@@ -814,6 +819,19 @@
         rejectors: {}
       };
     }
+    if (m === "pump2") {
+      var pwItems = ((st.pumpWatch && st.pumpWatch.items) || []);
+      var pSyms = pwItems.length
+        ? pwItems.slice(0, 6).map(function (x) { return String(x.sym || "").replace("USDT", ""); })
+        : buildSwarmList(chosenSym, 4);
+      var leadP = pSyms[0] || chosenSym;
+      return {
+        phase: "pump2", sym: leadP, syms: pSyms, workers: pSyms.length, cluster: false, dir: "short", live: false,
+        reason: "JALUR 2 A1 · Memantau " + pSyms.length + " koin pasca-pump keras (durasi 72j–7h) di orbit luar · SL 4% & Fast-BEP +0.5R",
+        approvers: { fade: 1, regime: 1, trader: 1 },
+        rejectors: {}
+      };
+    }
     return {
       phase: "hold", sym: chosenSym, syms: [chosenSym], workers: 1, cluster: false, dir: "short", live: false,
       reason: "PRATINJAU · POSISI AI + BROKER + PD ZONE mengawal posisi LIVE $" + chosenSym + " (Exit Lock +0.50R)",
@@ -853,6 +871,11 @@
       if (id === "pd_zone" || id === "trader") return "queue";
       if (id === "structure" || id === "timemachine" || id === "btc_agent") return "scan";
       if (id === "broker") return "standby";
+      return "idle";
+    }
+    if (ph === "pump2") {
+      if (id === "fade" || id === "regime" || id === "trader") return "queue";
+      if (id === "btc_agent" || id === "timemachine" || id === "broker") return "scan";
       return "idle";
     }
     if (ph === "hold") {
@@ -2252,6 +2275,90 @@
     }
   }
 
+  function drawPump2OuterRing(ctx, coords, cx, cy, maxRx, maxRy, w, h, t, st, dec, mobile) {
+    /* 6 Des — Orbit terluar khusus Jalur 2 A1 (koin pasca-pump durasi panjang).
+       Aktif tampil halus saat live jika ada koin yang dipantau, dan bercahaya penuh pada mode preview pump2. */
+    var pw = st.pumpWatch || {};
+    var items = Array.isArray(pw.items) ? pw.items.slice(0, mobile ? 4 : 7) : [];
+    var mb = pw.market_buruk || {};
+    var isPumpMode = dec && dec.phase === "pump2";
+    if (!items.length && isPumpMode) {
+      items = [
+        { sym: "JELLYJELLYUSDT", pump72h_pct: 41.2, dd_peak_pct: -2.2, status: "SIAP_TUNGGU_MARKET" },
+        { sym: "MERLUSDT", pump72h_pct: 35.4, dd_peak_pct: -8.1, status: "PANTAU_PUNCAK" }
+      ];
+    }
+    if (!items.length && !isPumpMode) return;
+
+    var rx = maxRx * 1.055;
+    var ry = maxRy * 1.055;
+    var ringAlpha = isPumpMode ? 0.56 : 0.22;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = mb.ok ? "rgba(239,68,68," + (ringAlpha + 0.12) + ")" : "rgba(251,146,60," + ringAlpha + ")";
+    ctx.lineWidth = isPumpMode ? 1.8 : 1.1;
+    ctx.setLineDash([7, 6]);
+    ctx.lineDashOffset = -t * 14;
+    ctx.stroke();
+    ctx.restore();
+
+    var fadePt = coords.fade || coords.sun;
+    var traderPt = coords.trader || coords.sun;
+    var nPass = mb.passed_count != null ? mb.passed_count : 0;
+    var nTot = mb.total_gates != null ? mb.total_gates : 5;
+
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var shortSym = String(it.sym || "").replace("USDT", "");
+      var ang = (i / Math.max(1, items.length)) * Math.PI * 2 + t * 0.045 - 0.7;
+      var px = clamp(cx + Math.cos(ang) * rx, 56, w - 56);
+      var py = clamp(cy + Math.sin(ang) * ry, 54, h - 64);
+
+      var stCode = String(it.status || "PANTAU_PUNCAK");
+      var isReady = stCode === "SIAP_SHORT";
+      var isWaitMkt = stCode === "SIAP_TUNGGU_MARKET";
+      var pCol = isReady ? "#FCA5A5" : isWaitMkt ? "#FCD34D" : "#FDBA74";
+      var pDot = isReady ? "#EF4444" : isWaitMkt ? "#F59E0B" : "#FB923C";
+      var pBg = isReady ? "rgba(48,12,14,0.94)" : isWaitMkt ? "rgba(38,26,8,0.92)" : "rgba(28,16,8,0.90)";
+      var pBr = isReady ? "rgba(239,68,68,0.85)" : isWaitMkt ? "rgba(245,158,11,0.65)" : "rgba(251,146,60,0.45)";
+
+      if (isPumpMode || isReady || isWaitMkt) {
+        var dst = isReady ? traderPt : fadePt;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(dst.x, dst.y);
+        ctx.strokeStyle = isReady ? "rgba(239,68,68,0.48)" : "rgba(251,146,60," + (isPumpMode ? "0.34)" : "0.18)");
+        ctx.lineWidth = isReady ? 1.4 : 0.9;
+        ctx.setLineDash([3, 5]);
+        ctx.lineDashOffset = -t * 18;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      var pPct = Math.round(Number(it.pump72h_pct || it.pump7d_pct || 0));
+      var lbl = (isReady ? "🔥 " : isWaitMkt ? "⏳ " : "👁 ") + "$" + shortSym + " +" + pPct + "%";
+      drawPill(ctx, px, py, lbl, {
+        align: "center", h: 18, padX: 7,
+        font: (isReady || isPumpMode ? "700 " : "600 ") + "8.8px " + FONT_MONO,
+        dot: pDot, bg: pBg, border: pBr, color: pCol
+      });
+    }
+
+    if (!mobile) {
+      var badgeTxt = "🔥 JALUR 2 A1: " + items.length + " PUMP KOIN · GATE " + nPass + "/" + nTot;
+      drawPill(ctx, 18, h - 72, badgeTxt, {
+        align: "left", h: 20, padX: 9, font: "700 9.5px " + FONT_MONO,
+        dot: mb.ok ? "#EF4444" : "#FB923C",
+        bg: "rgba(18,12,8,0.92)",
+        border: mb.ok ? "rgba(239,68,68,0.65)" : "rgba(251,146,60,0.45)",
+        color: mb.ok ? "#FCA5A5" : "#FDBA74"
+      });
+    }
+  }
+
   function renderSolar(ctx, w, h, dt, t) {
     var st = S.state;
     var dec = getEffectiveDecision();
@@ -2522,6 +2629,9 @@
 
     /* 6b. Decision Choreography Overlay (Swarm 5×/8× / Warp Conduit / Deflector X / Target Probe / Sparks) */
     drawDecisionChoreography(ctx, coords, cx, cy, maxRx, maxRy, w, h, dt, t, dec);
+
+    /* 6c. Jalur 2 Outer Volcanic-Amber Orbit ("Sabuk Pantau Pasca-Pump A1") */
+    drawPump2OuterRing(ctx, coords, cx, cy, maxRx, maxRy, w, h, t, st, dec, mobile);
 
     /* 7. Sweeping long-period Halley telemetry comet */
     drawHalleyComet(ctx, cx, cy, maxRx, maxRy, t);

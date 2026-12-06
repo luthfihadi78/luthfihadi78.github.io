@@ -2590,6 +2590,39 @@ body.mode-pnl #pnl>.sec-h>span.hint{font-size:9.5px}
   text-overflow:ellipsis}
 .antre-sep{color:var(--fg-3)}
 .antrean td.antre-cd{white-space:nowrap}
+
+/* 6 Des — Panel Khusus Antrean Jalur 2 (Koin Pasca-Pump Durasi Panjang A1) */
+.pump2-panel{margin-top:12px;border:1px solid rgba(249,115,22,.34);border-radius:var(--r);
+  padding:16px 18px;background:linear-gradient(180deg,rgba(249,115,22,.05),rgba(11,16,21,.96));
+  box-shadow:inset 0 1px 0 rgba(251,146,60,.16)}
+.pump2-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.pump2-h>span{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  color:#FB923C;font-weight:700}
+.pump2-badge{font-family:var(--mono);font-size:10.5px;padding:3px 10px;border-radius:999px;
+  border:1px solid rgba(249,115,22,.4);background:rgba(249,115,22,.12);color:#FDBA74}
+.pump2-badge.ready{border-color:rgba(14,203,129,.55);background:rgba(14,203,129,.14);color:var(--up)}
+.pump2-gates{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pump2-gate{font-family:var(--mono);font-size:10px;padding:4px 9px;border-radius:7px;
+  border:1px solid var(--line-2);background:rgba(255,255,255,.02);color:var(--fg-2)}
+.pump2-gate.ok{border-color:rgba(14,203,129,.45);background:rgba(14,203,129,.1);color:var(--up)}
+.pump2-gate.no{border-color:rgba(249,115,22,.28);color:#FDBA74}
+.pump2-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:10px}
+.pump2-card{border:1px solid var(--line-2);border-radius:10px;padding:11px 13px;
+  background:rgba(9,13,18,.92);display:flex;flex-direction:column;gap:7px}
+.pump2-card.st-ready{border-color:rgba(239,68,68,.55);box-shadow:inset 3px 0 0 #EF4444}
+.pump2-card.st-wait{border-color:rgba(245,158,11,.48);box-shadow:inset 3px 0 0 #F59E0B}
+.pump2-card.st-watch{border-color:rgba(249,115,22,.32);box-shadow:inset 3px 0 0 #FB923C}
+.pump2-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.pump2-sym{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--fg)}
+.pump2-st{font-family:var(--mono);font-size:9.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+.pump2-st.st-ready{background:rgba(239,68,68,.16);color:#FCA5A5}
+.pump2-st.st-wait{background:rgba(245,158,11,.16);color:#FCD34D}
+.pump2-st.st-watch{background:rgba(249,115,22,.14);color:#FDBA74}
+.pump2-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-family:var(--mono);font-size:10px}
+.pump2-metrics span{display:block;color:var(--fg-3);font-size:9px}
+.pump2-metrics b{color:var(--fg);font-variant-numeric:tabular-nums}
+.pump2-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;
+  font-family:var(--mono);font-size:9.5px;color:var(--fg-3);border-top:1px dashed var(--line);padding-top:6px}
 .antrean .antre-sebab{color:var(--gold);font-size:10.5px}
 .antrean .antre-x{width:16px;height:16px;font-size:11px;opacity:.55}
 .antrean tr:hover .antre-x{opacity:1}

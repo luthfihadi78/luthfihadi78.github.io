@@ -5798,6 +5798,91 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       + "Riwayat keputusan dilipat di bawah dan otomatis dibuang setelah 120 menit."));
   }
 
+  /* 6 Des — PANEL ANTREAN KHUSUS JALUR 2 (Pasca-Pump Keras Durasi Panjang A1):
+     terpisah visual dari pending.json agar terpantau jelas daftar koin pasca-pump >=30%
+     beserta 5 gerbang kesiapan Market Buruk. */
+  function botPumpAntrean(PW, B) {
+    var host = $("#bot-pump-antrean");
+    if (!host) return;
+    host.innerHTML = "";
+    var pw = PW || {};
+    var mb = pw.market_buruk || {};
+    var items = Array.isArray(pw.items) ? pw.items : [];
+    var checks = Array.isArray(mb.checks) ? mb.checks : [];
+    var passN = mb.passed_count != null ? mb.passed_count : checks.filter(function (c) { return c.ok; }).length;
+    var totN = mb.total_gates != null ? mb.total_gates : (checks.length || 5);
+
+    var box = el("div", "pump2-panel");
+    var hd = el("div", "pump2-h");
+    hd.appendChild(el("span", null, "🔥 antrean pantau jalur 2 · pasca-pump durasi panjang (72j–7h · SL 4% · fast-BEP +0.5R)"));
+    var bCls = "pump2-badge" + (mb.ok ? " ready" : "");
+    var bTxt = items.length
+      ? (items.length + " koin dipantau · Market Gate " + passN + "/" + totN + (mb.ok ? " (AKTIF)" : " (MENUNGGU)"))
+      : ("0 koin pasca-pump · Gate " + passN + "/" + totN);
+    hd.appendChild(el("b", bCls, bTxt));
+    box.appendChild(hd);
+
+    if (checks.length) {
+      var gBar = el("div", "pump2-gates");
+      checks.forEach(function (c) {
+        var vTxt = c.val == null ? "—" : (c.id === "btc_ema21" ? fp(c.val) : (c.id === "breadth" ? c.val + "%" : (c.val > 0 ? "+" : "") + c.val + "%"));
+        var lTxt = c.limit == null ? "" : (c.id === "btc_ema21" ? (" vs " + fp(c.limit)) : (" (≤" + c.limit + "%)"));
+        gBar.appendChild(el("span", "pump2-gate " + (c.ok ? "ok" : "no"),
+          (c.ok ? "✓ " : "⏳ ") + c.label + ": " + vTxt + lTxt));
+      });
+      box.appendChild(gBar);
+    } else if (mb.sebab) {
+      box.appendChild(el("p", "cap", mb.sebab));
+    }
+
+    if (!items.length) {
+      box.appendChild(el("p", "cap",
+        "Belum ada koin berlikuiditas ≥$10M yang baru mengalami pump keras ≥30% (72j) / ≥40% (7h). "
+        + "Begitu ada koin melonjak ekstrem, otomatis masuk antrean pantau panjang di sini & orbit luar Tata Surya 13."));
+      host.appendChild(box);
+      return;
+    }
+
+    var grid = el("div", "pump2-grid");
+    items.forEach(function (r) {
+      var stCode = String(r.status || "PANTAU_PUNCAK");
+      var stCls = stCode === "SIAP_SHORT" ? "st-ready" : stCode === "SIAP_TUNGGU_MARKET" ? "st-wait" : "st-watch";
+      var stLbl = stCode === "SIAP_SHORT" ? "🔥 SIAP SHORT"
+        : stCode === "SIAP_TUNGGU_MARKET" ? "⏳ TUNGGU MARKET" : "👁 PANTAU PUNCAK";
+
+      var card = el("div", "pump2-card " + stCls);
+      var top = el("div", "pump2-top");
+      top.appendChild(el("b", "pump2-sym", String(r.sym || "").toUpperCase()));
+      top.appendChild(el("span", "pump2-st " + stCls, stLbl));
+      card.appendChild(top);
+
+      var met = el("div", "pump2-metrics");
+      var m1 = el("div");
+      m1.appendChild(el("span", null, "Pump 72j / 7h"));
+      m1.appendChild(el("b", "pos", "+" + Number(r.pump72h_pct || 0).toFixed(1) + "% / +" + Number(r.pump7d_pct || 0).toFixed(1) + "%"));
+      var m2 = el("div");
+      m2.appendChild(el("span", null, "Dari Puncak"));
+      m2.appendChild(el("b", Number(r.dd_peak_pct) <= -1 ? "warn" : "dim", Number(r.dd_peak_pct || 0).toFixed(1) + "%"));
+      var m3 = el("div");
+      m3.appendChild(el("span", null, "Harga Kini"));
+      m3.appendChild(el("b", null, fp(r.price)));
+      met.appendChild(m1); met.appendChild(m2); met.appendChild(m3);
+      card.appendChild(met);
+
+      var foot = el("div", "pump2-foot");
+      foot.appendChild(el("span", null,
+        "1h " + (r.red_1h ? "Merah" : "Hijau") + " · " + (r.below_ema9 ? "<EMA9" : "≥EMA9")));
+      foot.appendChild(el("span", null, "SL " + Number(r.sl_pct || 4).toFixed(1) + "% · Fast-BEP +" + Number(r.fast_be_r || 0.5).toFixed(1) + "R"));
+      card.appendChild(foot);
+      grid.appendChild(card);
+    });
+    box.appendChild(grid);
+    if (pw.updated_wib) {
+      box.appendChild(el("p", "cap", "Diperbarui 0-API dari hub 1h: " + pw.updated_wib + " · Vol 24j koin ≥ $10M."));
+    }
+    host.appendChild(box);
+  }
+
   /* 14 Nov (permintaan user) — SINYAL LONG REBOUND: mana yang dibuka, ditahan
      menunggu momentum, atau ditolak, beserta alasan syarat rebound dari journal
      (momentum alt, BTC tidak jatuh lagi). Diupgrade 5 Des: scroll log 150 baris,
@@ -8100,6 +8185,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     botAgentStatus(B);
     botRelay(B);
     botAntrean(B.antrean, B);
+    botPumpAntrean(B.pump_watch, B);
     botRebound(B.rebound_sinyal);
     if (accHost) table(accHost, [
       { h: "engine", c: function (r) { return txt(String(r.kanal).toUpperCase(), "st"); } },

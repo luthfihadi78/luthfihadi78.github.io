@@ -353,12 +353,9 @@
     }
     ctx.fillText(heroText, 76, 650);
 
-    /* Sub-metric line right under ROI */
+    /* Sub-metric line right under ROI (tanpa nominal $ pribadi) */
     var subs = [];
     if (M.pnlR != null) subs.push((M.pnlR > 0 ? "+" : "") + M.pnlR.toFixed(2) + "R");
-    if (!state.hideUsd && M.pnlUsd != null) {
-      subs.push((M.pnlUsd < 0 ? "-$" : "+$") + Math.abs(M.pnlUsd).toFixed(2));
-    }
     if (state.useTp) subs.push("Simulasi Target TP");
     else if (it.kind === "signal" && M.refPx != null && M.pnlR == null) subs.push("Pergerakan Live @" + Math.round(M.lev) + "x");
     if (subs.length) {
@@ -824,13 +821,6 @@
       modeBtn.textContent = state.useTp ? "Mode: Target TP" : "Mode: Harga Live";
       modeBtn.classList.toggle("on", state.useTp);
     }
-    var privBtn = modal.querySelector(".sh-priv-btn");
-    if (privBtn) {
-      var hasUsd = !!(state.item && num(state.item.pnlUsd) != null);
-      privBtn.style.display = hasUsd ? "" : "none";
-      privBtn.classList.toggle("on", state.hideUsd);
-      privBtn.textContent = state.hideUsd ? "Nominal $ Disembunyikan" : "Sembunyikan $";
-    }
   }
 
   function downloadBlob(blob, filename) {
@@ -872,7 +862,6 @@
           '</div>' +
           '<div class="sh-pills">' +
             '<button type="button" class="sh-pill sh-mode-btn">Mode: Harga Live</button>' +
-            '<button type="button" class="sh-pill sh-priv-btn">Sembunyikan $</button>' +
           '</div>' +
         '</div>' +
         '<div class="sh-controls sh-ctrl-recap" style="display:none">' +
@@ -912,10 +901,6 @@
     });
     wrap.querySelector(".sh-mode-btn").addEventListener("click", function () {
       state.useTp = !state.useTp;
-      refreshUI();
-    });
-    wrap.querySelector(".sh-priv-btn").addEventListener("click", function () {
-      state.hideUsd = !state.hideUsd;
       refreshUI();
     });
     Array.prototype.forEach.call(wrap.querySelectorAll(".sh-asp-pill"), function (b) {
@@ -1044,5 +1029,62 @@
     }
   }
 
-  window.QKUK_SHARE = { open: openModal, openRecap: openRecapModal, refreshLast: refreshLast };
+  function renderToDataUrl(item, opts) {
+    var o = opts || {};
+    var prev = {
+      mode: state.mode,
+      item: state.item,
+      lev: state.lev,
+      useTp: state.useTp
+    };
+    state.mode = "single";
+    state.item = item || {};
+    var defLev = num(item && item.leverage);
+    state.lev = o.lev != null ? Number(o.lev) : ((defLev && defLev > 0) ? Math.round(defLev) : 10);
+    state.useTp = Boolean(o.useTp);
+    var c = document.createElement("canvas");
+    renderCard(c);
+    var url = c.toDataURL("image/png");
+    state.mode = prev.mode;
+    state.item = prev.item;
+    state.lev = prev.lev;
+    state.useTp = prev.useTp;
+    return url;
+  }
+
+  function renderRecapToDataUrl(items, opts) {
+    var o = opts || {};
+    var prev = {
+      mode: state.mode,
+      recapAll: state.recapAll,
+      recapAspect: state.recapAspect,
+      recapFilter: state.recapFilter,
+      recapTitle: state.recapTitle,
+      recapDate: state.recapDate
+    };
+    state.mode = "recap";
+    state.recapAll = Array.isArray(items) ? items : [];
+    state.recapAspect = o.aspect === "feed" ? "feed" : "stories";
+    state.recapFilter = o.filter || "today";
+    state.recapTitle = o.title || "";
+    state.recapDate = o.date || wibDayStr(0);
+    var c = document.createElement("canvas");
+    renderRecapCard(c);
+    var url = c.toDataURL("image/png");
+    state.mode = prev.mode;
+    state.recapAll = prev.recapAll;
+    state.recapAspect = prev.recapAspect;
+    state.recapFilter = prev.recapFilter;
+    state.recapTitle = prev.recapTitle;
+    state.recapDate = prev.recapDate;
+    return url;
+  }
+
+  window.QKUK_SHARE = {
+    open: openModal,
+    openRecap: openRecapModal,
+    refreshLast: refreshLast,
+    renderToDataUrl: renderToDataUrl,
+    renderRecapToDataUrl: renderRecapToDataUrl
+  };
 })();
