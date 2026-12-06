@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://fapi.binance.com https://api.binance.com https://textdb.dev https://api.coingecko.com https://api.coinpaprika.com https://stablecoins.llama.fi https://api.alternative.me https://api.geckoterminal.com; object-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' 'sha256-5SdkXAbH7f/x3dR/sOwY5eLWwmh5pT4Vi/GDiTj6SPY='">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https: http://127.0.0.1:8788 http://localhost:8788; media-src 'self' blob: data: http://127.0.0.1:8788 http://localhost:8788; connect-src 'self' http://127.0.0.1:8788 http://localhost:8788 https://fapi.binance.com https://api.binance.com https://textdb.dev https://api.coingecko.com https://api.coinpaprika.com https://stablecoins.llama.fi https://api.alternative.me https://api.geckoterminal.com; object-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' 'sha256-5SdkXAbH7f/x3dR/sOwY5eLWwmh5pT4Vi/GDiTj6SPY='">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.json" />
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(top!==self){document.documentElement.style.display="none";top.location=self.location}if(sessionStorage.getItem("qkuk_admin_ok")==="1"||sessionStorage.getItem("qkuk_user_ok")==="1")document.documentElement.classList.add("authed")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20261206b">
+<link rel="stylesheet" href="style.css?v=20261206c">
 </head>
 <body>
 
@@ -132,6 +132,7 @@
     <button type="button" class="mt on" data-mode="dash" role="tab" aria-selected="true">dashboard</button>
     <button type="button" class="mt" data-mode="bot" role="tab" aria-selected="false">bot &amp; agent</button>
     <button type="button" class="mt" data-mode="pnl" role="tab" aria-selected="false">riwayat <i class="mt-dot" id="mt-pnl-dot" aria-hidden="true"></i></button>
+    <button type="button" class="mt mt-creator" id="mt-creator-btn" data-mode="creator" role="tab" aria-selected="false" hidden>content creator</button>
     <span class="mt-cap">tiga tampilan, satu data — pilihan diingat di browser ini</span>
   </div>
 
@@ -378,6 +379,8 @@
     <p class="cap">Sumber: journal live bot (zenbnb/autotrade) &amp; saldo Binance Futures read-only — angka bersih setelah fee &amp; funding.</p>
   </section>
 
+  <section id="creator" data-tab="creator" hidden></section>
+
   <section id="signals">
     <div class="sec-h">
       <h2><i>&gt;</i> Signals</h2>
@@ -500,8 +503,9 @@
   </footer>
 </div>
 
-<script src="agent3d.js?v=20261130d" defer></script>
-<script src="share-card.js?v=20261206b" defer></script>
-<script src="app.js?v=20261206b" defer></script>
+<script src="agent3d.js?v=20261206c" defer></script>
+<script src="share-card.js?v=20261206c" defer></script>
+<script src="creator.js?v=20261206c" defer></script>
+<script src="app.js?v=20261206c" defer></script>
 </body>
 </html>

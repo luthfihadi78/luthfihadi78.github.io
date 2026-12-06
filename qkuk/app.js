@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261206b";
+  var BUILD = "qkuk-bot-20261206c";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -10323,6 +10323,18 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      Sliding indicator + hash #bot / #riwayat + render ulang chart SVG saat tab riwayat dibuka. */
   var MODE_KEY = "qkuk_tab";
   var _MODE_VALID = { dash: 1, bot: 1, pnl: 1 };
+  function isCreatorTabAllowed() {
+    try {
+      var aOk = (typeof SS !== "undefined" && SS) ? SS.get("qkuk_admin_ok") : sessionStorage.getItem("qkuk_admin_ok");
+      var cOk = (typeof SS !== "undefined" && SS) ? SS.get("qkuk_creator_ok") : sessionStorage.getItem("qkuk_creator_ok");
+      return aOk === "1" && cOk === "1";
+    } catch (e) { return false; }
+  }
+  function syncCreatorTab() {
+    var b = $("#mt-creator-btn");
+    if (b) b.hidden = !isCreatorTabAllowed();
+    requestAnimationFrame(_modeIndUpdate);
+  }
   function _modeIndUpdate() {
     var wrap = $("#mode-tabs"), ind = $("#mt-ind");
     if (!wrap || !ind) return;
@@ -10333,7 +10345,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     wrap.classList.add("has-ind");
   }
   function modeTerapkan(m) {
-    if (!_MODE_VALID[m]) m = "dash";
+    if (m === "creator") {
+      if (!isCreatorTabAllowed()) m = "dash";
+    } else if (!_MODE_VALID[m]) {
+      m = "dash";
+    }
     Array.prototype.forEach.call(document.querySelectorAll(".wrap > section"), function (s) {
       var dt = s.getAttribute("data-tab") || "dash";
       s.hidden = dt !== m;
@@ -10345,7 +10361,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     });
     document.body.classList.toggle("mode-bot", m === "bot");
     document.body.classList.toggle("mode-pnl", m === "pnl");
+    document.body.classList.toggle("mode-creator", m === "creator");
     requestAnimationFrame(_modeIndUpdate);
+    if (m === "creator") {
+      requestAnimationFrame(function () {
+        try { if (window.QKUK_CREATOR && window.QKUK_CREATOR.mount) window.QKUK_CREATOR.mount(DATA); } catch (_ec) {}
+      });
+    }
     if (m === "bot") {
       /* Pastikan kanvas Command Deck 2D Retina & grid simetri terukur ulang setelah unhide */
       requestAnimationFrame(function () {
@@ -10379,6 +10401,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   var _MODE_CUR = "dash";
   function _modeFromHash() {
     var h = String(location.hash || "").toLowerCase();
+    if (h === "#creator" && isCreatorTabAllowed()) return "creator";
     if (h === "#riwayat" || h === "#pnl" || h.indexOf("#pnl-") === 0
         || h === "#bot-kalender" || h === "#bot-riwayat" || h === "#bot-eqv"
         || h === "#bot-eq" || h === "#bot-eqr" || h === "#bot-risiko") return "pnl";
@@ -10386,6 +10409,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     return null;
   }
   (function modeAwal() {
+    syncCreatorTab();
     var m = "dash";
     try { m = localStorage.getItem(MODE_KEY) || "dash"; } catch (e) { m = "dash"; }
     var hm = _modeFromHash();
@@ -10400,6 +10424,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         try {
           if (pilih === "bot") history.replaceState(null, "", "#bot");
           else if (pilih === "pnl") history.replaceState(null, "", "#riwayat");
+          else if (pilih === "creator") history.replaceState(null, "", "#creator");
           else history.replaceState(null, "", location.pathname + location.search);
         } catch (e) { /* file:// */ }
         modePilih(pilih, true);
@@ -11042,6 +11067,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      bukan teks. */
   var ADMINS = {
     "admin":  { who: "Qkuk",  hash: "pbkdf2$600000$6f14ea982b16087b6d83d6ef098020e0$7fa1fad14fa9d599d61ae06265a8d9d7c13067236637f4dc1ef65d6438e91751" },
+    "Qkuk":   { who: "Qkuk",  creator: true, hash: "pbkdf2$600000$fa68b3ecd77df34cee89a2a5b8506773$43b792f25d89bf2c383ccd064ff3f758f0afdba0e7d4248fb19c6a3107026879" },
     "Admin2": { who: "Gerry", hash: "b12039778e31e421be674d6b5f02b126b95f5fcd7fd506b142a56062bbf3e313" }
   };
   /* 26 Sep — CHECKLIST ALASAN AMBIL POSISI: setiap pick bisa dicatat alasannya
@@ -12264,7 +12290,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function openAdmin() {
     var box = el("div");
     box.appendChild(admHead("Login admin"));
-    function reapply() { rerenderTables(); liveStats(); }
+    function reapply() { rerenderTables(); liveStats(); syncCreatorTab(); }
     if (isLogged()) {
       box.appendChild(el("div", "adm-desc", "Login sebagai " + meAdmin() + " ✓ — tombol \"ambil\" aktif di semua tabel dan kamu bisa mengoreksi pick kapan pun. Pick yang kamu buat tertanda " + meAdmin() + "."));
       var row0 = el("div", "adm-row");
@@ -12299,6 +12325,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           var hit = ADMINS[akun].who;
           SS.set("qkuk_admin_ok", "1");
           SS.set("qkuk_admin_who", hit);
+          if (ADMINS[akun].creator) SS.set("qkuk_creator_ok", "1");
+          else SS.del("qkuk_creator_ok");
+          syncCreatorTab();
           st.textContent = "selamat datang, " + hit + " ✓";
           setTimeout(function () { admClose(); reapply(); }, 450);
           /* 23 Sep — pegas penyelamat: hasilkan ulang picks.json repo dari
@@ -13214,7 +13243,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
   function gateLogout() {
     try {
-      SS.del("qkuk_admin_ok"); SS.del("qkuk_user_ok");
+      SS.del("qkuk_admin_ok"); SS.del("qkuk_user_ok"); SS.del("qkuk_creator_ok");
+      sessionStorage.removeItem("qkuk_creator_bearer");
     } catch (e) {}
     location.reload();                       // gerbang menyambut lagi dengan animasinya
   }
@@ -13433,6 +13463,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           var hit = ADMINS[akun].who;
           SS.set("qkuk_admin_ok", "1");
           SS.set("qkuk_admin_who", hit);
+          if (ADMINS[akun].creator) SS.set("qkuk_creator_ok", "1");
+          else SS.del("qkuk_creator_ok");
+          syncCreatorTab();
           finish();
           naikkanHash(akun, p).then(function () {
             if (Object.keys(PICKS).length) cloudWrite().catch(function () {});
