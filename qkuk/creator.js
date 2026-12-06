@@ -507,7 +507,8 @@
 
       var dtWrap = el("div", "cr-work-grid");
       var left = el("div", "cr-col");
-      left.appendChild(el("h4", null, "Pilih Posisi / Riwayat Trade (Zero $ di Kartu)"));
+      left.appendChild(el("h4", null, "Pilih Posisi & Bahan Siap Post (Manual + Musik Pilihan)"));
+      left.appendChild(el("p", "cap", "Mode Bahan Siap Post — unduh kartu PNG tanpa nominal $ + salin caption bersih, lalu upload manual ke IG/TikTok & tambahkan musik pilihan Anda."));
 
       var subSw = el("div", "cr-sub-sw");
       [
@@ -603,27 +604,42 @@
 
       var hardBlockedDt = S.dtCompliance && !S.dtCompliance.passed_hard_guard;
       var actRow = el("div", "cr-act-row");
-      var bSave = el("button", "cr-btn-sec", "💾 Simpan & Download PNG"); bSave.type = "button";
-      bSave.addEventListener("click", function () {
+
+      var bPack = el("button", "cr-btn-pri", "📦 Unduh Bahan Siap Post (PNG + Salin Caption)");
+      bPack.type = "button";
+      bPack.disabled = !S.slides.length || !!hardBlockedDt;
+      bPack.addEventListener("click", function () {
         S.slides.forEach(function (sl) { downloadBlobOrUrl(sl.dataUrl, sl.filename + ".png"); });
+        exportTikTokTextFile(S.dtCaption, S.dtHashtags, "day" + S.dayNum + "_" + (selTr ? selTr.sym : "trade"));
         saveAllSlidesToRust().then(function () {
-          S.toast = "Kartu tersimpan ke " + (S.health ? S.health.img_dir : "konten/out/images") + " ✓";
+          S.toast = "Bahan Day " + S.dayNum + " terunduh (PNG + .txt + tersalin ke clipboard) — siap tambah musik & post! ✓";
           render();
-        }).catch(function (e) { S.toast = e.message; render(); });
+        }).catch(function () {
+          S.toast = "PNG & caption tersalin ke clipboard ✓";
+          render();
+        });
+      });
+
+      var bCopyDt = el("button", "cr-btn-sec", "📋 Salin Caption + Hashtag"); bCopyDt.type = "button";
+      bCopyDt.addEventListener("click", function () {
+        var txt = (S.dtCaption || "").trim() + "\n\n" + (S.dtHashtags || []).join(" ");
+        try { navigator.clipboard.writeText(txt); S.toast = "Caption & hashtag tersalin ke clipboard ✓"; }
+        catch (e) { S.toast = "Salin manual dari kotak caption di atas."; }
+        render();
       });
 
       var bTt = el("button", "cr-btn-sec", "🎵 Bundel TikTok @QkukLagi"); bTt.type = "button";
       bTt.addEventListener("click", function () {
         S.slides.forEach(function (sl) { downloadBlobOrUrl(sl.dataUrl, sl.filename + ".png"); });
         exportTikTokTextFile(S.dtCaption, S.dtHashtags, "day" + S.dayNum + "_" + (selTr ? selTr.sym : "trade"));
-        S.toast = "Bundel TikTok @QkukLagi (PNG + caption.txt) terunduh & tersalin ke clipboard!";
+        S.toast = "Bundel TikTok @QkukLagi (PNG + caption.txt) terunduh & tersalin!";
         render();
       });
 
-      var bSchedDt = el("button", "cr-btn-sec", "📅 Jadwalkan (" + S.nextOptimalWib + " WIB)"); bSchedDt.type = "button";
+      var bSchedDt = el("button", "cr-btn-sec", "⏰ Pengingat Jam Ramai (" + S.nextOptimalWib + " WIB)"); bSchedDt.type = "button";
       bSchedDt.disabled = !S.slides.length || !!hardBlockedDt;
       bSchedDt.addEventListener("click", function () {
-        S.busyMsg = "Menyimpan & menjadwalkan slot WIB…"; render();
+        S.busyMsg = "Menyimpan pengingat jam ramai WIB…"; render();
         saveAllSlidesToRust().then(function (saved) {
           var paths = saved.map(function (x) { return x.local_path; });
           return apiFetch("/api/queue/schedule", {
@@ -641,43 +657,13 @@
             }
           });
         }).then(function (res) {
-          S.toast = "Terjadwal otomatis di Kalender WIB: " + res.scheduled_at_wib + " WIB ✓";
+          S.toast = "Pengingat jam ramai disetel (" + res.scheduled_at_wib + " WIB · notif TG/WA) ✓";
           refreshAnalytics();
         }).catch(function (e) { S.toast = e.message; })
           .finally(function () { S.busyMsg = ""; render(); });
       });
 
-      var bApprove = el("button", "cr-btn-pri",
-        S.dtSubMode === "story_entry" ? "✅ Approve & Publish ke IG Stories" : "✅ Approve & Publish ke IG Feed (2 Slide)");
-      bApprove.type = "button";
-      bApprove.disabled = !S.slides.length || !!hardBlockedDt;
-      bApprove.addEventListener("click", function () {
-        S.busyMsg = "Menyimpan gambar & memproses publish ke Instagram…"; render();
-        saveAllSlidesToRust().then(function (saved) {
-          var paths = saved.map(function (x) { return x.local_path; });
-          if (S.dtSubMode === "story_entry") {
-            return apiFetch("/api/publish/story", {
-              method: "POST",
-              body: { day_number: S.dayNum, title: "Day " + S.dayNum + " Entri " + (selTr ? selTr.sym : ""), local_image_path: paths[0] }
-            });
-          }
-          return apiFetch("/api/publish/carousel", {
-            method: "POST",
-            body: {
-              day_number: S.dayNum,
-              title: "Day " + S.dayNum + " Close " + (selTr ? selTr.sym : ""),
-              caption: S.dtCaption,
-              hashtags: S.dtHashtags,
-              slides_local: paths
-            }
-          });
-        }).then(function (res) {
-          S.toast = "Terpublish ke Instagram! Media ID: " + res.media_id;
-          refreshAnalytics();
-        }).catch(function (e) { S.toast = e.message; })
-          .finally(function () { S.busyMsg = ""; render(); });
-      });
-      actRow.appendChild(bSave); actRow.appendChild(bTt); actRow.appendChild(bSchedDt); actRow.appendChild(bApprove);
+      actRow.appendChild(bPack); actRow.appendChild(bCopyDt); actRow.appendChild(bTt); actRow.appendChild(bSchedDt);
       left.appendChild(actRow);
       dtWrap.appendChild(left);
 
@@ -873,8 +859,15 @@
         }).catch(function (e) { S.toast = e.message; })
           .finally(function () { S.busyMsg = ""; render(); });
       });
-      nActs.appendChild(bSchedNews); nActs.appendChild(nApprove);
       nLeft.appendChild(nActs);
+      var bCopyNews = el("button", "cr-btn-sec", "📋 Salin Caption + Hashtag Video"); bCopyNews.type = "button";
+      bCopyNews.addEventListener("click", function () {
+        var txt = (S.newsCaption || "").trim() + "\n\n" + (S.newsHashtags || []).join(" ");
+        try { navigator.clipboard.writeText(txt); S.toast = "Caption video tersalin ke clipboard ✓"; }
+        catch (e) { S.toast = "Salin manual dari kotak caption di atas."; }
+        render();
+      });
+      nActs.appendChild(bCopyNews);
       nWrap.appendChild(nLeft);
 
       var nRight = el("div", "cr-col cr-preview-col");
@@ -948,7 +941,7 @@
         card.appendChild(topR);
         card.appendChild(el("div", "cr-pick-sum", it.caption));
         var act = el("div", "cr-sub-sw");
-        var bLoad = el("button", "sh-pill on", "⚡ Buka di Editor (1-Klik Approve)"); bLoad.type = "button";
+        var bLoad = el("button", "sh-pill on", "⚡ Buka & Unduh Bahan"); bLoad.type = "button";
         bLoad.addEventListener("click", function () {
           var pl = {};
           try { pl = JSON.parse(it.payload_json || "{}"); } catch (e) {}
@@ -973,10 +966,10 @@
             });
           }
           S.topicMode = "daytrade";
-          S.toast = "Draf '" + it.title + "' dimuat ke editor & siap Approve!";
+          S.toast = "Bahan '" + it.title + "' dimuat ke editor — klik 'Unduh Bahan Siap Post' & tambah musik pilihan!";
           render();
         });
-        var bSched = el("button", "sh-pill", "📅 Jadwalkan WIB"); bSched.type = "button";
+        var bSched = el("button", "sh-pill", "⏰ Pengingat Jam WIB"); bSched.type = "button";
         bSched.addEventListener("click", function () {
           apiFetch("/api/queue/" + it.id + "/status", { method: "POST", body: { status: "SCHEDULED" } })
             .then(function (r) { S.toast = "Dijadwalkan: " + r.scheduled_at_wib + " WIB ✓"; refreshAnalytics(); })
