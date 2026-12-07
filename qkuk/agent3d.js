@@ -2279,9 +2279,10 @@
     /* 6 Des — Orbit terluar khusus Jalur 2 A1 (koin pasca-pump durasi panjang).
        Aktif tampil halus saat live jika ada koin yang dipantau, dan bercahaya penuh pada mode preview pump2. */
     var pw = st.pumpWatch || {};
+    var isPumpMode = dec && dec.phase === "pump2";
+    if (pw && pw.enabled === false && !isPumpMode) return;
     var items = Array.isArray(pw.items) ? pw.items.slice(0, mobile ? 4 : 7) : [];
     var mb = pw.market_buruk || {};
-    var isPumpMode = dec && dec.phase === "pump2";
     if (!items.length && isPumpMode) {
       items = [
         { sym: "JELLYJELLYUSDT", pump72h_pct: 41.2, dd_peak_pct: -2.2, status: "SIAP_TUNGGU_MARKET" },
