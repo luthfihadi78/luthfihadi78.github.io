@@ -827,7 +827,7 @@
       var leadP = pSyms[0] || chosenSym;
       return {
         phase: "pump2", sym: leadP, syms: pSyms, workers: pSyms.length, cluster: false, dir: "short", live: false,
-        reason: "JALUR 2 A1 · Memantau " + pSyms.length + " koin pasca-pump keras (durasi 72j–7h) di orbit luar · SL 4% & Fast-BEP +0.5R",
+        reason: "JALUR 2 (A+B) · Memantau " + pSyms.length + " koin pasca-pump keras (4H Merah < EMA9 · A: ≥80%+BTC<E21 SL 6% TP 2R | B: ≥100% SL Peak TP 1.5R · noBE · Cap $5)",
         approvers: { fade: 1, regime: 1, trader: 1 },
         rejectors: {}
       };
@@ -2317,7 +2317,7 @@
       var py = clamp(cy + Math.sin(ang) * ry, 54, h - 64);
 
       var stCode = String(it.status || "PANTAU_PUNCAK");
-      var isReady = stCode === "SIAP_SHORT";
+      var isReady = stCode.indexOf("SIAP_SHORT") === 0;
       var isWaitMkt = stCode === "SIAP_TUNGGU_MARKET";
       var pCol = isReady ? "#FCA5A5" : isWaitMkt ? "#FCD34D" : "#FDBA74";
       var pDot = isReady ? "#EF4444" : isWaitMkt ? "#F59E0B" : "#FB923C";
@@ -2348,7 +2348,7 @@
     }
 
     if (!mobile) {
-      var badgeTxt = "🔥 JALUR 2 A1: " + items.length + " PUMP KOIN · GATE " + nPass + "/" + nTot;
+      var badgeTxt = "🔥 JALUR 2 (A+B): " + items.length + " PUMP KOIN · " + (mb.btc_below_e21 ? "MODE A+B AKTIF" : "MODE B ≥100% AKTIF");
       drawPill(ctx, 18, h - 72, badgeTxt, {
         align: "left", h: 20, padX: 9, font: "700 9.5px " + FONT_MONO,
         dot: mb.ok ? "#EF4444" : "#FB923C",

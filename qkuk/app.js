@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261207b";
+  var BUILD = "qkuk-bot-20261207c";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -5821,29 +5821,33 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var checks = Array.isArray(mb.checks) ? mb.checks : [];
     var passN = mb.passed_count != null ? mb.passed_count : checks.filter(function (c) { return c.ok; }).length;
     var totN = mb.total_gates != null ? mb.total_gates : (checks.length || 5);
+    var modeAOk = pw.mode_a_ok != null ? !!pw.mode_a_ok : !!mb.btc_below_e21;
+    var siapN = items.filter(function (x) { return String(x.status || "").indexOf("SIAP_SHORT") === 0; }).length;
 
     var box = el("div", "pump2-panel");
     var hd = el("div", "pump2-h");
-    hd.appendChild(el("span", null, "🔥 antrean pantau jalur 2 · pasca-pump durasi panjang (72j–7h · SL 4% · fast-BEP +0.5R)"));
-    var bCls = "pump2-badge" + (mb.ok ? " ready" : "");
+    hd.appendChild(el("span", null,
+      "🔥 antrean pantau jalur 2 (A+B) · pasca-pump 4H (A: ≥80% + BTC<EMA21 · SL 6% TP 2R | B: ≥100% Bebas BTC · SL Peak TP 1.5R · noBE · Cap $5)"));
+    var bCls = "pump2-badge" + ((modeAOk || siapN > 0) ? " ready" : "");
     var bTxt = items.length
-      ? (items.length + " koin dipantau · Market Gate " + passN + "/" + totN + (mb.ok ? " (AKTIF)" : " (MENUNGGU)"))
-      : ("0 koin pasca-pump · Gate " + passN + "/" + totN);
+      ? (items.length + " dipantau · " + (siapN ? (siapN + " SIAP SHORT · ") : "")
+         + (modeAOk ? "Mode A+B AKTIF (BTC<E21)" : "Mode B ≥100% AKTIF · A Tunggu BTC<E21 (" + passN + "/" + totN + ")"))
+      : ("0 koin pasca-pump · " + (modeAOk ? "Mode A+B SIAP" : "Mode B ≥100% SIAP"));
     hd.appendChild(el("b", bCls, bTxt));
     box.appendChild(hd);
 
-    if (checks.length) {
-      var gBar = el("div", "pump2-gates");
-      checks.forEach(function (c) {
-        var vTxt = c.val == null ? "—" : (c.id === "btc_ema21" ? fp(c.val) : (c.id === "breadth" ? c.val + "%" : (c.val > 0 ? "+" : "") + c.val + "%"));
-        var lTxt = c.limit == null ? "" : (c.id === "btc_ema21" ? (" vs " + fp(c.limit)) : (" (≤" + c.limit + "%)"));
-        gBar.appendChild(el("span", "pump2-gate " + (c.ok ? "ok" : "no"),
-          (c.ok ? "✓ " : "⏳ ") + c.label + ": " + vTxt + lTxt));
-      });
-      box.appendChild(gBar);
-    } else if (mb.sebab) {
-      box.appendChild(el("p", "cap", mb.sebab));
-    }
+    var gBar = el("div", "pump2-gates");
+    gBar.appendChild(el("span", "pump2-gate " + (modeAOk ? "ok" : "no"),
+      (modeAOk ? "✓ " : "⏳ ") + "Mode A (≥80% · 4H Merah<E9 · BTC<EMA21): " + (modeAOk ? "AKTIF" : "MENUNGGU")));
+    gBar.appendChild(el("span", "pump2-gate ok",
+      "✓ Mode B (≥100% · 4H Merah<E9 · SL Peak+1%): AKTIF BEBAS BTC"));
+    checks.forEach(function (c) {
+      var vTxt = c.val == null ? "—" : (c.id === "btc_ema21" ? fp(c.val) : (c.id === "breadth" ? c.val + "%" : (c.val > 0 ? "+" : "") + c.val + "%"));
+      var lTxt = c.limit == null ? "" : (c.id === "btc_ema21" ? (" vs " + fp(c.limit)) : (" (≤" + c.limit + "%)"));
+      gBar.appendChild(el("span", "pump2-gate " + (c.ok ? "ok" : "no"),
+        (c.ok ? "✓ " : "⏳ ") + c.label + ": " + vTxt + lTxt));
+    });
+    box.appendChild(gBar);
 
     if (!items.length) {
       box.appendChild(el("p", "cap",
@@ -5856,9 +5860,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var grid = el("div", "pump2-grid");
     items.forEach(function (r) {
       var stCode = String(r.status || "PANTAU_PUNCAK");
-      var stCls = stCode === "SIAP_SHORT" ? "st-ready" : stCode === "SIAP_TUNGGU_MARKET" ? "st-wait" : "st-watch";
-      var stLbl = stCode === "SIAP_SHORT" ? "🔥 SIAP SHORT"
-        : stCode === "SIAP_TUNGGU_MARKET" ? "⏳ TUNGGU MARKET" : "👁 PANTAU PUNCAK";
+      var isReady = stCode.indexOf("SIAP_SHORT") === 0;
+      var stCls = isReady ? "st-ready" : stCode === "SIAP_TUNGGU_MARKET" ? "st-wait" : "st-watch";
+      var stLbl = stCode === "SIAP_SHORT_A" ? "🔥 SIAP SHORT (A)"
+        : stCode === "SIAP_SHORT_B" ? "🔥 SIAP SHORT (B)"
+        : stCode === "SIAP_SHORT" ? "🔥 SIAP SHORT"
+        : stCode === "SIAP_TUNGGU_MARKET" ? "⏳ TUNGGU BTC<E21" : "👁 PANTAU PUNCAK";
 
       var card = el("div", "pump2-card " + stCls);
       var top = el("div", "pump2-top");
@@ -5880,15 +5887,19 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       card.appendChild(met);
 
       var foot = el("div", "pump2-foot");
-      foot.appendChild(el("span", null,
-        "1h " + (r.red_1h ? "Merah" : "Hijau") + " · " + (r.below_ema9 ? "<EMA9" : "≥EMA9")));
-      foot.appendChild(el("span", null, "SL " + Number(r.sl_pct || 4).toFixed(1) + "% · Fast-BEP +" + Number(r.fast_be_r || 0.5).toFixed(1) + "R"));
+      var tfTxt = r.red_4h != null ? ("4H " + (r.red_4h ? "Merah" : "Hijau")) : ("1h " + (r.red_1h ? "Merah" : "Hijau"));
+      foot.appendChild(el("span", null, tfTxt + " · " + (r.below_ema9 ? "<EMA9" : "≥EMA9")));
+      var ruleTxt = r.no_be
+        ? ("SL " + Number(r.sl_pct || 6).toFixed(1) + "% · TP " + Number(r.tp_r || 2).toFixed(1) + "R · noBE"
+           + (r.pump_mode ? (" [" + r.pump_mode + "]") : ""))
+        : ("SL " + Number(r.sl_pct || 4).toFixed(1) + "% · Fast-BEP +" + Number(r.fast_be_r || 0.5).toFixed(1) + "R");
+      foot.appendChild(el("span", null, ruleTxt));
       card.appendChild(foot);
       grid.appendChild(card);
     });
     box.appendChild(grid);
     if (pw.updated_wib) {
-      box.appendChild(el("p", "cap", "Diperbarui 0-API dari hub 1h: " + pw.updated_wib + " · Vol 24j koin ≥ $10M."));
+      box.appendChild(el("p", "cap", "Diperbarui 0-API dari hub 1h: " + pw.updated_wib + " · Vol 24j ≥ $10M · Max lev 10x · Cap rugi ≤$5."));
     }
     host.appendChild(box);
   }
