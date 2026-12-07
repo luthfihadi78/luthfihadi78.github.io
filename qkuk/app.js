@@ -14,7 +14,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* 22 Nov — BASTION 4H (ob4h) & engine OB 1 HARI (ob1d) masuk ORDER supaya
      ikut tampil di bubbles, watchlist, tab sinyal, dan strip performa. OB 1
      jam TIDAK ditambah: 🧱 BRICK ("ob") memang sudah engine OB bar 1 jam. */
-  var DATA = null, ORDER = ["apex4h", "ob", "tile", "2h", "ob2h", "ob4h", "ob1d"], LEFT = 60;
+  var DATA = null, ORDER = ["csrs", "rcl4h", "apex4h", "ob", "tile", "2h", "ob2h", "ob4h", "ob1d"], LEFT = 60;
   /* ⚠️ GitHub Pages menyajikan index.html dgn cache-control 600 dtk, dan tab
      yang dibiarkan terbuka TIDAK PERNAH mengambil ulang HTML-nya sama sekali —
      ia hanya menarik data.json. Akibatnya pembaruan tampilan tak terlihat
@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261206e";
+  var BUILD = "qkuk-bot-20261207a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -34,8 +34,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      fallback "240", interval salah. */
   /* 1 Nov — kanal "4h" (SWING) dimatikan permanen; warna kuning emasnya
      diwariskan ke ⭐ SCALP 2H (ob2h). */
-  var COLOR = { "apex4h": "#38BDF8", "30m": "#C792EA", "2h": "#FF6B6B", "ob": "#E8965A", "ob4h": "#E8B04B", "ob1d": "#9C7BFF", "ob2h": "#F5C542", "tile": "#8BC34A" };
-  var TVI = { "apex4h": "240", "30m": "30", "1d": "1440", "2h": "120", "ob": "60", "ob4h": "240", "ob1d": "1440", "ob2h": "120", "tile": "30" };
+  var COLOR = { "csrs": "#10B981", "rcl4h": "#06B6D4", "apex4h": "#38BDF8", "30m": "#C792EA", "2h": "#FF6B6B", "ob": "#E8965A", "ob4h": "#E8B04B", "ob1d": "#9C7BFF", "ob2h": "#F5C542", "tile": "#8BC34A" };
+  var TVI = { "csrs": "60", "rcl4h": "240", "apex4h": "240", "30m": "30", "1d": "1440", "2h": "120", "ob": "60", "ob4h": "240", "ob1d": "1440", "ob2h": "120", "tile": "30" };
 
   function $(s) { return document.querySelector(s); }
   function el(t, c, x) { var n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; }
@@ -1907,7 +1907,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* ── tables ── */
   /* 8 Okt (permintaan user): label tab pakai NAMA ENGINE — BRICK/HARVEST/SWING
      bukan kode TF "OB"/"2H"/"4H", biar konsisten dgn grup WA & strip riset. */
-  var TAB_NAME = { "apex4h": "APEX 4H", "30m": "REA", "2h": "HARVEST",
+  var TAB_NAME = { "csrs": "MACRO CS-RS", "rcl4h": "RECLAIM 4H", "apex4h": "APEX 4H", "30m": "REA", "2h": "HARVEST",
                    "ob": "BRICK", "ob4h": "BASTION 4H", "ob1d": "OB 1D", "ob2h": "SCALP 2H", "1h": "SNIPER", "15m": "DART",
                    "tile": "TILE 30M", "4h": "SWING 4H" };
   /* 25 Nov (permintaan user) — kandidat dari baris WATCHLIST memakai kode
@@ -2263,6 +2263,15 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     apex4h: {
       w: "⚡ Watchlist APEX 4H kosong — sinyal lahir di bar 4H tutup (Sweep+CHOP+RS).",
       s: "⚡ Belum ada sinyal APEX 4H — menunggu bar 4H tutup yang memenuhi syarat."
+    },
+    /* 7 Des — engine kuantitatif non-ICT MACRO CS-RS 1H & RECLAIM 4H (Top-100). */
+    csrs: {
+      w: "🚀 Watchlist MACRO CS-RS kosong — scanner Donchian-20 + RS24 + Macro Gate aktif di bar 1H tutup.",
+      s: "🚀 Belum ada sinyal MACRO CS-RS — menunggu koin Top-100 lolos gerbang Macro/Impulse + breakout 1H."
+    },
+    rcl4h: {
+      w: "🧲 Watchlist RECLAIM 4H kosong — scanner Sweep→Reclaim→Break aktif di bar 4H tutup.",
+      s: "🧲 Belum ada sinyal RECLAIM 4H — menunggu struktur Sweep→Reclaim→Break selesai di 4H."
     }
   };
   function kosong(tf, jenis) {
@@ -2373,7 +2382,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (cmpHost) {
       cmpHost.innerHTML = "";
       cmpHost.appendChild(el("span", "sp-lead", "perbandingan engine · n tertutup / live open"));
-      [["apex4h", "⚡ APEX 4H"], ["ob", "🧱 BRICK 1H"], ["ob2h", "⭐ SCALP 2H"],
+      [["csrs", "🚀 MACRO CS-RS"], ["rcl4h", "🧲 RECLAIM 4H"], ["apex4h", "⚡ APEX 4H"],
+       ["ob", "🧱 BRICK 1H"], ["ob2h", "⭐ SCALP 2H"],
        ["ob4h", "🏰 BASTION 4H"], ["ob1d", "🏛️ OB 1D"], ["tile", "🧱 TILE 30M"]].forEach(function (pas) {
         var t = pas[0], P = perf(t), L = (DATA.live || {})[t] || {};
         var buka = 0;
@@ -6129,7 +6139,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (msEl) msEl.textContent = S.galat ? "—"
       : (S.ms == null ? "—" : "kueri " + S.ms + " ms");
     /* 25 Nov — kanal watchlist (wl…) kini ikut engine-nya, bukan kode mentah. */
-    var NAMA_KANAL = { "apex4h": "⚡ APEX 4H", "ob": "🧱 BRICK", "ob4h": "🏰 BASTION 4H", "ob1d": "🏛️ OB 1D", "ob2h": "⭐ SCALP 2H", "ob30m": "🧱 TILE 30M",
+    var NAMA_KANAL = { "csrs": "🚀 MACRO CS-RS", "rcl4h": "🧲 RECLAIM 4H", "apex4h": "⚡ APEX 4H", "ob": "🧱 BRICK", "ob4h": "🏰 BASTION 4H", "ob1d": "🏛️ OB 1D", "ob2h": "⭐ SCALP 2H", "ob30m": "🧱 TILE 30M",
       "tile": "🧱 TILE 30M", "2h": "🩸 HARVEST 2H", "4h": "🌊 SWING 4H",
       "1h": "⚡ SNIPER", "30m": "REVERSAL", "15m": "🎯 DART" };
     /* Satu engine bisa tercatat dengan dua kunci berbeda (mis. "tile" dan
@@ -8608,7 +8618,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             makin bingung dgn 3 garis bersilangan)
      Sumber sama dengan heat table & kartu live resolve: picks admin. */
   /* 20 Okt — BASTION 4H = order block 4h tier premium. */
-  var HR_NAME = { "apex4h": "Apex 4h", "ob": "Engine OB", "30m": "Reversal 30m", "2h": "Harvest 2h", "4h": "Swing 4h", "ob4h": "Bastion 4h", "ob1d": "OB 1 hari", "ob2h": "Scalp 2h", "tile": "Tile 30m" };
+  var HR_NAME = { "csrs": "Macro CS-RS", "rcl4h": "Reclaim 4h", "apex4h": "Apex 4h", "ob": "Engine OB", "30m": "Reversal 30m", "2h": "Harvest 2h", "4h": "Swing 4h", "ob4h": "Bastion 4h", "ob1d": "OB 1 hari", "ob2h": "Scalp 2h", "tile": "Tile 30m" };
   /* 25 Sep — tinggi ter-akhir tiap batang histogram (urut h×kanal), buat
      tween antar segaran: batang MELUNCUR dari tinggi lama ke baru, persis
      histogram divergen di tab Whale. Bentuk array mengikuti urutan render. */
@@ -10946,7 +10956,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* 20 Okt — NOTIFIKASI PER ENGINE: BRICK/HARVEST/SWING/BASTION 4H.
      Default SEMUA ON; preferensi di localStorage "qkuk_nkanal" (JSON tf→0/1).
      Judul notifikasi memakai emoji engine = beda visual di lock screen. */
-  var NN_ENG = { "ob": "🧱 BRICK", "2h": "🩸 HARVEST", "ob4h": "🏰 BASTION 4H", "ob1d": "🏛️ OB 1D", "ob2h": "⭐ SCALP 2H" };
+  var NN_ENG = { "csrs": "🚀 MACRO CS-RS", "rcl4h": "🧲 RECLAIM 4H", "apex4h": "⚡ APEX 4H", "ob": "🧱 BRICK", "2h": "🩸 HARVEST", "ob4h": "🏰 BASTION 4H", "ob1d": "🏛️ OB 1D", "ob2h": "⭐ SCALP 2H" };
   var NNOTE = {};
   try { NNOTE = JSON.parse(localStorage.getItem("qkuk_nkanal") || "{}") || {}; } catch (e) {}
   function nn(tf) { return NNOTE[tf] !== 0; }   // default ON dgn nn(tf)
@@ -12754,7 +12764,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (lg && lg.parentNode === kamu) kamu.insertBefore(host, lg.nextSibling);
       else kamu.appendChild(host);
     }
-    var TFH = [["ob", "BRICK"], ["2h", "HARVEST"], ["ob4h", "BASTION 4H"], ["ob2h", "SCALP 2H"]];
+    var TFH = [["csrs", "MACRO CS-RS"], ["rcl4h", "RECLAIM 4H"], ["apex4h", "APEX 4H"], ["ob", "BRICK"], ["2h", "HARVEST"], ["ob4h", "BASTION 4H"], ["ob2h", "SCALP 2H"]];
     var per = {}, j;                       // per[jam][tf] = [n, w, sum%]
     if (typeof HH_FILTER === "undefined") window.HH_FILTER = null;   // jam terpilih (klik sel)
     for (j = 0; j < 24; j++) { per[j] = {}; TFH.forEach(function (t) { per[j][t[0]] = [0, 0, 0]; }); }
@@ -12769,7 +12779,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           var h = parseInt(m[1], 10); if (!(h >= 0 && h < 24)) return;
           var pct = hasPct(p.pct) ? p.pct    /* 13 Okt: untung/rugi nett — tanpa balik tanda short */
                     : (p.win === 1 ? 1 : -1);        // fallback 1R
-          var c = per[h][tf]; c[0]++; c[1] += p.win; c[2] += pct;
+          var c = per[h][tf]; if (!c) return; c[0]++; c[1] += p.win; c[2] += pct;
         });
       });
     });

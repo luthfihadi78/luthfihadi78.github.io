@@ -97,7 +97,7 @@ function render(d){
   /* 1 Nov — kanal "4h" (SWING) mati → tak digambar lagi dari snapshot mana pun;
      snapshot lama yang masih menyimpannya tetap utuh di file arsip.
      1 Nov sis: 🐳 WHALE juga dimatikan (permintaan user) → ikut keluar. */
-  var eng = { "ob": "BRICK", "2h": "HARVEST", "ob4h": "BASTION 4H", "ob2h": "SCALP 2H" };
+  var eng = { "csrs": "MACRO CS-RS", "rcl4h": "RECLAIM 4H", "apex4h": "APEX 4H", "ob": "BRICK", "2h": "HARVEST", "ob4h": "BASTION 4H", "ob2h": "SCALP 2H" };
   var lv = d.live || {};
   Object.keys(eng).forEach(function (tf) {
     if (!lv[tf]) return;   // snapshot baru tak punya whale; snapshot lama tak punya ob4h
