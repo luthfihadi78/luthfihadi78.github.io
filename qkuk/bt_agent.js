@@ -52,6 +52,11 @@
     return isFinite(f) ? f : null;
   }
 
+  function fmtFixed(v, d, suffix) {
+    var f = num(v);
+    return f != null ? f.toFixed(d == null ? 2 : d) + (suffix || "") : "—";
+  }
+
   function fp(v) {
     var f = num(v);
     if (f === null) return "—";
@@ -1200,13 +1205,16 @@
       fp(ind.poc) + " (" + (ind.poc_dist_pct != null ? sgn(ind.poc_dist_pct, 2) + "% · " : "") + (ind.poc_relation || "—") + ")");
     addKvRow(indRows, "Volume Profile",
       "VAL " + fp(vp.val) + " – VAH " + fp(vp.vah) + " (" + (vp.pos || "—") + ")");
+    var dispBodyAtr = num(disp.body_atr);
+    var dispVolRatio = num(disp.vol_ratio);
+    var pdPos = num(pd.pos);
     addKvRow(indRows, "Displacement",
       disp.detected
-        ? (String(disp.dir || "").toUpperCase() + " · " + (num(disp.body_atr) || 0).toFixed(2) + "x ATR · vol " + (num(disp.vol_ratio) || 0).toFixed(2) + "x" + (disp.fvg_aligned ? " · FVG✓" : ""))
-        : ("none (" + (disp.body_atr != null ? num(disp.body_atr).toFixed(2) + "x ATR" : "—") + ")"),
+        ? (String(disp.dir || "").toUpperCase() + " · " + (dispBodyAtr != null ? dispBodyAtr.toFixed(2) : "0.00") + "x ATR · vol " + (dispVolRatio != null ? dispVolRatio.toFixed(2) : "0.00") + "x" + (disp.fvg_aligned ? " · FVG✓" : ""))
+        : ("none (" + (dispBodyAtr != null ? dispBodyAtr.toFixed(2) + "x ATR" : "—") + ")"),
       disp.detected ? "pos" : "");
     addKvRow(indRows, "P/D · EQH/EQL",
-      (pd.z || "—") + (pd.pos != null ? " " + Number(pd.pos).toFixed(2) : "")
+      (pd.z || "—") + (pdPos != null ? " " + pdPos.toFixed(2) : "")
         + (pd.eqh ? " · EQH@" + fp(pd.eqh.lv) : "")
         + (pd.eql ? " · EQL@" + fp(pd.eql.lv) : ""));
     indCard.appendChild(indRows);
@@ -1666,16 +1674,18 @@
       }
       var sWr = num(em.sig_wr), sEv = num(em.sig_ev);
       addR("signal (n" + (em.sig_n || 0) + ")",
-        (em.sig_n ? (sWr.toFixed(1) + "% · " + sgn(sEv, 3) + "R") : "—"),
+        (em.sig_n ? ((sWr != null ? sWr.toFixed(1) + "%" : "—") + " · " + sgn(sEv, 3) + "R") : "—"),
         !em.sig_n ? "mut" : (sEv > 0 ? "pos" : "neg"));
       var wWr = num(em.wl_wr), wEv = num(em.wl_ev);
       addR("watchlist (n" + (em.wl_n || 0) + ")",
-        (em.wl_n ? (wWr.toFixed(1) + "% · " + sgn(wEv, 3) + "R") : "—"),
+        (em.wl_n ? ((wWr != null ? wWr.toFixed(1) + "%" : "—") + " · " + sgn(wEv, 3) + "R") : "—"),
         !em.wl_n ? "mut" : (wEv > 0 ? "pos" : "neg"));
 
       var lM = em.long || {}, sM = em.short || {};
+      var lWr = num(lM.wr), sWrSide = num(sM.wr);
       addR("LONG / SHORT",
-        (lM.n ? (lM.wr.toFixed(0) + "%(n" + lM.n + ")") : "0") + " / " + (sM.n ? (sM.wr.toFixed(0) + "%(n" + sM.n + ")") : "0"),
+        (lM.n ? ((lWr != null ? lWr.toFixed(0) + "%" : "—") + "(n" + lM.n + ")") : "0")
+          + " / " + (sM.n ? ((sWrSide != null ? sWrSide.toFixed(0) + "%" : "—") + "(n" + sM.n + ")") : "0"),
         "mut");
       card.appendChild(rows);
 
@@ -1993,8 +2003,8 @@
         run.component_deltas.forEach(function (cd) {
           var tr = el("tr");
           tr.appendChild(el("td", "sym", cd.component || "—"));
-          tr.appendChild(el("td", "n", cd.wr_before != null ? Number(cd.wr_before).toFixed(1) + "%" : "—"));
-          tr.appendChild(el("td", "n", cd.wr_after != null ? Number(cd.wr_after).toFixed(1) + "%" : "—"));
+          tr.appendChild(el("td", "n", fmtFixed(cd.wr_before, 1, "%")));
+          tr.appendChild(el("td", "n", fmtFixed(cd.wr_after, 1, "%")));
           var dWr = el("td", "n", cd.delta_wr != null ? sgn(cd.delta_wr, 1) + "%" : "—");
           dWr.style.color = num(cd.delta_wr) >= 0 ? "var(--up)" : "var(--dn)";
           tr.appendChild(dWr);
@@ -2018,9 +2028,9 @@
           tr.appendChild(el("td", "sym", pe.engine || "—"));
           var l = pe.long || {};
           var s = pe.short || {};
-          var lCell = el("td", "n", l.n ? (l.n + " · " + Number(l.wr || 0).toFixed(1) + "% · " + sgn(l.net_r, 2) + "R") : "0");
+          var lCell = el("td", "n", l.n ? (l.n + " · " + fmtFixed(l.wr, 1, "%") + " · " + sgn(l.net_r, 2) + "R") : "0");
           if (l.n) lCell.style.color = num(l.net_r) >= 0 ? "var(--up)" : "var(--dn)";
-          var sCell = el("td", "n", s.n ? (s.n + " · " + Number(s.wr || 0).toFixed(1) + "% · " + sgn(s.net_r, 2) + "R") : "0");
+          var sCell = el("td", "n", s.n ? (s.n + " · " + fmtFixed(s.wr, 1, "%") + " · " + sgn(s.net_r, 2) + "R") : "0");
           if (s.n) sCell.style.color = num(s.net_r) >= 0 ? "var(--up)" : "var(--dn)";
           tr.appendChild(lCell);
           tr.appendChild(sCell);
@@ -2079,9 +2089,9 @@
         tr.appendChild(el("td", "n", fp(a.entry_ref)));
         tr.appendChild(el("td", "n", fp(a.sl_ref)));
         tr.appendChild(el("td", "n", fp(a.tp_ref)));
-        tr.appendChild(el("td", "n", a.manip_hours != null ? Number(a.manip_hours).toFixed(1) + "h" : "—"));
-        tr.appendChild(el("td", "n", a.manip_sweep_pct != null ? Number(a.manip_sweep_pct).toFixed(2) + "%" : "—"));
-        tr.appendChild(el("td", "n", a.disp_ratio != null ? Number(a.disp_ratio).toFixed(2) + "x" : "—"));
+        tr.appendChild(el("td", "n", fmtFixed(a.manip_hours, 1, "h")));
+        tr.appendChild(el("td", "n", fmtFixed(a.manip_sweep_pct, 2, "%")));
+        tr.appendChild(el("td", "n", fmtFixed(a.disp_ratio, 2, "x")));
         tb.appendChild(tr);
       });
       tbl.appendChild(tb);
@@ -2145,9 +2155,9 @@
     [
       ["REGIME", (reg.skor != null ? reg.skor + " · " : "") + (reg.label || "—"),
         String(reg.label || "").indexOf("ON") >= 0 ? "pos" : String(reg.label || "").indexOf("OFF") >= 0 ? "neg" : "warn"],
-      ["SIGNALS 14D", (sj.wr != null ? Number(sj.wr).toFixed(1) + "% · " + sgn(sj.net_r, 2) + "R" : "—"),
+      ["SIGNALS 14D", (num(sj.wr) != null ? fmtFixed(sj.wr, 1, "%") + " · " + sgn(sj.net_r, 2) + "R" : "—"),
         num(sj.net_r) > 0 ? "pos" : num(sj.net_r) < 0 ? "neg" : ""],
-      ["BOT LIVE 14D", (bj.wr != null ? Number(bj.wr).toFixed(1) + "% · " + sgn(bj.net_r, 2) + "R" : "—"),
+      ["BOT LIVE 14D", (num(bj.wr) != null ? fmtFixed(bj.wr, 1, "%") + " · " + sgn(bj.net_r, 2) + "R" : "—"),
         num(bj.net_r) > 0 ? "pos" : num(bj.net_r) < 0 ? "neg" : ""],
       ["FEED 12 ENGINE", allRows.length + " baris", ""],
       ["CLI RUNS", String((ba.backtest_runs || []).length) + " runs", ""],

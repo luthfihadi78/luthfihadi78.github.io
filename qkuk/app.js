@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261213b";
+  var BUILD = "qkuk-bot-20261213c";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -12462,35 +12462,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         .catch(function (e) { st.textContent = "gagal: " + (e.message || e); });
     });
     cc.addEventListener("click", admClose);
-  }
-  /* kolom KOREKSI ADMIN — tepat di samping kolom side supaya pengunjung
-     tidak salah baca: arah engine tetap di kolom side, koreksian admin
-     tampil TERPISAH di sini (mis. sinyal short dikoreksi jadi long). */
-  function corrCell(r, tf, jenis) {
-    var td = el("td", "st apick");
-    var p = r.apick;
-    if (!p) { td.textContent = "—"; td.classList.add("dim"); return td; }
-    var fixed = p.side && p.side !== r.dir ? p.side : null;
-    if (!fixed) {
-      td.textContent = "ikut engine";
-      td.classList.add("dim");
-      if (isAdmin()) {
-        td.style.cursor = "pointer";
-        td.title = "admin: klik untuk koreksi arah";
-        td.addEventListener("click", function () { openResolve(tf, jenis, r, p); });
-      }
-      return td;
-    }
-    var b = el("button", "apbadge corr " + (fixed === "long" ? "apwin" : "aploss"));
-    b.type = "button";
-    b.textContent = "⇄ " + fixed;
-    b.title = "KOREKSI ADMIN: sinyal engine " + r.dir + " dikoreksi jadi " + fixed
-      + (hasPct(p.pct) ? " · hasil " + sgn(p.pct, 1) + "%" : "")
-      + (p.win === 1 ? " · WIN" : p.win === 0 ? " · LOSS" : " · open")
-      + (p.note ? " — " + p.note : "");
-    if (isAdmin()) b.addEventListener("click", function () { openResolve(tf, jenis, r, p); });
-    td.appendChild(b);
-    return td;
   }
   /* sel kolom "live" di tabel: tombol ambil (admin) / badge hasil (semua) */
   function pickCell(r, tf, jenis) {
