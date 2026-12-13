@@ -800,7 +800,8 @@
         tS.textContent = (sw.kind === "R" ? "Resistance swing " : "Support swing ") + fp(sw.price);
         ln.appendChild(tS);
         plotLayer.appendChild(ln);
-        var lbl = mk("text", { x: x1 + 4, y: yy - 3, "class": "bta-ov-lbl " + (sw.kind === "R" ? "res" : "sup") });
+        var lblX = Math.min(W - P.r - 76, Math.max(P.l + 4, x1 + 4));
+        var lbl = mk("text", { x: lblX, y: yy - 3, "class": "bta-ov-lbl " + (sw.kind === "R" ? "res" : "sup") });
         lbl.textContent = sw.kind + " " + fp(sw.price);
         plotLayer.appendChild(lbl);
       });
@@ -863,6 +864,20 @@
     }
 
     // Horizontal indicator & trade lines (Entry, SL, TP, VWAP, POC, VAH/VAL)
+    var usedRightTagYs = [];
+    function placeRightTagY(desiredY, tagH) {
+      var y = Math.min(H - P.b - tagH, Math.max(P.t, desiredY - tagH / 2));
+      for (var tries = 0; tries < 6; tries++) {
+        var clash = usedRightTagYs.some(function (uy) { return Math.abs(uy - y) < tagH + 2; });
+        if (!clash) break;
+        y = y + tagH + 2;
+        if (y > H - P.b - tagH) y = Math.max(P.t, desiredY - tagH / 2 - (tries + 1) * (tagH + 2));
+      }
+      y = Math.min(H - P.b - tagH, Math.max(P.t, y));
+      usedRightTagYs.push(y);
+      return y;
+    }
+
     function drawPriceLine(px, cls, labelTxt, tagCol, tagSide) {
       if (px == null || !isFinite(px) || px < lo || px > hi) return;
       var yy = Y(px);
@@ -873,7 +888,7 @@
         plotLayer.appendChild(tl);
       } else {
         var tagW = 84, tagH = 16;
-        var ty = Math.min(H - P.b - tagH, Math.max(P.t, yy - tagH / 2));
+        var ty = placeRightTagY(yy, tagH);
         svg.appendChild(mk("rect", { x: W - P.r + 5, y: ty, width: tagW, height: tagH, rx: 3, "class": "eq-tagbox", style: "stroke:" + tagCol }));
         var tt = mk("text", { x: W - P.r + 9, y: ty + 11, "class": "eq-tag", style: "fill:" + tagCol });
         tt.textContent = labelTxt + " " + fp(px);
@@ -907,7 +922,7 @@
         style: "fill:" + liveCol + ";stroke:none"
       }));
       var tagW = 84, tagH = 17;
-      var tagY = Math.min(H - P.b - tagH, Math.max(P.t, yLive - tagH / 2));
+      var tagY = placeRightTagY(yLive, tagH);
       svg.appendChild(mk("rect", { x: W - P.r + 5, y: tagY, width: tagW, height: tagH, rx: 4, "class": "eq-tagbox", style: "stroke:" + liveCol }));
       var tLive = mk("text", { x: W - P.r + 9, y: tagY + 12, "class": "eq-tag " + liveCls, style: "fill:" + liveCol });
       tLive.textContent = "LIVE " + fp(livePx);
@@ -1007,7 +1022,9 @@
     if (r._kons && r._kons.length > 1) {
       left.appendChild(el("span", "konsen", "🔥" + r._kons.length));
     }
-    var engTag = el("span", "bta-eng-tag", meta.name + " " + tfDefault.toUpperCase());
+    var tfUp = tfDefault.toUpperCase();
+    var engLabel = meta.name.toUpperCase().indexOf(tfUp) >= 0 ? meta.name : (meta.name + " " + tfUp);
+    var engTag = el("span", "bta-eng-tag", engLabel);
     engTag.style.borderColor = meta.color;
     engTag.style.color = meta.color;
     left.appendChild(engTag);
@@ -1140,7 +1157,7 @@
     addKvRow(regRows, "Regime", (reg.skor != null ? reg.skor + "/100 · " : "") + (reg.label || "—"),
       String(reg.label || "").indexOf("ON") >= 0 ? "pos" : String(reg.label || "").indexOf("OFF") >= 0 ? "neg" : "warn");
     addKvRow(regRows, "BTC 1h / Breadth", sgn(reg.btc_1h, 2) + "% · " + (reg.breadth_naik_pct != null ? reg.breadth_naik_pct + "% up" : "—"));
-    addKvRow(regRows, "Queue Check", qg.reasons.slice(0, 3).join(" · ") || "standard queue gate");
+    regRows.appendChild(el("div", "bta-tel-note", qg.reasons.slice(0, 4).join(" · ") || "standard queue gate"));
     regCard.appendChild(regRows);
     sideStack.appendChild(regCard);
 
@@ -1266,7 +1283,7 @@
     var h2 = el("h2");
     h2.innerHTML = "<i>&gt;</i> Enriched Signals &amp; Watchlists";
     sh.appendChild(h2);
-    sh.appendChild(el("span", "hint", "12 engine · tanpa koreksi admin · klik baris untuk inspector & live chart"));
+    sh.appendChild(el("span", "hint", "12 engine · klik baris untuk inspector, PASS/FAIL & live chart"));
     sec.appendChild(sh);
 
     // Filter Toolbar

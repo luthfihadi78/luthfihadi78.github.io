@@ -8221,7 +8221,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       { h: "winrate", n: true, c: function (r) { return txt(r.wr == null ? null : r.wr + "%", "n"); } },
       { h: "EV (R)", n: true, c: function (r) { return txt(r.ev == null ? null : r.ev, "n"); } },
       { h: "total R", n: true, c: function (r) { return txt(r.r == null ? null : (r.r > 0 ? "+" : "") + r.r, "n"); } },
-      { h: "total $", n: true, c: function (r) { return usd(r.usd); } },
+      { h: "total $", n: true, c: function (r) {
+          var v = num(r.usd);
+          return txt(v == null ? null : (v < 0 ? "\u2212$" + Math.abs(v).toFixed(2) : "+$" + v.toFixed(2)),
+                     "n " + (v == null ? "" : v < 0 ? "neg" : "pos"));
+        } },
       { h: "terbuka", n: true, c: function (r) { return txt(r.open, "n dim"); } }
     ], barisAcc, "Belum ada trade bot yang tertutup — akurasi muncul setelah TP/SL pertama.");
     _balanceBotGrids();
