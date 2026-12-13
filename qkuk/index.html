@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(top!==self){document.documentElement.style.display="none";top.location=self.location}if(sessionStorage.getItem("qkuk_admin_ok")==="1"||sessionStorage.getItem("qkuk_user_ok")==="1")document.documentElement.classList.add("authed")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20261207d">
+<link rel="stylesheet" href="style.css?v=20261213b">
 </head>
 <body>
 
@@ -133,7 +133,8 @@
     <button type="button" class="mt" data-mode="bot" role="tab" aria-selected="false">bot &amp; agent</button>
     <button type="button" class="mt" data-mode="pnl" role="tab" aria-selected="false">riwayat <i class="mt-dot" id="mt-pnl-dot" aria-hidden="true"></i></button>
     <button type="button" class="mt mt-creator" id="mt-creator-btn" data-mode="creator" role="tab" aria-selected="false" hidden>content creator</button>
-    <span class="mt-cap">tiga tampilan, satu data — pilihan diingat di browser ini</span>
+    <button type="button" class="mt" id="mt-bt-agent-btn" data-mode="bt_agent" role="tab" aria-selected="false">backtest / tuning</button>
+    <span class="mt-cap">empat tampilan, satu data — pilihan diingat di browser ini</span>
   </div>
 
   <section id="dir">
@@ -380,6 +381,7 @@
   </section>
 
   <section id="creator" data-tab="creator" hidden></section>
+  <section id="bt-agent" data-tab="bt_agent" hidden></section>
 
   <section id="signals">
     <div class="sec-h">
@@ -506,6 +508,7 @@
 <script src="agent3d.js?v=20261207d" defer></script>
 <script src="share-card.js?v=20261207d" defer></script>
 <script src="creator.js?v=20261207d" defer></script>
-<script src="app.js?v=20261213a" defer></script>
+<script src="bt_agent.js?v=20261213b" defer></script>
+<script src="app.js?v=20261213b" defer></script>
 </body>
 </html>

@@ -1,0 +1,2163 @@
+/* QKUK Terminal — Backtest / Tuning Agent Tab (Milestone 3B)
+   External CSP-compliant module. Mounts into #bt-agent via window.QKUK_BT_AGENT.mount(DATA). */
+(function () {
+  "use strict";
+
+  var NS = "http://www.w3.org/2000/svg";
+  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo"];
+  var ENGINE_META = {
+    csrs:   { name: "MACRO CS-RS",     tf: "1h",  color: "#10B981", tvi: "60" },
+    rcl4h:  { name: "RECLAIM 4H",      tf: "4h",  color: "#06B6D4", tvi: "240" },
+    apex4h: { name: "APEX 4H",         tf: "4h",  color: "#38BDF8", tvi: "240" },
+    ob:     { name: "BRICK",           tf: "1h",  color: "#E8965A", tvi: "60" },
+    ob2h:   { name: "SCALP 2H",        tf: "2h",  color: "#F5C542", tvi: "120" },
+    ob4h:   { name: "BASTION 4H",      tf: "4h",  color: "#E8B04B", tvi: "240" },
+    ob1d:   { name: "OB 1D",           tf: "1d",  color: "#9C7BFF", tvi: "1440" },
+    tile:   { name: "TILE 30M",        tf: "30m", color: "#8BC34A", tvi: "30" },
+    "2h":   { name: "HARVEST 2H",      tf: "2h",  color: "#FF6B6B", tvi: "120" },
+    wlign:  { name: "WATCHER IGN",     tf: "30m", color: "#A78BFA", tvi: "30" },
+    smc4h:  { name: "SMC 4H",          tf: "4h",  color: "#F472B6", tvi: "240" },
+    combo:  { name: "KOMBO SHADOW",    tf: "1h",  color: "#34D399", tvi: "60" }
+  };
+
+  var STATE = {
+    data: null,
+    host: null,
+    mounted: false,
+    q: "",
+    kanal: "all",
+    jenis: "all",
+    side: "all",
+    verdict: "all",
+    periode: "7",
+    sort: "ts",
+    selectedKey: "",
+    chartTf: "",
+    compView: "all",
+    compFilter: "",
+    compAksi: "all",
+    runIndex: 0,
+    overlays: { ob: true, fvg: true, eng: true, sr: true, disp: true, levels: true },
+    prices: {},        // sym -> { p, t, src }
+    pricePending: false,
+    priceWait: [],
+    lastPriceFetchMs: 0,
+    klines: {},        // "SYM|TF" -> { bars, t, src }
+    klineReqSeq: 0
+  };
+
+  function num(v) {
+    if (v === null || v === undefined || v === "") return null;
+    var f = parseFloat(v);
+    return isFinite(f) ? f : null;
+  }
+
+  function fp(v) {
+    var f = num(v);
+    if (f === null) return "—";
+    var a = Math.abs(f);
+    var d = a >= 1000 ? 2 : a >= 1 ? 4 : a >= 0.01 ? 5 : a >= 0.0001 ? 7 : 9;
+    var s = f.toFixed(d);
+    if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "");
+    return s;
+  }
+
+  function sgn(v, d) {
+    var f = num(v);
+    if (f === null) return "—";
+    var dec = d == null ? 2 : d;
+    return (f > 0 ? "+" : f < 0 ? "−" : "") + Math.abs(f).toFixed(dec);
+  }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function mk(tag, attrs) {
+    var n = document.createElementNS(NS, tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        n.setAttribute(k, String(attrs[k]));
+      });
+    }
+    return n;
+  }
+
+  function wibDate(iso) {
+    var d = iso ? new Date(iso) : new Date();
+    if (isNaN(d.getTime())) d = new Date();
+    return new Date(d.getTime() + 7 * 3600000).toISOString().slice(0, 10);
+  }
+
+  function engineMeta(kanal) {
+    var k = String(kanal || "").toLowerCase();
+    if (ENGINE_META[k]) return ENGINE_META[k];
+    var clean = k.indexOf("wl") === 0 ? k.slice(2) : k;
+    if (ENGINE_META[clean]) {
+      return {
+        name: ENGINE_META[clean].name + " WL",
+        tf: ENGINE_META[clean].tf,
+        color: ENGINE_META[clean].color,
+        tvi: ENGINE_META[clean].tvi
+      };
+    }
+    return { name: k.toUpperCase() || "ENGINE", tf: "1h", color: "#9DB0A7", tvi: "60" };
+  }
+
+  function allEngineKeys(data) {
+    var live = (data && data.live) || {};
+    var seen = {};
+    var out = [];
+    ENGINE_ORDER.forEach(function (k) {
+      if (live[k]) { seen[k] = 1; out.push(k); }
+    });
+    Object.keys(live).forEach(function (k) {
+      if (!seen[k] && live[k]) out.push(k);
+    });
+    return out;
+  }
+
+  function rowEntry(r) {
+    if (!r) return null;
+    return r._jenis === "watch" ? num(r.lv != null ? r.lv : r.e) : num(r.e);
+  }
+
+  function rowTf(r) {
+    if (!r) return "1h";
+    var tf = String(r.tf || (r.ind && r.ind.tf) || "").toLowerCase();
+    if (tf && /^(5m|15m|30m|1h|2h|4h|1d)$/.test(tf)) return tf;
+    return engineMeta(r._kanal).tf || "1h";
+  }
+
+  function rowKey(r) {
+    return [r._kanal || "", r._jenis || "", r.ts || "", r.sym || "", r.dir || ""].join("|");
+  }
+
+  function tvUrl(sym, tf, kanal) {
+    var meta = engineMeta(kanal);
+    var tviMap = { "5m": "5", "15m": "15", "30m": "30", "1h": "60", "2h": "120", "4h": "240", "1d": "1440" };
+    var tvi = tviMap[String(tf || "").toLowerCase()] || meta.tvi || "60";
+    return "https://www.tradingview.com/chart/?symbol=BINANCE%3A" + encodeURIComponent(sym || "BTCUSDT") + ".P&interval=" + tvi;
+  }
+
+  function snapshotPriceFallback(r) {
+    if (!r) return null;
+    var p = num(r.last) || num(r.mark) || num(r.exit);
+    if (p) return { p: p, src: "snapshot" };
+    if (r.ind && num(r.ind.vwap)) return { p: num(r.ind.vwap), src: "vwap-snap" };
+    var e = rowEntry(r);
+    return e != null ? { p: e, src: "entry-snap" } : null;
+  }
+
+  function getLivePriceInfo(sym, r) {
+    var s = String(sym || "").toUpperCase();
+    var c = STATE.prices[s];
+    if (c && c.p > 0) return { p: c.p, src: c.src || "binance" };
+    return snapshotPriceFallback(r);
+  }
+
+  function fetchAllLivePrices(force, cb) {
+    var now = Date.now();
+    if (!force && STATE.lastPriceFetchMs && (now - STATE.lastPriceFetchMs) < 20000) {
+      if (cb) cb();
+      return;
+    }
+    if (STATE.pricePending) {
+      if (cb) STATE.priceWait.push(cb);
+      return;
+    }
+    STATE.pricePending = true;
+    if (cb) STATE.priceWait.push(cb);
+
+    function applyTickers(arr, srcLabel) {
+      var ts = Date.now();
+      var count = 0;
+      if (Array.isArray(arr)) {
+        arr.forEach(function (x) {
+          if (x && x.symbol && isFinite(+x.price) && +x.price > 0) {
+            STATE.prices[String(x.symbol).toUpperCase()] = { p: +x.price, t: ts, src: srcLabel };
+            count++;
+          }
+        });
+      }
+      return count;
+    }
+
+    fetch("https://fapi.binance.com/fapi/v1/ticker/price", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (arr) {
+        if (!applyTickers(arr, "fapi")) throw new Error("empty fapi");
+        STATE.lastPriceFetchMs = Date.now();
+      })
+      .catch(function () {
+        return fetch("https://api.binance.com/api/v3/ticker/price", { cache: "no-store" })
+          .then(function (r2) { return r2.ok ? r2.json() : []; })
+          .then(function (arr2) {
+            if (applyTickers(arr2, "spot")) STATE.lastPriceFetchMs = Date.now();
+          })
+          .catch(function () { /* offline fallback handled per row */ });
+      })
+      .then(function () {
+        STATE.pricePending = false;
+        var wait = STATE.priceWait;
+        STATE.priceWait = [];
+        wait.forEach(function (fn) { try { fn(); } catch (_e) {} });
+      });
+  }
+
+  /* ── PASS / FAIL & Opposite-Direction Composition Evaluation ── */
+  function evaluateVerdict(r, liveInfo) {
+    var entry = rowEntry(r);
+    var side = String(r && r.dir || "").toLowerCase();
+    var live = liveInfo ? num(liveInfo.p) : null;
+    if (entry === null || live === null || (side !== "long" && side !== "short")) {
+      return { status: "UNKNOWN", pass: null, entry: entry, live: live, diffPct: null, src: liveInfo ? liveInfo.src : "" };
+    }
+    var pass = side === "long" ? (live > entry) : (live < entry);
+    var diffPct = entry !== 0 ? ((live - entry) / entry * 100) : 0;
+    return {
+      status: pass ? "PASS" : "FAIL",
+      pass: pass,
+      entry: entry,
+      live: live,
+      diffPct: diffPct,
+      src: liveInfo.src || "snapshot"
+    };
+  }
+
+  function normalizeKanalVariants(kanal) {
+    var k = String(kanal || "").toLowerCase();
+    var out = [k];
+    if (k.indexOf("wl") === 0) {
+      out.push(k.slice(2));
+    } else {
+      out.push("wl" + k);
+    }
+    return out;
+  }
+
+  function findOppositeComposition(kanal, dir, ba) {
+    var oppSide = String(dir || "").toLowerCase() === "long" ? "short" : "long";
+    var variants = normalizeKanalVariants(kanal);
+    var comps = [];
+    if (ba && Array.isArray(ba.composition_breakdown)) comps = comps.concat(ba.composition_breakdown);
+    if (ba && Array.isArray(ba.harness_composition)) comps = comps.concat(ba.harness_composition);
+
+    function matchFor(minN, strictFirst) {
+      var list = comps.filter(function (c) {
+        if (!c || String(c.dir || "").toLowerCase() !== oppSide) return false;
+        var ck = String(c.kanal || "").toLowerCase();
+        var compTxt = String(c.komposisi || "").toLowerCase();
+        var hit = strictFirst
+          ? (ck === variants[0] || compTxt.indexOf(variants[0] + " ") === 0)
+          : (variants.indexOf(ck) >= 0 || variants.some(function (v) { return compTxt.indexOf(v + " ") === 0; }));
+        return hit && (num(c.n) || 0) >= minN;
+      });
+      list.sort(function (a, b) {
+        var ar = num(a.avg_r); var br = num(b.avg_r);
+        return (br == null ? -999 : br) - (ar == null ? -999 : ar);
+      });
+      return list[0] || null;
+    }
+
+    var best = matchFor(3, true) || matchFor(3, false) || matchFor(1, true) || matchFor(1, false);
+    if (best) {
+      return {
+        oppSide: oppSide,
+        komposisi: best.komposisi || (kanal + " · " + oppSide),
+        wr: num(best.wr),
+        avg_r: num(best.avg_r),
+        n: num(best.n),
+        source: "composition"
+      };
+    }
+
+    var emList = (ba && Array.isArray(ba.engine_metrics)) ? ba.engine_metrics : [];
+    var em = null;
+    for (var i = 0; i < emList.length; i++) {
+      if (variants.indexOf(String(emList[i].kanal || "").toLowerCase()) >= 0) {
+        em = emList[i];
+        break;
+      }
+    }
+    if (em && em[oppSide] && (num(em[oppSide].n) || 0) > 0) {
+      var m = em[oppSide];
+      return {
+        oppSide: oppSide,
+        komposisi: (em.kanal || kanal) + " · " + oppSide + " · engine_metrics",
+        wr: num(m.wr),
+        avg_r: num(m.avg_r),
+        n: num(m.n),
+        source: "engine_metrics"
+      };
+    }
+
+    return {
+      oppSide: oppSide,
+      komposisi: kanal + " · " + oppSide,
+      wr: null,
+      avg_r: null,
+      n: 0,
+      source: "fallback"
+    };
+  }
+
+  function formatFailLabel(oppInfo) {
+    var sideUp = String((oppInfo && oppInfo.oppSide) || "short").toUpperCase();
+    var parts = [oppInfo && oppInfo.komposisi ? oppInfo.komposisi : sideUp];
+    if (oppInfo && oppInfo.wr != null) parts.push("WR " + oppInfo.wr.toFixed(1) + "%");
+    if (oppInfo && oppInfo.avg_r != null) parts.push((oppInfo.avg_r >= 0 ? "+" : "−") + Math.abs(oppInfo.avg_r).toFixed(3) + "R");
+    return "FAIL · opposite " + sideUp + " (" + parts.join(" · ") + ")";
+  }
+
+  /* ── Queue Guidance & Session Helper ── */
+  function sessionFromTs(tsStr) {
+    var m = /(\d{2}):(\d{2})/.exec(String(tsStr || ""));
+    if (!m) return { sesi: "—", hour: null };
+    var h = parseInt(m[1], 10);
+    if (h >= 7 && h < 14) return { sesi: "Asia", hour: h };
+    if (h >= 14 && h < 19) return { sesi: "London", hour: h };
+    if (h >= 19 && h < 23) return { sesi: "London+NY", hour: h };
+    if (h >= 23 || h < 4) return { sesi: "NY", hour: h };
+    return { sesi: "Post-NY", hour: h };
+  }
+
+  function queueGuidance(r, ba) {
+    var side = String(r && r.dir || "").toLowerCase();
+    var ind = (r && r.ind) || {};
+    var disp = ind.displacement || {};
+    var pd = (r && r.pd) || {};
+    var reg = (ba && ba.regime) || {};
+    var regLabel = String(reg.label || "NEUTRAL").toUpperCase();
+    var regScore = num(reg.skor);
+    var vwapZ = num(ind.vwap_z != null ? ind.vwap_z : pd.vwz);
+    var pocRel = String(ind.poc_relation || "");
+    var pdEv = String(pd.ev || "");
+    var reasons = [];
+    var score = 0;
+
+    if (side === "long") {
+      if (regLabel === "RISK_ON" || (regScore != null && regScore >= 55)) { score += 2; reasons.push("regime favors LONG (" + regLabel + ")"); }
+      else if (regLabel === "RISK_OFF" || (regScore != null && regScore < 40)) { score -= 2; reasons.push("regime " + regLabel + " opposes raw LONG"); }
+      if (disp.detected && disp.dir === "bull") { score += 2; reasons.push("bull displacement (" + (num(disp.body_atr) || 0).toFixed(2) + "x ATR)"); }
+      if (pocRel === "ABOVE_POC") { score += 1; reasons.push("price holding ABOVE_POC"); }
+      if (vwapZ != null && vwapZ <= 1.0 && vwapZ >= -1.8) { score += 1; reasons.push("VWAP z=" + vwapZ.toFixed(2) + "σ in entry band"); }
+      else if (vwapZ != null && vwapZ > 1.5) { score -= 1; reasons.push("extended above VWAP (z=" + vwapZ.toFixed(2) + "σ)"); }
+      if (pdEv === "ideal" || pdEv === "murah") { score += 1; reasons.push("P/D " + pdEv); }
+      else if (pdEv === "mahal") { score -= 1; reasons.push("P/D mahal (premium)"); }
+    } else {
+      if (regLabel === "RISK_OFF" || (regScore != null && regScore <= 45)) { score += 2; reasons.push("regime favors SHORT (" + regLabel + ")"); }
+      else if (regLabel === "RISK_ON" || (regScore != null && regScore > 62)) { score -= 2; reasons.push("regime " + regLabel + " opposes raw SHORT"); }
+      if (disp.detected && disp.dir === "bear") { score += 2; reasons.push("bear displacement (" + (num(disp.body_atr) || 0).toFixed(2) + "x ATR)"); }
+      if (pocRel === "BELOW_POC") { score += 1; reasons.push("price below POC"); }
+      if (vwapZ != null && vwapZ >= -1.0 && vwapZ <= 1.8) { score += 1; reasons.push("VWAP z=" + vwapZ.toFixed(2) + "σ in short band"); }
+      else if (vwapZ != null && vwapZ < -1.8) { score -= 1; reasons.push("oversold below VWAP (z=" + vwapZ.toFixed(2) + "σ)"); }
+      if (pdEv === "ideal" || pdEv === "mahal") { score += 1; reasons.push("P/D " + pdEv); }
+      else if (pdEv === "murah") { score -= 1; reasons.push("P/D murah (discount)"); }
+    }
+
+    var hsStatus = String((r.hs && r.hs.status) || "");
+    if (hsStatus === "buka") { score += 1; reasons.push("harness status: dibuka"); }
+    else if (hsStatus === "tolak" || hsStatus === "gate") { score -= 2; reasons.push("harness gated (" + hsStatus + ")"); }
+
+    var takeNow = score >= 3;
+    return {
+      code: takeNow ? "TAKE_MOMENTUM" : "WAIT_CONFIRMATION",
+      label: takeNow ? "take momentum immediately" : "wait for regime / pullback / 5m EMA9/21",
+      shortLabel: takeNow ? "TAKE_MOMENTUM" : "WAIT_CONFIRM",
+      score: score,
+      reasons: reasons
+    };
+  }
+
+  /* ── Build Combined 12-Engine Rows ── */
+  function collectRows(data) {
+    var rows = [];
+    var live = (data && data.live) || {};
+    var kons = {};
+    var keys = allEngineKeys(data);
+
+    keys.forEach(function (k) {
+      var block = live[k] || {};
+      (block.sinyal || []).forEach(function (r) {
+        if (!r || !r.sym) return;
+        var item = Object.assign({}, r, { _kanal: k, _jenis: "sig", _wl: !!r.wl });
+        rows.push(item);
+        if (!kons[r.sym]) kons[r.sym] = [];
+        if (kons[r.sym].indexOf(k) < 0) kons[r.sym].push(k);
+      });
+      (block.pantau || []).forEach(function (r) {
+        if (!r || !r.sym) return;
+        var item = Object.assign({}, r, { _kanal: k, _jenis: "watch", _wl: true });
+        rows.push(item);
+        if (!kons[r.sym]) kons[r.sym] = [];
+        if (kons[r.sym].indexOf(k) < 0) kons[r.sym].push(k);
+      });
+    });
+
+    rows.forEach(function (r) {
+      r._kons = kons[r.sym] || [r._kanal];
+      r._key = rowKey(r);
+    });
+    return rows;
+  }
+
+  function filterAndSortRows(allRows, ba) {
+    var today = wibDate();
+    var cutoff = "";
+    if (STATE.periode === "1") cutoff = today;
+    else if (STATE.periode !== "all") {
+      var d = new Date();
+      d.setDate(d.getDate() - (parseInt(STATE.periode, 10) || 7) + 1);
+      cutoff = wibDate(d.toISOString());
+    }
+
+    var filtered = allRows.filter(function (r) {
+      if (STATE.kanal !== "all" && r._kanal !== STATE.kanal) return false;
+      if (STATE.jenis === "sig" && r._jenis !== "sig") return false;
+      if (STATE.jenis === "watch" && r._jenis !== "watch") return false;
+      if (STATE.side !== "all" && String(r.dir || "").toLowerCase() !== STATE.side) return false;
+      if (STATE.q && String(r.sym || "").toUpperCase().indexOf(STATE.q) < 0) return false;
+      var tsDate = String(r.ts || "").slice(0, 10);
+      var isOpen = String(r.st || "") === "fired" || String(r.st || "") === "open";
+      if (!isOpen && cutoff) {
+        if (STATE.periode === "1" && tsDate !== today) return false;
+        if (STATE.periode !== "1" && tsDate < cutoff) return false;
+      }
+      var v = evaluateVerdict(r, getLivePriceInfo(r.sym, r));
+      r._verdict = v;
+      r._queue = queueGuidance(r, ba);
+      if (STATE.verdict === "pass" && v.status !== "PASS") return false;
+      if (STATE.verdict === "fail" && v.status !== "FAIL") return false;
+      return true;
+    });
+
+    filtered.sort(function (a, b) {
+      if (STATE.sort === "sym") return String(a.sym || "").localeCompare(String(b.sym || ""));
+      if (STATE.sort === "pass_first") {
+        var ap = a._verdict.pass === true ? 2 : a._verdict.pass === false ? 1 : 0;
+        var bp = b._verdict.pass === true ? 2 : b._verdict.pass === false ? 1 : 0;
+        if (bp !== ap) return bp - ap;
+      } else if (STATE.sort === "fail_first") {
+        var af = a._verdict.pass === false ? 2 : a._verdict.pass === true ? 1 : 0;
+        var bf = b._verdict.pass === false ? 2 : b._verdict.pass === true ? 1 : 0;
+        if (bf !== af) return bf - af;
+      } else if (STATE.sort === "best_r") {
+        var ar = num(a._jenis === "watch" ? a.r : a.pnl);
+        var br = num(b._jenis === "watch" ? b.r : b.pnl);
+        if ((br == null ? -999 : br) !== (ar == null ? -999 : ar)) {
+          return (br == null ? -999 : br) - (ar == null ? -999 : ar);
+        }
+      }
+      return String(b.ts || "").localeCompare(String(a.ts || ""));
+    });
+    return filtered;
+  }
+
+  /* ── Kline Fetch & Synthetic Fallback + Client-Side Indicator Overlays ── */
+  function syntheticCandles(r, livePrice) {
+    var entry = rowEntry(r) || livePrice || 1.0;
+    var sl = num(r.s);
+    var tp = num(r.t);
+    var vwap = (r.ind && num(r.ind.vwap)) || (r.pd && num(r.pd.vwap)) || entry;
+    var poc = (r.ind && num(r.ind.poc)) || entry;
+    var hiRef = Math.max.apply(null, [entry, livePrice || entry, sl || entry, tp || entry, vwap, poc]);
+    var loRef = Math.min.apply(null, [entry, livePrice || entry, sl || entry, tp || entry, vwap, poc]);
+    var span = Math.max(entry * 0.015, hiRef - loRef);
+    var base = entry;
+    var target = livePrice || entry;
+    var n = 42;
+    var bars = [];
+    var now = Date.now();
+    var stepMs = 1800000;
+    var symHash = 0;
+    var symStr = String(r.sym || "BTCUSDT");
+    for (var s = 0; s < symStr.length; s++) symHash = (symHash * 31 + symStr.charCodeAt(s)) % 997;
+
+    var prev = base * (1 + (((symHash % 17) - 8) * 0.001));
+    for (var i = 0; i < n; i++) {
+      var frac = i / (n - 1);
+      var drift = base + (target - base) * Math.pow(frac, 1.3);
+      var wave = Math.sin(i * 0.45 + symHash) * span * 0.14 + Math.cos(i * 0.9 + symHash * 0.3) * span * 0.08;
+      var o = prev;
+      var c = i === n - 1 ? target : drift + wave;
+      var wick = span * (0.06 + ((i * 7 + symHash) % 5) * 0.025);
+      var h = Math.max(o, c) + wick;
+      var l = Math.min(o, c) - wick * 0.9;
+      var vol = 1000 + ((i * 173 + symHash) % 900);
+      bars.push({ t: now - (n - 1 - i) * stepMs, o: o, h: h, l: l, c: c, v: vol });
+      prev = c;
+    }
+    return bars;
+  }
+
+  function fetchKlines(sym, tf, r, livePrice, cb) {
+    var key = String(sym || "").toUpperCase() + "|" + String(tf || "1h").toLowerCase();
+    var cached = STATE.klines[key];
+    if (cached && (Date.now() - cached.t) < 60000 && cached.bars && cached.bars.length) {
+      cb(cached.bars, cached.src);
+      return;
+    }
+
+    function parseBars(raw) {
+      if (!Array.isArray(raw) || raw.length < 6) return null;
+      var out = [];
+      for (var i = 0; i < raw.length; i++) {
+        var x = raw[i];
+        var o = +x[1], h = +x[2], l = +x[3], c = +x[4], v = +x[5];
+        if (isFinite(o) && isFinite(h) && isFinite(l) && isFinite(c)) {
+          out.push({ t: +x[0], o: o, h: h, l: l, c: c, v: isFinite(v) ? v : 0 });
+        }
+      }
+      return out.length >= 6 ? out : null;
+    }
+
+    var qSym = encodeURIComponent(String(sym || "").toUpperCase());
+    var qTf = encodeURIComponent(String(tf || "1h").toLowerCase());
+    fetch("https://fapi.binance.com/fapi/v1/klines?symbol=" + qSym + "&interval=" + qTf + "&limit=60", { cache: "no-store" })
+      .then(function (res) { return res.ok ? res.json() : Promise.reject(res.status); })
+      .then(function (raw) {
+        var bars = parseBars(raw);
+        if (!bars) throw new Error("invalid fapi klines");
+        STATE.klines[key] = { bars: bars, t: Date.now(), src: "Binance FAPI" };
+        cb(bars, "Binance FAPI");
+      })
+      .catch(function () {
+        fetch("https://api.binance.com/api/v3/klines?symbol=" + qSym + "&interval=" + qTf + "&limit=60", { cache: "no-store" })
+          .then(function (res2) { return res2.ok ? res2.json() : Promise.reject(res2.status); })
+          .then(function (raw2) {
+            var bars2 = parseBars(raw2);
+            if (!bars2) throw new Error("invalid spot klines");
+            STATE.klines[key] = { bars: bars2, t: Date.now(), src: "Binance Spot" };
+            cb(bars2, "Binance Spot");
+          })
+          .catch(function () {
+            var syn = syntheticCandles(r, livePrice);
+            cb(syn, "snapshot fallback");
+          });
+      });
+  }
+
+  function computeCandleOverlays(bars) {
+    var n = bars.length;
+    var atrs = new Array(n);
+    var trSum = 0;
+    for (var i = 0; i < n; i++) {
+      var prevC = i > 0 ? bars[i - 1].c : bars[i].o;
+      var tr = Math.max(bars[i].h - bars[i].l, Math.abs(bars[i].h - prevC), Math.abs(bars[i].l - prevC));
+      if (i < 14) {
+        trSum += tr;
+        atrs[i] = trSum / (i + 1);
+      } else {
+        atrs[i] = (atrs[i - 1] * 13 + tr) / 14;
+      }
+    }
+
+    var displacements = [];
+    var orderBlocks = [];
+    var fvgs = [];
+    var engulfings = [];
+    var swings = [];
+
+    for (var j = 1; j < n; j++) {
+      var b = bars[j];
+      var atr = atrs[j] || (b.h - b.l) || (b.c * 0.005);
+      var body = Math.abs(b.c - b.o);
+      if (atr > 0 && body >= 1.5 * atr) {
+        displacements.push({ i: j, dir: b.c >= b.o ? "bull" : "bear", ratio: body / atr });
+      }
+      // Order block: opposing candle right before >= 1.2x ATR impulse
+      if (j >= 2 && atr > 0 && body >= 1.2 * atr) {
+        var prev = bars[j - 1];
+        if (b.c > b.o && prev.c < prev.o) {
+          orderBlocks.push({ i: j - 1, end: n - 1, dir: "bull", hi: prev.h, lo: prev.l });
+        } else if (b.c < b.o && prev.c > prev.o) {
+          orderBlocks.push({ i: j - 1, end: n - 1, dir: "bear", hi: prev.h, lo: prev.l });
+        }
+      }
+      // FVG (3-bar imbalance)
+      if (j >= 2) {
+        var b0 = bars[j - 2];
+        if (b.l > b0.h) {
+          fvgs.push({ i: j - 1, end: n - 1, dir: "bull", hi: b.l, lo: b0.h });
+        } else if (b.h < b0.l) {
+          fvgs.push({ i: j - 1, end: n - 1, dir: "bear", hi: b0.l, lo: b.h });
+        }
+      }
+      // Engulfing
+      var p = bars[j - 1];
+      var pBody = Math.abs(p.c - p.o);
+      if (pBody > 0 && body > pBody) {
+        if (b.c > b.o && p.c < p.o && b.c >= p.o && b.o <= p.c) {
+          engulfings.push({ i: j, dir: "bull" });
+        } else if (b.c < b.o && p.c > p.o && b.c <= p.o && b.o >= p.c) {
+          engulfings.push({ i: j, dir: "bear" });
+        }
+      }
+    }
+
+    // Support / Resistance 3-bar pivot highs & lows (keep strongest recent levels)
+    var resLevels = [];
+    var supLevels = [];
+    for (var k = 2; k < n - 2; k++) {
+      if (bars[k].h > bars[k - 1].h && bars[k].h > bars[k - 2].h && bars[k].h >= bars[k + 1].h && bars[k].h >= bars[k + 2].h) {
+        resLevels.push({ i: k, price: bars[k].h, kind: "R" });
+      }
+      if (bars[k].l < bars[k - 1].l && bars[k].l < bars[k - 2].l && bars[k].l <= bars[k + 1].l && bars[k].l <= bars[k + 2].l) {
+        supLevels.push({ i: k, price: bars[k].l, kind: "S" });
+      }
+    }
+    if (resLevels.length > 2) resLevels = resLevels.slice(-2);
+    if (supLevels.length > 2) supLevels = supLevels.slice(-2);
+    swings = resLevels.concat(supLevels);
+
+    // Client-side VWAP & POC fallback when signal lacks ind
+    var pv = 0, volTot = 0, loAll = Infinity, hiAll = -Infinity;
+    bars.forEach(function (x) {
+      var tp = (x.h + x.l + x.c) / 3;
+      var v = x.v > 0 ? x.v : 1;
+      pv += tp * v;
+      volTot += v;
+      if (x.l < loAll) loAll = x.l;
+      if (x.h > hiAll) hiAll = x.h;
+    });
+    var calcVwap = volTot > 0 ? pv / volTot : null;
+    var calcPoc = null;
+    if (hiAll > loAll) {
+      var bins = 20;
+      var hist = new Array(bins).fill(0);
+      var step = (hiAll - loAll) / bins;
+      bars.forEach(function (x) {
+        var idx = Math.max(0, Math.min(bins - 1, Math.floor(((x.h + x.l + x.c) / 3 - loAll) / step)));
+        hist[idx] += (x.v > 0 ? x.v : 1);
+      });
+      var maxIdx = 0;
+      for (var h = 1; h < bins; h++) if (hist[h] > hist[maxIdx]) maxIdx = h;
+      calcPoc = loAll + (maxIdx + 0.5) * step;
+    }
+
+    return {
+      displacements: displacements,
+      orderBlocks: orderBlocks.slice(-4),
+      fvgs: fvgs.slice(-5),
+      engulfings: engulfings.slice(-6),
+      swings: swings,
+      calcVwap: calcVwap,
+      calcPoc: calcPoc
+    };
+  }
+
+  /* ── Render Live Candlestick + Indicator Overlays SVG (Riwayat equityLiveChart style) ── */
+  function renderSignalChart(svg, bars, r, verdict, srcLabel) {
+    if (!svg) return;
+    svg.innerHTML = "";
+    var W = 760, H = 420, P = { t: 28, r: 96, b: 30, l: 68 };
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("preserveAspectRatio", "none");
+
+    if (!bars || !bars.length) {
+      var emptyTxt = mk("text", { x: W / 2, y: H / 2, "text-anchor": "middle" });
+      emptyTxt.textContent = "menunggu data candlestick...";
+      svg.appendChild(emptyTxt);
+      return;
+    }
+
+    var ov = computeCandleOverlays(bars);
+    var ind = (r && r.ind) || {};
+    var vp = ind.vp || {};
+    var pd = (r && r.pd) || {};
+    var entryPx = verdict.entry;
+    var livePx = verdict.live || bars[bars.length - 1].c;
+    var slPx = r._jenis === "watch" ? null : num(r.s);
+    var tpPx = r._jenis === "watch" ? null : num(r.t);
+    var vwapPx = num(ind.vwap != null ? ind.vwap : pd.vwap) || ov.calcVwap;
+    var pocPx = num(ind.poc) || ov.calcPoc;
+    var vahPx = num(vp.vah);
+    var valPx = num(vp.val);
+
+    var lows = bars.map(function (b) { return b.l; });
+    var highs = bars.map(function (b) { return b.h; });
+    [entryPx, livePx, slPx, tpPx, vwapPx, pocPx, vahPx, valPx].forEach(function (v) {
+      if (v != null && isFinite(v)) {
+        // only include SL/TP in autoscaling if within reasonable 18% band of candle span
+        var mid = bars[bars.length - 1].c;
+        if (Math.abs(v - mid) / (mid || 1) < 0.25) {
+          lows.push(v);
+          highs.push(v);
+        }
+      }
+    });
+
+    var lo = Math.min.apply(null, lows);
+    var hi = Math.max.apply(null, highs);
+    if (hi <= lo) { hi = lo * 1.01 + 1e-6; lo = lo * 0.99; }
+    var padTop = (hi - lo) * 0.08;
+    var padBot = (hi - lo) * 0.08;
+    hi += padTop;
+    lo -= padBot;
+
+    var plotW = W - P.l - P.r;
+    var plotH = H - P.t - P.b;
+    var step = plotW / bars.length;
+    var barW = Math.max(3.5, Math.min(11, step * 0.56));
+    var X = function (i) { return P.l + step * (i + 0.5); };
+    var Y = function (v) { return P.t + (1 - (v - lo) / (hi - lo)) * plotH; };
+
+    // Dot-matrix background identical to Riwayat equityLiveChart
+    var defs = mk("defs");
+    var pat = mk("pattern", { id: "btachartdot", width: 15, height: 15, patternUnits: "userSpaceOnUse" });
+    pat.appendChild(mk("circle", { cx: 1.6, cy: 1.6, r: 1.35, style: "fill:var(--line-2)", "fill-opacity": 1 }));
+    defs.appendChild(pat);
+    var clip = mk("clipPath", { id: "btaplotclip" });
+    clip.appendChild(mk("rect", { x: P.l, y: P.t, width: plotW, height: plotH }));
+    defs.appendChild(clip);
+    svg.appendChild(defs);
+
+    svg.appendChild(mk("rect", { x: P.l, y: P.t, width: plotW, height: plotH, fill: "url(#btachartdot)", "fill-opacity": 0.62, "class": "eq-bgdots" }));
+
+    // Horizontal grid & price axis
+    var nG = 5;
+    for (var g = 0; g <= nG; g++) {
+      var pv = hi - (hi - lo) * g / nG;
+      var yy = Y(pv);
+      svg.appendChild(mk("line", { x1: P.l, x2: W - P.r, y1: yy, y2: yy, "class": "g" }));
+      var lb = mk("text", { x: P.l - 7, y: yy + 3, "text-anchor": "end" });
+      lb.textContent = fp(pv);
+      svg.appendChild(lb);
+    }
+
+    // Vertical time ticks
+    var tickIdxs = [0, Math.floor((bars.length - 1) / 3), Math.floor(2 * (bars.length - 1) / 3), bars.length - 1];
+    var seenTick = {};
+    tickIdxs.forEach(function (ti) {
+      if (seenTick[ti] || !bars[ti]) return;
+      seenTick[ti] = 1;
+      svg.appendChild(mk("line", { x1: X(ti), x2: X(ti), y1: P.t, y2: P.t + plotH, "class": "eq-vgrid" }));
+      var dt = new Date(bars[ti].t + 7 * 3600000);
+      var lbl = !isNaN(dt.getTime()) ? dt.toISOString().slice(11, 16) : "";
+      var tt = mk("text", { x: X(ti), y: H - 8, "text-anchor": "middle" });
+      tt.textContent = lbl;
+      svg.appendChild(tt);
+    });
+
+    var plotLayer = mk("g", { "clip-path": "url(#btaplotclip)" });
+    svg.appendChild(plotLayer);
+
+    // Value Area band (VAL..VAH)
+    if (STATE.overlays.levels && vahPx != null && valPx != null && vahPx > valPx) {
+      var yVah = Y(vahPx), yVal = Y(valPx);
+      plotLayer.appendChild(mk("rect", {
+        x: P.l, y: Math.min(yVah, yVal), width: plotW, height: Math.max(2, Math.abs(yVal - yVah)),
+        "class": "bta-va-band"
+      }));
+    }
+
+    // Order Blocks
+    if (STATE.overlays.ob) {
+      ov.orderBlocks.forEach(function (ob) {
+        var y1 = Y(ob.hi), y2 = Y(ob.lo);
+        var x1 = X(ob.i) - barW / 2;
+        var rect = mk("rect", {
+          x: x1, y: Math.min(y1, y2), width: Math.max(14, (W - P.r) - x1), height: Math.max(4, Math.abs(y2 - y1)),
+          "class": "bta-ov-ob " + (ob.dir === "bull" ? "bull" : "bear")
+        });
+        var tOb = mk("title");
+        tOb.textContent = (ob.dir === "bull" ? "Bullish OB " : "Bearish OB ") + fp(ob.lo) + " – " + fp(ob.hi);
+        rect.appendChild(tOb);
+        plotLayer.appendChild(rect);
+      });
+    }
+
+    // Fair Value Gaps (FVG)
+    if (STATE.overlays.fvg) {
+      ov.fvgs.forEach(function (f) {
+        var y1 = Y(f.hi), y2 = Y(f.lo);
+        var x1 = X(f.i);
+        var rect = mk("rect", {
+          x: x1, y: Math.min(y1, y2), width: Math.max(12, (W - P.r) - x1), height: Math.max(3, Math.abs(y2 - y1)),
+          "class": "bta-ov-fvg " + (f.dir === "bull" ? "bull" : "bear")
+        });
+        var tF = mk("title");
+        tF.textContent = (f.dir === "bull" ? "Bull FVG " : "Bear FVG ") + fp(f.lo) + " – " + fp(f.hi);
+        rect.appendChild(tF);
+        plotLayer.appendChild(rect);
+      });
+    }
+
+    // Support / Resistance swing levels
+    if (STATE.overlays.sr) {
+      ov.swings.forEach(function (sw) {
+        var yy = Y(sw.price);
+        var x1 = X(sw.i);
+        var ln = mk("line", {
+          x1: x1, x2: W - P.r, y1: yy, y2: yy,
+          "class": "bta-ov-sr " + (sw.kind === "R" ? "res" : "sup")
+        });
+        var tS = mk("title");
+        tS.textContent = (sw.kind === "R" ? "Resistance swing " : "Support swing ") + fp(sw.price);
+        ln.appendChild(tS);
+        plotLayer.appendChild(ln);
+        var lbl = mk("text", { x: x1 + 4, y: yy - 3, "class": "bta-ov-lbl " + (sw.kind === "R" ? "res" : "sup") });
+        lbl.textContent = sw.kind + " " + fp(sw.price);
+        plotLayer.appendChild(lbl);
+      });
+    }
+
+    // Candles (wick + body, matching equityLiveChart classes)
+    var dispMap = {};
+    ov.displacements.forEach(function (d) { dispMap[d.i] = d; });
+
+    bars.forEach(function (b, i) {
+      var up = b.c >= b.o;
+      var kls = up ? "eq-up" : "eq-dn";
+      var x = X(i);
+      var yO = Y(b.o), yC = Y(b.c);
+      var flat = Math.abs(yC - yO) < 2.2;
+      var h = flat ? 2.2 : Math.abs(yC - yO);
+      var top = flat ? yO - h / 2 : Math.min(yO, yC);
+
+      if (STATE.overlays.disp && dispMap[i]) {
+        plotLayer.appendChild(mk("rect", {
+          x: x - barW / 2 - 2.5, y: top - 2.5, width: barW + 5, height: h + 5, rx: 2,
+          "class": "bta-ov-disp " + dispMap[i].dir
+        }));
+      }
+
+      var wick = mk("line", { x1: x, x2: x, y1: Y(b.h), y2: Y(b.l), "class": "eq-wick eq-c " + kls });
+      var body = mk("rect", {
+        x: x - barW / 2, y: top, width: barW, height: h,
+        rx: flat ? 0 : Math.min(1.5, barW / 4),
+        "class": "eq-body eq-c " + kls + (flat ? " doji" : "")
+      });
+      var tt = mk("title");
+      var dt = new Date(b.t + 7 * 3600000);
+      var tsStr = !isNaN(dt.getTime()) ? dt.toISOString().slice(5, 16).replace("T", " ") : "";
+      tt.textContent = tsStr + " WIB · O " + fp(b.o) + " · H " + fp(b.h) + " · L " + fp(b.l) + " · C " + fp(b.c)
+        + (dispMap[i] ? " · DISP " + dispMap[i].ratio.toFixed(1) + "x ATR" : "");
+      wick.appendChild(tt);
+      body.appendChild(tt.cloneNode(true));
+      plotLayer.appendChild(wick);
+      plotLayer.appendChild(body);
+    });
+
+    // Engulfing bar markers
+    if (STATE.overlays.eng) {
+      ov.engulfings.forEach(function (eg) {
+        var b = bars[eg.i];
+        var x = X(eg.i);
+        var y = eg.dir === "bull" ? Y(b.l) + 11 : Y(b.h) - 11;
+        var path = eg.dir === "bull" ? "M0,-4.5 L4,3.2 L-4,3.2 Z" : "M0,4.5 L4,-3.2 L-4,-3.2 Z";
+        var mkNode = mk("path", {
+          d: path,
+          transform: "translate(" + x.toFixed(1) + "," + y.toFixed(1) + ")",
+          "class": "bta-ov-eng " + eg.dir
+        });
+        var tE = mk("title");
+        tE.textContent = (eg.dir === "bull" ? "Bullish Engulfing" : "Bearish Engulfing");
+        mkNode.appendChild(tE);
+        plotLayer.appendChild(mkNode);
+      });
+    }
+
+    // Horizontal indicator & trade lines (Entry, SL, TP, VWAP, POC, VAH/VAL)
+    function drawPriceLine(px, cls, labelTxt, tagCol, tagSide) {
+      if (px == null || !isFinite(px) || px < lo || px > hi) return;
+      var yy = Y(px);
+      plotLayer.appendChild(mk("line", { x1: P.l, x2: W - P.r, y1: yy, y2: yy, "class": "bta-pline " + cls }));
+      if (tagSide === "left") {
+        var tl = mk("text", { x: P.l + 4, y: yy - 3, "class": "bta-plbl", style: "fill:" + tagCol });
+        tl.textContent = labelTxt + " " + fp(px);
+        plotLayer.appendChild(tl);
+      } else {
+        var tagW = 84, tagH = 16;
+        var ty = Math.min(H - P.b - tagH, Math.max(P.t, yy - tagH / 2));
+        svg.appendChild(mk("rect", { x: W - P.r + 5, y: ty, width: tagW, height: tagH, rx: 3, "class": "eq-tagbox", style: "stroke:" + tagCol }));
+        var tt = mk("text", { x: W - P.r + 9, y: ty + 11, "class": "eq-tag", style: "fill:" + tagCol });
+        tt.textContent = labelTxt + " " + fp(px);
+        svg.appendChild(tt);
+      }
+    }
+
+    if (STATE.overlays.levels) {
+      drawPriceLine(vahPx, "va", "VAH", "#788A81", "left");
+      drawPriceLine(valPx, "va", "VAL", "#788A81", "left");
+      drawPriceLine(vwapPx, "vwap", "VWAP", "#38BDF8", "left");
+      drawPriceLine(pocPx, "poc", "POC", "#F5C542", "left");
+      drawPriceLine(slPx, "sl", "SL", "var(--dn)", "right");
+      drawPriceLine(tpPx, "tp", "TP", "var(--up)", "right");
+      drawPriceLine(entryPx, "entry", "ENT", "var(--gold)", "right");
+    }
+
+    // Live price horizontal line + pulsing live dot + right tag (matching equityLiveChart)
+    if (livePx != null && isFinite(livePx)) {
+      var yLive = Y(Math.max(lo, Math.min(hi, livePx)));
+      var liveCls = verdict.pass === true ? "eq-up" : verdict.pass === false ? "eq-dn" : "eq-flat";
+      var liveCol = verdict.pass === true ? "var(--up)" : verdict.pass === false ? "var(--dn)" : "var(--fg-2)";
+      svg.appendChild(mk("line", {
+        x1: X(bars.length - 1) + barW / 2, x2: W - P.r + 4,
+        y1: yLive, y2: yLive,
+        "class": "eq-lastline " + liveCls
+      }));
+      svg.appendChild(mk("circle", {
+        cx: X(bars.length - 1), cy: yLive, r: 3.6,
+        "class": "eq-live " + liveCls,
+        style: "fill:" + liveCol + ";stroke:none"
+      }));
+      var tagW = 84, tagH = 17;
+      var tagY = Math.min(H - P.b - tagH, Math.max(P.t, yLive - tagH / 2));
+      svg.appendChild(mk("rect", { x: W - P.r + 5, y: tagY, width: tagW, height: tagH, rx: 4, "class": "eq-tagbox", style: "stroke:" + liveCol }));
+      var tLive = mk("text", { x: W - P.r + 9, y: tagY + 12, "class": "eq-tag " + liveCls, style: "fill:" + liveCol });
+      tLive.textContent = "LIVE " + fp(livePx);
+      svg.appendChild(tLive);
+    }
+
+    // Subtle chart source caption inside SVG top-left
+    var srcTxt = mk("text", { x: P.l + 6, y: P.t + 12, "class": "bta-chart-src" });
+    srcTxt.textContent = (r.sym || "") + " · " + String(STATE.chartTf || rowTf(r)).toUpperCase() + " · " + (srcLabel || "candles")
+      + " · OB:" + ov.orderBlocks.length + " FVG:" + ov.fvgs.length + " DISP:" + ov.displacements.length;
+    svg.appendChild(srcTxt);
+  }
+
+  /* ── Accuracy Progression Mini SVG Chart ── */
+  function renderAccuracySvg(svg, prog) {
+    if (!svg) return;
+    svg.innerHTML = "";
+    var W = 620, H = 180, P = { t: 18, r: 44, b: 26, l: 44 };
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("preserveAspectRatio", "none");
+    if (!prog || prog.length < 2) {
+      var k = mk("text", { x: W / 2, y: H / 2, "text-anchor": "middle" });
+      k.textContent = "belum cukup titik harian untuk grafik progresi akurasi";
+      svg.appendChild(k);
+      return;
+    }
+
+    var wrs = prog.map(function (p) { return num(p.wr) || 0; });
+    var cwrs = prog.map(function (p) { return num(p.cum_wr) || 0; });
+    var lo = Math.max(0, Math.min.apply(null, wrs.concat(cwrs)) - 8);
+    var hi = Math.min(100, Math.max.apply(null, wrs.concat(cwrs)) + 8);
+    if (hi <= lo) { lo = 0; hi = 100; }
+
+    var plotW = W - P.l - P.r;
+    var plotH = H - P.t - P.b;
+    var X = function (i) { return P.l + (i / (prog.length - 1)) * plotW; };
+    var Y = function (v) { return P.t + (1 - (v - lo) / (hi - lo)) * plotH; };
+
+    [0, 0.5, 1].forEach(function (f) {
+      var v = lo + (hi - lo) * f;
+      var y = Y(v);
+      svg.appendChild(mk("line", { x1: P.l, x2: W - P.r, y1: y, y2: y, "class": "g" }));
+      var lb = mk("text", { x: P.l - 6, y: y + 3, "text-anchor": "end" });
+      lb.textContent = v.toFixed(0) + "%";
+      svg.appendChild(lb);
+    });
+    if (50 >= lo && 50 <= hi) {
+      svg.appendChild(mk("line", { x1: P.l, x2: W - P.r, y1: Y(50), y2: Y(50), "class": "z" }));
+    }
+
+    var ptsDaily = prog.map(function (p, i) { return X(i).toFixed(1) + "," + Y(num(p.wr) || 0).toFixed(1); }).join(" ");
+    var ptsCum = prog.map(function (p, i) { return X(i).toFixed(1) + "," + Y(num(p.cum_wr) || 0).toFixed(1); }).join(" ");
+
+    svg.appendChild(mk("polyline", { points: ptsDaily, fill: "none", stroke: "#38BDF8", "stroke-width": 1.6, "stroke-dasharray": "4 3" }));
+    svg.appendChild(mk("polyline", { points: ptsCum, fill: "none", stroke: "var(--up)", "stroke-width": 2.2 }));
+
+    prog.forEach(function (p, i) {
+      var cx = X(i), cy = Y(num(p.cum_wr) || 0);
+      var dot = mk("circle", { cx: cx, cy: cy, r: 3, fill: "var(--up)" });
+      var tt = mk("title");
+      tt.textContent = p.tanggal + " · Daily WR " + (num(p.wr) || 0).toFixed(1) + "% · Cum WR " + (num(p.cum_wr) || 0).toFixed(1) + "% · NetR " + sgn(p.net_r, 2);
+      dot.appendChild(tt);
+      svg.appendChild(dot);
+
+      if (i === 0 || i === prog.length - 1 || i === Math.floor(prog.length / 2)) {
+        var xt = mk("text", { x: cx, y: H - 6, "text-anchor": "middle" });
+        xt.textContent = String(p.tanggal || "").slice(5, 10);
+        svg.appendChild(xt);
+      }
+    });
+  }
+
+  /* ── Inspector Builder ── */
+  function renderInspector(container, r, ba) {
+    container.innerHTML = "";
+    if (!r) {
+      container.appendChild(el("div", "bta-insp-empty", "Klik salah satu baris sinyal di tabel untuk melihat analisa PASS/FAIL, komposisi lawan arah, indikator, dan live candlestick chart."));
+      return;
+    }
+
+    var liveInfo = getLivePriceInfo(r.sym, r);
+    var v = evaluateVerdict(r, liveInfo);
+    var qg = queueGuidance(r, ba);
+    var meta = engineMeta(r._kanal);
+    var tfDefault = rowTf(r);
+    if (!STATE.chartTf || STATE.chartTfOwner !== r._key) {
+      STATE.chartTf = tfDefault;
+      STATE.chartTfOwner = r._key;
+    }
+
+    var card = el("div", "bta-insp-card " + (v.pass === true ? "is-pass" : v.pass === false ? "is-fail" : ""));
+
+    // Top Header
+    var head = el("div", "bta-insp-head");
+    var left = el("div", "bta-insp-title");
+    left.appendChild(el("strong", "bta-insp-sym", r.sym));
+    if (r._kons && r._kons.length > 1) {
+      left.appendChild(el("span", "konsen", "🔥" + r._kons.length));
+    }
+    var engTag = el("span", "bta-eng-tag", meta.name + " " + tfDefault.toUpperCase());
+    engTag.style.borderColor = meta.color;
+    engTag.style.color = meta.color;
+    left.appendChild(engTag);
+    left.appendChild(el("span", "side " + (r.dir === "long" ? "long" : "short"), String(r.dir || "").toUpperCase()));
+    left.appendChild(el("span", "bta-type-tag", r._jenis === "watch" ? "👁 WATCHLIST" : "⚡ SIGNAL"));
+    left.appendChild(el("span", "bta-ts-tag", (r.ts || "—") + " WIB"));
+    head.appendChild(left);
+
+    var acts = el("div", "bta-insp-acts");
+    var tvLink = el("a", "bta-act-btn", "TradingView ↗");
+    tvLink.href = tvUrl(r.sym, STATE.chartTf, r._kanal);
+    tvLink.target = "_blank";
+    tvLink.rel = "noopener noreferrer";
+    tvLink.addEventListener("click", function (ev) { ev.stopPropagation(); });
+    acts.appendChild(tvLink);
+
+    var shareBtn = el("button", "bta-act-btn", "📤 Share");
+    shareBtn.type = "button";
+    shareBtn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      openShareForRow(r, v);
+    });
+    acts.appendChild(shareBtn);
+    head.appendChild(acts);
+    card.appendChild(head);
+
+    // PASS / FAIL Verdict Banner + Opposite Composition
+    var verdictBox = el("div", "bta-verdict " + (v.pass === true ? "pass" : v.pass === false ? "fail" : "unk"));
+    var vMain = el("div", "bta-verdict-main");
+    if (v.pass === true) {
+      vMain.appendChild(el("span", "bta-vbadge pass", "PASS"));
+      vMain.appendChild(el("span", "bta-vtxt",
+        String(r.dir || "").toUpperCase() + " valid: live " + fp(v.live)
+        + (r.dir === "long" ? " > " : " < ") + "entry " + fp(v.entry)
+        + " (" + sgn(v.diffPct, 2) + "%)"));
+    } else if (v.pass === false) {
+      var opp = findOppositeComposition(r._kanal, r.dir, ba);
+      vMain.appendChild(el("span", "bta-vbadge fail", "FAIL"));
+      vMain.appendChild(el("span", "bta-vtxt fail-opp", formatFailLabel(opp)));
+    } else {
+      vMain.appendChild(el("span", "bta-vbadge unk", "PENDING"));
+      vMain.appendChild(el("span", "bta-vtxt", "Entry atau harga live belum tersedia"));
+    }
+    verdictBox.appendChild(vMain);
+
+    var vSub = el("div", "bta-verdict-sub");
+    vSub.textContent = "Entry: " + fp(v.entry)
+      + " · Live (" + (v.src || "—") + "): " + fp(v.live)
+      + (r._jenis !== "watch" ? (" · SL: " + fp(r.s) + (r.slp ? " (" + r.slp + "%)" : "") + " · TP: " + fp(r.t)) : "");
+    verdictBox.appendChild(vSub);
+    card.appendChild(verdictBox);
+
+    // Main Inspector Split: Left = Live Candle Chart, Right = 5 Telemetry Cards
+    var split = el("div", "bta-insp-split");
+
+    // Chart Panel
+    var chartWrap = el("div", "bta-chart-panel");
+    var chartBar = el("div", "bta-chart-bar");
+    var tfGroup = el("div", "bta-tf-sw");
+    ["15m", "30m", "1h", "2h", "4h", "1d"].forEach(function (tfOpt) {
+      var b = el("button", "bta-tf-btn" + (STATE.chartTf === tfOpt ? " on" : ""), tfOpt.toUpperCase());
+      b.type = "button";
+      b.addEventListener("click", function () {
+        STATE.chartTf = tfOpt;
+        renderInspector(container, r, ba);
+      });
+      tfGroup.appendChild(b);
+    });
+    chartBar.appendChild(tfGroup);
+
+    var ovGroup = el("div", "bta-ov-sw");
+    [
+      ["ob", "OB"],
+      ["fvg", "FVG"],
+      ["eng", "Engulf"],
+      ["sr", "S/R"],
+      ["disp", "Disp"],
+      ["levels", "VWAP/POC/SL/TP"]
+    ].forEach(function (pair) {
+      var btn = el("button", "bta-ov-btn" + (STATE.overlays[pair[0]] ? " on" : ""), pair[1]);
+      btn.type = "button";
+      btn.addEventListener("click", function () {
+        STATE.overlays[pair[0]] = !STATE.overlays[pair[0]];
+        renderInspector(container, r, ba);
+      });
+      ovGroup.appendChild(btn);
+    });
+    chartBar.appendChild(ovGroup);
+    chartWrap.appendChild(chartBar);
+
+    var eqBox = el("div", "bta-eq-box");
+    var svg = mk("svg", { "class": "ch bta-candle-svg", role: "img", "aria-label": "Live candlestick and indicator overlay chart for " + r.sym });
+    eqBox.appendChild(svg);
+    chartWrap.appendChild(eqBox);
+
+    var legend = el("div", "bta-chart-legend");
+    [
+      ["OB", "var(--up)"],
+      ["FVG", "#F5C542"],
+      ["Engulf", "#A78BFA"],
+      ["S/R", "var(--fg-3)"],
+      ["Disp", "#38BDF8"],
+      ["VWAP", "#38BDF8"],
+      ["POC", "#F5C542"],
+      ["Entry", "var(--gold)"],
+      ["SL", "var(--dn)"],
+      ["TP", "var(--up)"]
+    ].forEach(function (item) {
+      var sp = el("span", "bta-leg-item");
+      var dot = el("i");
+      dot.style.background = item[1];
+      sp.appendChild(dot);
+      sp.appendChild(document.createTextNode(item[0]));
+      legend.appendChild(sp);
+    });
+    chartWrap.appendChild(legend);
+    split.appendChild(chartWrap);
+
+    // Right Telemetry Stack
+    var sideStack = el("div", "bta-insp-stack");
+
+    // 1. Regime & Queue Guidance
+    var reg = (ba && ba.regime) || {};
+    var regCard = el("div", "bta-tel-card");
+    regCard.appendChild(el("div", "bta-tel-h", "Regime & Queue Guidance"));
+    var qBadge = el("div", "bta-q-badge " + (qg.code === "TAKE_MOMENTUM" ? "take" : "wait"),
+      (qg.code === "TAKE_MOMENTUM" ? "▶ " : "⏳ ") + qg.label);
+    regCard.appendChild(qBadge);
+    var regRows = el("div", "bta-tel-rows");
+    addKvRow(regRows, "Regime", (reg.skor != null ? reg.skor + "/100 · " : "") + (reg.label || "—"),
+      String(reg.label || "").indexOf("ON") >= 0 ? "pos" : String(reg.label || "").indexOf("OFF") >= 0 ? "neg" : "warn");
+    addKvRow(regRows, "BTC 1h / Breadth", sgn(reg.btc_1h, 2) + "% · " + (reg.breadth_naik_pct != null ? reg.breadth_naik_pct + "% up" : "—"));
+    addKvRow(regRows, "Queue Check", qg.reasons.slice(0, 3).join(" · ") || "standard queue gate");
+    regCard.appendChild(regRows);
+    sideStack.appendChild(regCard);
+
+    // 2. Signal Composition & Optimal Hours
+    var compCard = el("div", "bta-tel-card");
+    compCard.appendChild(el("div", "bta-tel-h", "Signal Composition & Optimal Hours"));
+    var compRows = el("div", "bta-tel-rows");
+    var skTxt = (r.sk != null ? Math.round(num(r.sk)) + " (" + (r.sk_kelas || "—") + ")" : "—");
+    addKvRow(compRows, "Skor Komposisi", skTxt, r.sk_kelas === "layak" ? "pos" : r.sk_kelas === "hindari" ? "neg" : "warn");
+    if (r.sk_alasan) {
+      compRows.appendChild(el("div", "bta-tel-note", r.sk_alasan));
+    }
+    var sess = sessionFromTs(r.ts);
+    var hrs = (ba && Array.isArray(ba.optimal_hours)) ? ba.optimal_hours : [];
+    var bestHr = hrs.slice().sort(function (a, b) { return (num(b.avg_r) || -9) - (num(a.avg_r) || -9); })[0];
+    var curHr = hrs.filter(function (h) { return h.sesi === sess.sesi; })[0];
+    if (curHr) {
+      addKvRow(compRows, "Sesi Sinyal (" + curHr.sesi + " " + curHr.hours_wib + ")",
+        "WR " + curHr.wr + "% · " + sgn(curHr.avg_r, 3) + "R · n" + curHr.n,
+        num(curHr.avg_r) > 0 ? "pos" : "neg");
+    }
+    if (bestHr) {
+      addKvRow(compRows, "Best Session",
+        bestHr.sesi + " (" + bestHr.hours_wib + " WIB) · WR " + bestHr.wr + "% · " + sgn(bestHr.avg_r, 3) + "R", "pos");
+    }
+    compCard.appendChild(compRows);
+    sideStack.appendChild(compCard);
+
+    // 3. Read Indicators (VWAP, VP, POC, Displacement, P/D, EQH/EQL, MTF)
+    var indCard = el("div", "bta-tel-card");
+    indCard.appendChild(el("div", "bta-tel-h", "Read Indicators · Stage 2 + SMC"));
+    var ind = (r && r.ind) || {};
+    var vp = ind.vp || {};
+    var disp = ind.displacement || {};
+    var pd = (r && r.pd) || {};
+    var indRows = el("div", "bta-tel-rows");
+    addKvRow(indRows, "VWAP / Z",
+      fp(ind.vwap != null ? ind.vwap : pd.vwap) + " · z=" + sgn(ind.vwap_z != null ? ind.vwap_z : pd.vwz, 2) + "σ (" + (ind.vwap_zona || "—") + ")");
+    addKvRow(indRows, "POC / Relation",
+      fp(ind.poc) + " (" + (ind.poc_dist_pct != null ? sgn(ind.poc_dist_pct, 2) + "% · " : "") + (ind.poc_relation || "—") + ")");
+    addKvRow(indRows, "Volume Profile",
+      "VAL " + fp(vp.val) + " – VAH " + fp(vp.vah) + " (" + (vp.pos || "—") + ")");
+    addKvRow(indRows, "Displacement",
+      disp.detected
+        ? (String(disp.dir || "").toUpperCase() + " · " + (num(disp.body_atr) || 0).toFixed(2) + "x ATR · vol " + (num(disp.vol_ratio) || 0).toFixed(2) + "x" + (disp.fvg_aligned ? " · FVG✓" : ""))
+        : ("none (" + (disp.body_atr != null ? num(disp.body_atr).toFixed(2) + "x ATR" : "—") + ")"),
+      disp.detected ? "pos" : "");
+    addKvRow(indRows, "P/D · EQH/EQL",
+      (pd.z || "—") + (pd.pos != null ? " " + Number(pd.pos).toFixed(2) : "")
+        + (pd.eqh ? " · EQH@" + fp(pd.eqh.lv) : "")
+        + (pd.eql ? " · EQL@" + fp(pd.eql.lv) : ""));
+    indCard.appendChild(indRows);
+
+    if (ind.mtf && typeof ind.mtf === "object") {
+      var mtfBox = el("div", "bta-mtf-grid");
+      ["15m", "30m", "1h", "2h", "4h", "1d"].forEach(function (mtfKey) {
+        var m = ind.mtf[mtfKey];
+        if (!m || m.vwap == null) return;
+        var dInfo = m.displacement || {};
+        var ch = el("span", "bta-mtf-chip" + (dInfo.detected ? " disp" : ""));
+        ch.textContent = mtfKey + " · z" + sgn(m.vwap_z, 1) + " · " + (m.poc_relation === "ABOVE_POC" ? "▲POC" : m.poc_relation === "BELOW_POC" ? "▼POC" : "POC")
+          + (dInfo.detected ? " ⚡" + (dInfo.dir || "") : "");
+        ch.title = mtfKey.toUpperCase() + " VWAP " + fp(m.vwap) + " · POC " + fp(m.poc) + " · VAH " + fp(m.vah) + " / VAL " + fp(m.val);
+        mtfBox.appendChild(ch);
+      });
+      if (mtfBox.childNodes.length) indCard.appendChild(mtfBox);
+    }
+
+    sideStack.appendChild(indCard);
+    split.appendChild(sideStack);
+    card.appendChild(split);
+    container.appendChild(card);
+
+    var reqId = ++STATE.klineReqSeq;
+    fetchKlines(r.sym, STATE.chartTf, r, v.live, function (bars, srcLabel) {
+      if (reqId !== STATE.klineReqSeq) return;
+      renderSignalChart(svg, bars, r, v, srcLabel);
+    });
+  }
+
+  function addKvRow(parent, k, val, cls) {
+    var row = el("div", "bta-kv");
+    row.appendChild(el("span", "bta-k", k));
+    row.appendChild(el("b", "bta-v " + (cls || ""), val));
+    parent.appendChild(row);
+  }
+
+  function openShareForRow(r, v) {
+    if (!window.QKUK_SHARE || !window.QKUK_SHARE.open) return;
+    var isW = r._jenis === "watch";
+    var meta = engineMeta(r._kanal);
+    var pnlR = isW ? num(r.r) : num(r.pnl);
+    var closed = isW ? Boolean(r.h) : (r.st === "closed");
+    var sl = isW ? null : num(r.s);
+    var tp = isW ? null : num(r.t);
+    var exitPx = null;
+    if (closed && pnlR != null) {
+      if (pnlR > 0 && tp != null) exitPx = tp;
+      else if (pnlR < 0 && sl != null) exitPx = sl;
+    }
+    window.QKUK_SHARE.open({
+      sym: r.sym,
+      dir: r.dir,
+      entry: v.entry,
+      last: v.live,
+      exit: exitPx,
+      sl: sl,
+      tp: tp,
+      leverage: (STATE.data && STATE.data.bot && num(STATE.data.bot.leverage)) || 10,
+      pnlR: pnlR,
+      kanal: (isW ? "WL " : "") + meta.name,
+      status: closed ? (pnlR > 0 ? "WIN · TARGET HIT" : pnlR < 0 ? "LOSS · STOP HIT" : "CLOSED") : (isW ? "WATCHLIST" : "SINYAL AKTIF"),
+      waktu: (r.ts_kirim || r.ts || "") + " WIB",
+      kind: closed ? "closed" : "signal"
+    });
+  }
+
+  /* ── Render Section Blocks ── */
+  function renderSignalsSection(host, data, ba) {
+    var sec = el("div", "bta-sec");
+    sec.id = "bta-sec-signals";
+    var sh = el("div", "sec-h");
+    var h2 = el("h2");
+    h2.innerHTML = "<i>&gt;</i> Enriched Signals &amp; Watchlists";
+    sh.appendChild(h2);
+    sh.appendChild(el("span", "hint", "12 engine · tanpa koreksi admin · klik baris untuk inspector & live chart"));
+    sec.appendChild(sh);
+
+    // Filter Toolbar
+    var tools = el("div", "bta-tools");
+
+    var inpQ = el("input", "bta-in");
+    inpQ.type = "search";
+    inpQ.placeholder = "search pair… (e.g. STRKUSDT)";
+    inpQ.value = STATE.q;
+    inpQ.setAttribute("aria-label", "Search signals by pair");
+    inpQ.addEventListener("input", function () {
+      STATE.q = inpQ.value.trim().toUpperCase();
+      updateTableAndInspector();
+    });
+    tools.appendChild(inpQ);
+
+    var selEng = el("select", "bta-sel");
+    selEng.setAttribute("aria-label", "Filter by engine");
+    selEng.appendChild(new Option("semua engine (12)", "all"));
+    allEngineKeys(data).forEach(function (k) {
+      var m = engineMeta(k);
+      selEng.appendChild(new Option(m.name + " (" + k + ")", k));
+    });
+    selEng.value = STATE.kanal;
+    selEng.addEventListener("change", function () { STATE.kanal = selEng.value; updateTableAndInspector(); });
+    tools.appendChild(selEng);
+
+    var selType = el("select", "bta-sel");
+    selType.setAttribute("aria-label", "Filter signal or watchlist");
+    [["all", "signal + watchlist"], ["sig", "signal only"], ["watch", "watchlist only"]].forEach(function (o) {
+      selType.appendChild(new Option(o[1], o[0]));
+    });
+    selType.value = STATE.jenis;
+    selType.addEventListener("change", function () { STATE.jenis = selType.value; updateTableAndInspector(); });
+    tools.appendChild(selType);
+
+    var selSide = el("select", "bta-sel");
+    selSide.setAttribute("aria-label", "Filter by side");
+    [["all", "all sides"], ["long", "long only"], ["short", "short only"]].forEach(function (o) {
+      selSide.appendChild(new Option(o[1], o[0]));
+    });
+    selSide.value = STATE.side;
+    selSide.addEventListener("change", function () { STATE.side = selSide.value; updateTableAndInspector(); });
+    tools.appendChild(selSide);
+
+    var selVerd = el("select", "bta-sel");
+    selVerd.setAttribute("aria-label", "Filter by PASS or FAIL");
+    [["all", "PASS + FAIL"], ["pass", "PASS only"], ["fail", "FAIL only"]].forEach(function (o) {
+      selVerd.appendChild(new Option(o[1], o[0]));
+    });
+    selVerd.value = STATE.verdict;
+    selVerd.addEventListener("change", function () { STATE.verdict = selVerd.value; updateTableAndInspector(); });
+    tools.appendChild(selVerd);
+
+    var selPer = el("select", "bta-sel");
+    selPer.setAttribute("aria-label", "Filter by period");
+    [["1", "hari ini"], ["7", "7 hari"], ["30", "30 hari"], ["all", "semua"]].forEach(function (o) {
+      selPer.appendChild(new Option(o[1], o[0]));
+    });
+    selPer.value = STATE.periode;
+    selPer.addEventListener("change", function () { STATE.periode = selPer.value; updateTableAndInspector(); });
+    tools.appendChild(selPer);
+
+    var selSort = el("select", "bta-sel");
+    selSort.setAttribute("aria-label", "Sort rows");
+    [["ts", "terbaru"], ["pass_first", "PASS dulu"], ["fail_first", "FAIL dulu"], ["best_r", "R terbaik"], ["sym", "pair A–Z"]].forEach(function (o) {
+      selSort.appendChild(new Option(o[1], o[0]));
+    });
+    selSort.value = STATE.sort;
+    selSort.addEventListener("change", function () { STATE.sort = selSort.value; updateTableAndInspector(); });
+    tools.appendChild(selSort);
+
+    var btnRef = el("button", "bta-btn-ref", "↻ Live Harga");
+    btnRef.type = "button";
+    btnRef.addEventListener("click", function () {
+      btnRef.disabled = true;
+      btnRef.textContent = "⏳ Fetching…";
+      fetchAllLivePrices(true, function () {
+        btnRef.disabled = false;
+        btnRef.textContent = "↻ Live Harga";
+        updateTableAndInspector();
+      });
+    });
+    tools.appendChild(btnRef);
+    sec.appendChild(tools);
+
+    var statsRow = el("div", "bta-sig-stats");
+    sec.appendChild(statsRow);
+
+    var inspHost = el("div", "bta-insp-host");
+    inspHost.id = "bta-inspector";
+    sec.appendChild(inspHost);
+
+    var tw = el("div", "tw bta-sig-tw");
+    sec.appendChild(tw);
+
+    function updateTableAndInspector() {
+      var allRows = collectRows(data);
+      var rows = filterAndSortRows(allRows, ba);
+
+      var nPass = 0, nFail = 0, nMom = 0;
+      rows.forEach(function (r) {
+        if (r._verdict.pass === true) nPass++;
+        else if (r._verdict.pass === false) nFail++;
+        if (r._queue && r._queue.code === "TAKE_MOMENTUM") nMom++;
+      });
+
+      statsRow.innerHTML = "";
+      [
+        ["baris", rows.length + " / " + allRows.length, ""],
+        ["PASS", String(nPass), "pos"],
+        ["FAIL", String(nFail), "neg"],
+        ["TAKE_MOMENTUM", String(nMom), "pos"],
+        ["Live Source", STATE.lastPriceFetchMs ? "Binance Ticker (cached)" : "Snapshot / Fetching…", ""]
+      ].forEach(function (st) {
+        var ch = el("span", "bc-chip " + st[2]);
+        ch.appendChild(el("b", null, st[0]));
+        ch.appendChild(el("span", null, st[1]));
+        statsRow.appendChild(ch);
+      });
+
+      var selected = null;
+      if (STATE.selectedKey) {
+        for (var i = 0; i < rows.length; i++) {
+          if (rows[i]._key === STATE.selectedKey) { selected = rows[i]; break; }
+        }
+      }
+      if (!selected && rows.length) {
+        selected = rows[0];
+        STATE.selectedKey = selected._key;
+      }
+
+      renderInspector(inspHost, selected, ba);
+
+      tw.innerHTML = "";
+      if (!rows.length) {
+        tw.appendChild(el("div", "empty", "Tidak ada sinyal/watchlist cocok dengan filter."));
+        return;
+      }
+
+      var tbl = el("table", "bta-tbl");
+      var thead = el("thead");
+      var htr = el("tr");
+      ["", "Time WIB", "Pair", "Engine", "Type", "Side", "Entry", "Live", "PASS / FAIL", "VWAP · POC · Disp", "Queue", "P/D", "Result", "Pick", "Share"].forEach(function (h) {
+        var th = el("th", null, h);
+        if (h === "Entry" || h === "Live" || h === "Result") th.style.textAlign = "right";
+        htr.appendChild(th);
+      });
+      thead.appendChild(htr);
+      tbl.appendChild(thead);
+
+      var tb = el("tbody");
+      rows.slice(0, 180).forEach(function (r) {
+        var tr = el("tr", "bta-sig-row" + (r._key === STATE.selectedKey ? " sel" : ""));
+        tr.tabIndex = 0;
+        tr.setAttribute("role", "button");
+        tr.setAttribute("aria-label", "Inspect " + r.sym + " " + r._kanal + " " + r.dir);
+
+        // 1. TV cell (nested link with stopPropagation)
+        var tdTv = el("td");
+        var aTv = document.createElement("a");
+        aTv.className = "tv";
+        aTv.href = tvUrl(r.sym, rowTf(r), r._kanal);
+        aTv.target = "_blank";
+        aTv.rel = "noopener noreferrer";
+        aTv.title = "Open " + r.sym + " on TradingView";
+        aTv.addEventListener("click", function (ev) { ev.stopPropagation(); });
+        aTv.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M7 20V9"/><path d="M12 20V4"/><path d="M17 20v-7"/></svg>';
+        tdTv.appendChild(aTv);
+        tr.appendChild(tdTv);
+
+        // 2. Time WIB
+        tr.appendChild(el("td", "dim", r.ts || "—"));
+
+        // 3. Pair + consensus
+        var tdSym = el("td", "sym");
+        tdSym.textContent = r.sym;
+        if (r._kons && r._kons.length > 1) {
+          tdSym.appendChild(document.createTextNode(" "));
+          tdSym.appendChild(el("span", "konsen", "🔥" + r._kons.length));
+        }
+        if (r._wl && r._jenis === "sig") {
+          tdSym.appendChild(el("span", "wlbadge", "👁 WL"));
+        }
+        tr.appendChild(tdSym);
+
+        // 4. Engine
+        var meta = engineMeta(r._kanal);
+        var tdEng = el("td", "st", meta.name);
+        tdEng.style.color = meta.color;
+        tr.appendChild(tdEng);
+
+        // 5. Type
+        tr.appendChild(el("td", "st", r._jenis === "watch" ? "👁 WL" : "⚡ SIG"));
+
+        // 6. Side
+        var tdSide = el("td");
+        tdSide.appendChild(el("span", "side " + (r.dir === "long" ? "long" : "short"), r.dir || "—"));
+        tr.appendChild(tdSide);
+
+        // 7. Entry
+        tr.appendChild(el("td", "n", fp(r._verdict.entry)));
+
+        // 8. Live
+        var tdLive = el("td", "n", fp(r._verdict.live));
+        tdLive.title = r._verdict.src || "live price";
+        tr.appendChild(tdLive);
+
+        // 9. PASS / FAIL
+        var tdVf = el("td");
+        var v = r._verdict;
+        if (v.pass === true) {
+          tdVf.appendChild(el("span", "bta-pf pass", "PASS " + sgn(v.diffPct, 2) + "%"));
+        } else if (v.pass === false) {
+          var opp = findOppositeComposition(r._kanal, r.dir, ba);
+          var fBadge = el("span", "bta-pf fail", "FAIL · opp " + opp.oppSide.toUpperCase());
+          fBadge.title = formatFailLabel(opp);
+          tdVf.appendChild(fBadge);
+        } else {
+          tdVf.appendChild(el("span", "bta-pf unk", "—"));
+        }
+        tr.appendChild(tdVf);
+
+        // 10. VWAP · POC · Disp badges
+        var tdInd = el("td", "bta-ind-cell");
+        var ind = r.ind || {};
+        var disp = ind.displacement || {};
+        if (ind.vwap_z != null) {
+          var vz = num(ind.vwap_z);
+          tdInd.appendChild(el("span", "bta-ibadge " + (vz < 0 ? "pos" : vz > 0 ? "neg" : ""), "VWAP " + sgn(vz, 1) + "σ"));
+        }
+        if (ind.poc_relation) {
+          tdInd.appendChild(el("span", "bta-ibadge", ind.poc_relation === "ABOVE_POC" ? "▲POC" : ind.poc_relation === "BELOW_POC" ? "▼POC" : "@POC"));
+        }
+        if (disp.detected) {
+          tdInd.appendChild(el("span", "bta-ibadge disp", "⚡" + (disp.dir || "") + " " + (num(disp.body_atr) || 0).toFixed(1) + "x"));
+        }
+        if (!tdInd.childNodes.length) tdInd.textContent = "—";
+        tr.appendChild(tdInd);
+
+        // 11. Queue guidance
+        var tdQ = el("td");
+        var q = r._queue;
+        var qChip = el("span", "bta-qchip " + (q.code === "TAKE_MOMENTUM" ? "take" : "wait"), q.shortLabel);
+        qChip.title = q.label + "\n" + q.reasons.join(" · ");
+        tdQ.appendChild(qChip);
+        tr.appendChild(tdQ);
+
+        // 12. P/D
+        var tdPd = el("td", "st");
+        if (r.pd && r.pd.z) {
+          var pCls = r.pd.ev === "ideal" ? "pos" : (r.pd.ev === "mahal" || r.pd.ev === "murah") ? "neg" : "warn";
+          tdPd.appendChild(el("span", "bc-chip " + pCls, (r.pd.z === "DISCOUNT" ? "DISC" : r.pd.z === "PREMIUM" ? "PREM" : "0.5")));
+        } else {
+          tdPd.textContent = "—";
+          tdPd.classList.add("dim");
+        }
+        tr.appendChild(tdPd);
+
+        // 13. Result R / Status
+        var rVal = num(r._jenis === "watch" ? r.r : r.pnl);
+        var tdR = el("td", "n");
+        if (rVal != null) {
+          tdR.textContent = sgn(rVal, 2) + "R";
+          tdR.style.color = rVal > 0 ? "var(--up)" : rVal < 0 ? "var(--dn)" : "var(--fg-3)";
+        } else {
+          tdR.textContent = r._jenis === "watch" ? (r.h || "watch") : (r.st || "open");
+          tdR.classList.add("st");
+          if (r.st === "fired") tdR.classList.add("open");
+        }
+        tr.appendChild(tdR);
+
+        // 14. Pick (read-only chip, stopPropagation, zero admin correction UI)
+        var tdPk = el("td", "st");
+        if (r.apick) {
+          var pkBtn = el("button", "apbadge " + (r.apick.win === 1 ? "apwin" : r.apick.win === 0 ? "aploss" : "apopen"));
+          pkBtn.type = "button";
+          pkBtn.textContent = (r.apick.side === "long" ? "▲" : "▼") + (r.apick.win === 1 ? " W" : r.apick.win === 0 ? " L" : " ·");
+          pkBtn.title = "Pick: " + (r.apick.side || r.dir) + (r.apick.note ? " — " + r.apick.note : "");
+          pkBtn.addEventListener("click", function (ev) { ev.stopPropagation(); });
+          tdPk.appendChild(pkBtn);
+        } else {
+          tdPk.textContent = "—";
+          tdPk.classList.add("dim");
+        }
+        tr.appendChild(tdPk);
+
+        // 15. Share button (stopPropagation)
+        var tdSh = el("td", "st");
+        var shBtn = el("button", "sig-share-btn", "📤");
+        shBtn.type = "button";
+        shBtn.title = "Bagikan kartu sinyal";
+        shBtn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          openShareForRow(r, r._verdict);
+        });
+        tdSh.appendChild(shBtn);
+        tr.appendChild(tdSh);
+
+        function selectThisRow() {
+          STATE.selectedKey = r._key;
+          Array.prototype.forEach.call(tb.querySelectorAll("tr.bta-sig-row.sel"), function (x) {
+            x.classList.remove("sel");
+          });
+          tr.classList.add("sel");
+          renderInspector(inspHost, r, ba);
+          inspHost.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+
+        tr.addEventListener("click", selectThisRow);
+        tr.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            selectThisRow();
+          }
+        });
+        tb.appendChild(tr);
+      });
+
+      tbl.appendChild(tb);
+      tw.appendChild(tbl);
+    }
+
+    updateTableAndInspector();
+    host.appendChild(sec);
+
+    // Fetch live prices asynchronously and refresh table/inspector when ready
+    fetchAllLivePrices(false, function () {
+      if (STATE.data === data && document.getElementById("bta-inspector")) {
+        updateTableAndInspector();
+      }
+    });
+
+    return {
+      filterByKanal: function (k) {
+        STATE.kanal = k;
+        selEng.value = k;
+        updateTableAndInspector();
+        sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    };
+  }
+
+  function renderEngineMetrics(host, ba, onPickEngine) {
+    var sec = el("div", "bta-sec");
+    sec.id = "bta-sec-engines";
+    var sh = el("div", "sec-h");
+    var h2 = el("h2");
+    h2.innerHTML = "<i>&gt;</i> Per-Engine Signal &amp; Watchlist Accuracy";
+    sh.appendChild(h2);
+    sh.appendChild(el("span", "hint", "klik kartu engine untuk filter tabel di atas"));
+    sec.appendChild(sh);
+
+    var list = (ba && Array.isArray(ba.engine_metrics)) ? ba.engine_metrics : [];
+    if (!list.length) {
+      sec.appendChild(el("div", "empty", "Belum ada metrik engine di data.json."));
+      host.appendChild(sec);
+      return;
+    }
+
+    var grid = el("div", "bta-eng-grid");
+    list.forEach(function (em) {
+      var card = el("button", "bta-eng-card");
+      card.type = "button";
+      var meta = engineMeta(em.kanal);
+      card.style.borderTopColor = meta.color;
+
+      var top = el("div", "bta-eng-top");
+      top.appendChild(el("b", null, em.nama || meta.name));
+      top.appendChild(el("span", "bta-eng-code", String(em.kanal || "").toUpperCase()));
+      card.appendChild(top);
+
+      var rows = el("div", "rows");
+      function addR(lbl, val, cls) {
+        var r = el("div", "row");
+        r.appendChild(el("span", "l", lbl));
+        r.appendChild(el("span", "d"));
+        r.appendChild(el("span", "v " + (cls || ""), val));
+        rows.appendChild(r);
+      }
+      var sWr = num(em.sig_wr), sEv = num(em.sig_ev);
+      addR("signal (n" + (em.sig_n || 0) + ")",
+        (em.sig_n ? (sWr.toFixed(1) + "% · " + sgn(sEv, 3) + "R") : "—"),
+        !em.sig_n ? "mut" : (sEv > 0 ? "pos" : "neg"));
+      var wWr = num(em.wl_wr), wEv = num(em.wl_ev);
+      addR("watchlist (n" + (em.wl_n || 0) + ")",
+        (em.wl_n ? (wWr.toFixed(1) + "% · " + sgn(wEv, 3) + "R") : "—"),
+        !em.wl_n ? "mut" : (wEv > 0 ? "pos" : "neg"));
+
+      var lM = em.long || {}, sM = em.short || {};
+      addR("LONG / SHORT",
+        (lM.n ? (lM.wr.toFixed(0) + "%(n" + lM.n + ")") : "0") + " / " + (sM.n ? (sM.wr.toFixed(0) + "%(n" + sM.n + ")") : "0"),
+        "mut");
+      card.appendChild(rows);
+
+      card.addEventListener("click", function () {
+        if (onPickEngine && em.kanal) onPickEngine(em.kanal);
+      });
+      grid.appendChild(card);
+    });
+    sec.appendChild(grid);
+    host.appendChild(sec);
+  }
+
+  function renderDailyReview(host, ba) {
+    var sec = el("div", "bta-sec");
+    sec.id = "bta-sec-daily";
+    var sh = el("div", "sec-h");
+    var h2 = el("h2");
+    h2.innerHTML = "<i>&gt;</i> Daily Evaluation Agent Report";
+    sh.appendChild(h2);
+    var dr = (ba && ba.daily_review) || {};
+    sh.appendChild(el("span", "hint", "evaluasi harian bot & seluruh sinyal · tanggal " + (dr.tanggal || "—") + " · jendela " + (dr.jendela_hari || 14) + " hari"));
+    sec.appendChild(sh);
+
+    var grid = el("div", "bta-daily-grid");
+
+    // Left: Daily Summary Card
+    var card = el("div", "op-card bta-daily-card");
+    var oh = el("div", "op-h");
+    oh.appendChild(el("span", null, "daily_review_latest"));
+    oh.appendChild(el("b", null, dr.backtest_run_id || dr.tanggal || "—"));
+    card.appendChild(oh);
+
+    var kpis = el("div", "bta-daily-kpis");
+    function addK(lbl, sub, wr, netR, n) {
+      var box = el("div", "op-cell " + (num(netR) > 0 ? "good" : num(netR) < 0 ? "bad" : ""));
+      box.appendChild(el("span", "op-l", lbl));
+      box.appendChild(el("span", "op-v", "WR " + (num(wr) != null ? num(wr).toFixed(1) + "%" : "—") + " · " + sgn(netR, 2) + "R"));
+      box.appendChild(el("span", "op-v op-kecil", "n=" + (n || 0) + (sub ? " · " + sub : "")));
+      kpis.appendChild(box);
+    }
+    var bh = dr.bot_hari || {}, bj = dr.bot_jendela || {}, shh = dr.sinyal_hari || {}, sj = dr.sinyal_jendela || {};
+    addK("Bot Hari Ini", "PF " + (bh.pf || "—"), bh.wr, bh.net_r, bh.n);
+    addK("Bot Jendela " + (dr.jendela_hari || 14) + "D", "PF " + (bj.pf || "—"), bj.wr, bj.net_r, bj.n);
+    addK("Sinyal Hari Ini", "PF " + (shh.pf || "—"), shh.wr, shh.net_r, shh.n);
+    addK("Sinyal Jendela " + (dr.jendela_hari || 14) + "D", "ilmu=" + (dr.ilmu_n || 0), sj.wr, sj.net_r, sj.n);
+    card.appendChild(kpis);
+
+    if (dr.catatan) {
+      card.appendChild(el("p", "cap", dr.catatan));
+    }
+
+    if (Array.isArray(dr.ranking_engine) && dr.ranking_engine.length) {
+      var rWrap = el("div", "bta-sub-list");
+      rWrap.appendChild(el("div", "bta-sub-h", "Top Engine Ranking (Daily Review)"));
+      dr.ranking_engine.slice(0, 6).forEach(function (rk) {
+        var row = el("div", "bta-rank-row");
+        row.appendChild(el("span", "bta-rank-nm", rk.kanal + " · " + rk.dir + " (n" + rk.n + ")"));
+        row.appendChild(el("span", num(rk.avg_r) >= 0 ? "pos" : "neg", "WR " + (num(rk.wr) || 0).toFixed(1) + "% · " + sgn(rk.avg_r, 3) + "R"));
+        row.appendChild(el("span", "bta-aksi-chip " + String(rk.aksi || "").toLowerCase(), rk.aksi || "—"));
+        rWrap.appendChild(row);
+      });
+      card.appendChild(rWrap);
+    }
+    grid.appendChild(card);
+
+    // Right: Daily Reports History Table
+    var histCard = el("div", "op-card bta-daily-card");
+    var hh = el("div", "op-h");
+    hh.appendChild(el("span", null, "daily_reports_history"));
+    var hist = (ba && Array.isArray(ba.daily_reports_history)) ? ba.daily_reports_history : [];
+    hh.appendChild(el("b", null, hist.length + " hari"));
+    histCard.appendChild(hh);
+
+    var tw = el("div", "tw bta-hist-tw");
+    if (!hist.length) {
+      tw.appendChild(el("div", "empty", "Belum ada riwayat evaluasi harian."));
+    } else {
+      var tbl = el("table", "bta-mini-tbl");
+      var thd = el("thead");
+      var trH = el("tr");
+      ["Tanggal", "Bot n", "Bot WR", "Bot NetR", "Sig n", "Sig WR", "Sig NetR", "WL WR"].forEach(function (h) {
+        trH.appendChild(el("th", null, h));
+      });
+      thd.appendChild(trH);
+      tbl.appendChild(thd);
+      var tb = el("tbody");
+      hist.slice().reverse().forEach(function (d) {
+        var tr = el("tr");
+        tr.appendChild(el("td", null, d.tanggal));
+        tr.appendChild(el("td", "n", String(d.bot_n || 0)));
+        tr.appendChild(el("td", "n", d.bot_n ? (num(d.bot_wr) || 0).toFixed(1) + "%" : "—"));
+        var bNet = el("td", "n", d.bot_n ? sgn(d.bot_net_r, 2) + "R" : "—");
+        if (d.bot_n) bNet.style.color = num(d.bot_net_r) >= 0 ? "var(--up)" : "var(--dn)";
+        tr.appendChild(bNet);
+        tr.appendChild(el("td", "n", String(d.sig_n || 0)));
+        tr.appendChild(el("td", "n", d.sig_n ? (num(d.sig_wr) || 0).toFixed(1) + "%" : "—"));
+        var sNet = el("td", "n", d.sig_n ? sgn(d.sig_net_r, 2) + "R" : "—");
+        if (d.sig_n) sNet.style.color = num(d.sig_net_r) >= 0 ? "var(--up)" : "var(--dn)";
+        tr.appendChild(sNet);
+        tr.appendChild(el("td", "n", d.wl_n ? (num(d.wl_wr) || 0).toFixed(1) + "%" : "—"));
+        tb.appendChild(tr);
+      });
+      tbl.appendChild(tb);
+      tw.appendChild(tbl);
+    }
+    histCard.appendChild(tw);
+    grid.appendChild(histCard);
+
+    sec.appendChild(grid);
+    host.appendChild(sec);
+  }
+
+  function renderCompositionAndProgression(host, ba) {
+    var sec = el("div", "bta-sec");
+    sec.id = "bta-sec-comp";
+    var sh = el("div", "sec-h");
+    var h2 = el("h2");
+    h2.innerHTML = "<i>&gt;</i> Agent Harness Composition &amp; Accuracy Progression";
+    sh.appendChild(h2);
+    sh.appendChild(el("span", "hint", "winrate per komposisi · progresi akurasi harian · jam optimal"));
+    sec.appendChild(sh);
+
+    // Accuracy Progression Chart + Optimal Hours
+    var topGrid = el("div", "bta-prog-grid");
+
+    var progCard = el("div", "card");
+    var pHead = el("div", "card-h");
+    pHead.appendChild(el("h3", null, "Daily Accuracy Progression (Signals WR% vs Cumulative WR%)"));
+    var pLg = el("div", "lg");
+    pLg.innerHTML = '<span><i style="background:#38BDF8"></i>Daily WR%</span><span><i style="background:var(--up)"></i>Cum WR%</span>';
+    pHead.appendChild(pLg);
+    progCard.appendChild(pHead);
+    var progSvg = mk("svg", { "class": "ch", role: "img", "aria-label": "Daily accuracy progression chart" });
+    var progList = (ba && Array.isArray(ba.accuracy_progression)) ? ba.accuracy_progression : [];
+    renderAccuracySvg(progSvg, progList);
+    progCard.appendChild(progSvg);
+    topGrid.appendChild(progCard);
+
+    var hrCard = el("div", "op-card");
+    var hrH = el("div", "op-h");
+    hrH.appendChild(el("span", null, "Optimal Trading Hours (WIB)"));
+    hrH.appendChild(el("b", null, "sesi & winrate"));
+    hrCard.appendChild(hrH);
+    var hrs = (ba && Array.isArray(ba.optimal_hours)) ? ba.optimal_hours : [];
+    var hrRows = el("div", "bta-hr-list");
+    if (!hrs.length) {
+      hrRows.appendChild(el("div", "empty", "Belum ada data jam optimal."));
+    } else {
+      hrs.forEach(function (h) {
+        var row = el("div", "bta-hr-row");
+        row.appendChild(el("span", "bta-hr-sesi", h.sesi + " (" + h.hours_wib + " WIB)"));
+        row.appendChild(el("span", num(h.avg_r) >= 0 ? "pos" : "neg",
+          "Sig WR " + (num(h.wr) || 0).toFixed(1) + "% · " + sgn(h.avg_r, 3) + "R (n" + (h.n || 0) + ")"));
+        row.appendChild(el("span", "dim", "Bot " + (h.bot_n ? ((num(h.bot_wr) || 0).toFixed(0) + "% n" + h.bot_n) : "0")));
+        hrRows.appendChild(row);
+      });
+    }
+    hrCard.appendChild(hrRows);
+    topGrid.appendChild(hrCard);
+    sec.appendChild(topGrid);
+
+    // Composition Breakdown Table
+    var compCard = el("div", "op-card bta-comp-card");
+    var ch = el("div", "op-h");
+    ch.appendChild(el("span", null, "Composition Breakdown (Winrate & Avg R per Komposisi)"));
+    var compTools = el("div", "bta-comp-tools");
+
+    var swAll = el("button", "bta-pill" + (STATE.compView === "all" ? " on" : ""), "All Signals (" + ((ba.composition_breakdown || []).length) + ")");
+    swAll.type = "button";
+    var swHar = el("button", "bta-pill" + (STATE.compView === "harness" ? " on" : ""), "Harness Bot (" + ((ba.harness_composition || []).length) + ")");
+    swHar.type = "button";
+    compTools.appendChild(swAll);
+    compTools.appendChild(swHar);
+
+    var inpC = el("input", "bta-in-sm");
+    inpC.type = "search";
+    inpC.placeholder = "filter komposisi / kanal…";
+    inpC.value = STATE.compFilter;
+    compTools.appendChild(inpC);
+    ch.appendChild(compTools);
+    compCard.appendChild(ch);
+
+    var compTw = el("div", "tw bta-comp-tw");
+    compCard.appendChild(compTw);
+
+    function renderCompTable() {
+      swAll.classList.toggle("on", STATE.compView === "all");
+      swHar.classList.toggle("on", STATE.compView === "harness");
+      var src = STATE.compView === "harness" ? (ba.harness_composition || []) : (ba.composition_breakdown || []);
+      var fTxt = STATE.compFilter.trim().toLowerCase();
+      var rows = src.filter(function (c) {
+        if (!fTxt) return true;
+        return String(c.komposisi || "").toLowerCase().indexOf(fTxt) >= 0
+          || String(c.kanal || "").toLowerCase().indexOf(fTxt) >= 0
+          || String(c.aksi || "").toLowerCase().indexOf(fTxt) >= 0;
+      });
+      compTw.innerHTML = "";
+      if (!rows.length) {
+        compTw.appendChild(el("div", "empty", "Tidak ada komposisi cocok."));
+        return;
+      }
+      var tbl = el("table", "bta-mini-tbl");
+      var thd = el("thead");
+      var htr = el("tr");
+      ["Komposisi", "Kanal", "Side", "N", "WR%", "Avg R", "Net R", "Aksi", "Saran"].forEach(function (lbl) {
+        htr.appendChild(el("th", null, lbl));
+      });
+      thd.appendChild(htr);
+      tbl.appendChild(thd);
+      var tb = el("tbody");
+      rows.forEach(function (c) {
+        var tr = el("tr");
+        tr.appendChild(el("td", "sym", c.komposisi || "—"));
+        tr.appendChild(el("td", "st", c.kanal || "—"));
+        var tdS = el("td");
+        tdS.appendChild(el("span", "side " + (c.dir === "long" ? "long" : "short"), c.dir || "—"));
+        tr.appendChild(tdS);
+        tr.appendChild(el("td", "n", String(c.n || 0)));
+        tr.appendChild(el("td", "n", (num(c.wr) != null ? num(c.wr).toFixed(1) + "%" : "—")));
+        var tdAvg = el("td", "n", sgn(c.avg_r, 3) + "R");
+        tdAvg.style.color = num(c.avg_r) >= 0 ? "var(--up)" : "var(--dn)";
+        tr.appendChild(tdAvg);
+        var tdNet = el("td", "n", sgn(c.net_r, 2) + "R");
+        tdNet.style.color = num(c.net_r) >= 0 ? "var(--up)" : "var(--dn)";
+        tr.appendChild(tdNet);
+        var tdAk = el("td");
+        tdAk.appendChild(el("span", "bta-aksi-chip " + String(c.aksi || "").toLowerCase(), c.aksi || "—"));
+        tr.appendChild(tdAk);
+        tr.appendChild(el("td", "dim", c.saran || "—"));
+        tb.appendChild(tr);
+      });
+      tbl.appendChild(tb);
+      compTw.appendChild(tbl);
+    }
+
+    swAll.addEventListener("click", function () { STATE.compView = "all"; renderCompTable(); });
+    swHar.addEventListener("click", function () { STATE.compView = "harness"; renderCompTable(); });
+    inpC.addEventListener("input", function () { STATE.compFilter = inpC.value; renderCompTable(); });
+    renderCompTable();
+
+    sec.appendChild(compCard);
+    host.appendChild(sec);
+  }
+
+  function renderBacktestRunLog(host, ba) {
+    var sec = el("div", "bta-sec");
+    sec.id = "bta-sec-runs";
+    var sh = el("div", "sec-h");
+    var h2 = el("h2");
+    h2.innerHTML = "<i>&gt;</i> Persistent CLI Backtest Run Log";
+    sh.appendChild(h2);
+    sh.appendChild(el("span", "hint", "logs/backtest_runs.jsonl · standardized format · perubahan, delta komponen & hasil Long/Short per engine"));
+    sec.appendChild(sh);
+
+    var runs = (ba && Array.isArray(ba.backtest_runs)) ? ba.backtest_runs.slice().reverse() : [];
+    if (!runs.length) {
+      sec.appendChild(el("div", "empty", "Belum ada entri di logs/backtest_runs.jsonl."));
+      host.appendChild(sec);
+      return;
+    }
+
+    runs.forEach(function (run) {
+      var card = el("div", "bta-term-card");
+      var top = el("div", "bta-term-head");
+      var titleBox = el("div", "bta-term-title");
+      titleBox.appendChild(el("span", "bta-stage-pill", String(run.stage || "run").toUpperCase()));
+      titleBox.appendChild(el("b", null, run.title || run.run_id || "Backtest Run"));
+      top.appendChild(titleBox);
+      top.appendChild(el("span", "bta-term-meta",
+        (run.ts_wib || "—") + " · " + (run.window_days || "—") + "d · " + (run.aturan_hash || "—")));
+      card.appendChild(top);
+
+      // Baseline vs Candidate Summary Table
+      var base = run.baseline || {}, cand = run.candidate || {}, delt = run.delta || {};
+      var mGrid = el("div", "bta-run-metrics");
+      [
+        ["Trades", (base.n != null ? base.n : "—") + " → " + (cand.n != null ? cand.n : "—"), ""],
+        ["Winrate", (base.wr != null ? base.wr + "%" : "—") + " → " + (cand.wr != null ? cand.wr + "%" : "—"),
+          (delt.wr != null ? sgn(delt.wr, 1) + "%" : ""), num(delt.wr) >= 0 ? "pos" : "neg"],
+        ["Avg R", sgn(base.avg_r, 3) + " → " + sgn(cand.avg_r, 3),
+          (delt.avg_r != null ? sgn(delt.avg_r, 3) + "R" : ""), num(delt.avg_r) >= 0 ? "pos" : "neg"],
+        ["Net R", sgn(base.net_r, 2) + " → " + sgn(cand.net_r, 2),
+          (delt.net_r != null ? sgn(delt.net_r, 2) + "R" : ""), num(delt.net_r) >= 0 ? "pos" : "neg"],
+        ["Profit Factor", (base.pf != null ? base.pf : "—") + " → " + (cand.pf != null ? cand.pf : "—"), ""],
+        ["Max DD R", sgn(base.max_dd_r, 2) + " → " + sgn(cand.max_dd_r, 2),
+          (delt.max_dd_r != null ? sgn(delt.max_dd_r, 2) + "R" : ""), num(delt.max_dd_r) >= 0 ? "pos" : "neg"]
+      ].forEach(function (m) {
+        var box = el("div", "bta-rm-cell");
+        box.appendChild(el("span", "bta-rm-l", m[0]));
+        box.appendChild(el("b", "bta-rm-v", m[1]));
+        if (m[2]) box.appendChild(el("small", "bta-rm-d " + (m[3] || ""), m[2]));
+        mGrid.appendChild(box);
+      });
+      card.appendChild(mGrid);
+
+      // Changes Applied
+      if (Array.isArray(run.changes) && run.changes.length) {
+        var chBox = el("div", "bta-term-changes");
+        chBox.appendChild(el("div", "bta-sub-h", "Updated Changes"));
+        var ul = el("ul", "bta-chg-list");
+        run.changes.forEach(function (ch) {
+          ul.appendChild(el("li", null, ch));
+        });
+        chBox.appendChild(ul);
+        card.appendChild(chBox);
+      }
+
+      // Component Winrate Deltas & Per-Engine Long/Short Results
+      var subGrid = el("div", "bta-run-subgrid");
+      if (Array.isArray(run.component_deltas) && run.component_deltas.length) {
+        var cWrap = el("div", "tw bta-run-tw");
+        var t1 = el("table", "bta-mini-tbl");
+        t1.innerHTML = "<thead><tr><th>Component</th><th>Before</th><th>After</th><th>Δ WR</th><th>Δ R</th></tr></thead>";
+        var tb1 = el("tbody");
+        run.component_deltas.forEach(function (cd) {
+          var tr = el("tr");
+          tr.appendChild(el("td", "sym", cd.component || "—"));
+          tr.appendChild(el("td", "n", cd.wr_before != null ? Number(cd.wr_before).toFixed(1) + "%" : "—"));
+          tr.appendChild(el("td", "n", cd.wr_after != null ? Number(cd.wr_after).toFixed(1) + "%" : "—"));
+          var dWr = el("td", "n", cd.delta_wr != null ? sgn(cd.delta_wr, 1) + "%" : "—");
+          dWr.style.color = num(cd.delta_wr) >= 0 ? "var(--up)" : "var(--dn)";
+          tr.appendChild(dWr);
+          var dR = el("td", "n", cd.delta_r != null ? sgn(cd.delta_r, 2) + "R" : "—");
+          dR.style.color = num(cd.delta_r) >= 0 ? "var(--up)" : "var(--dn)";
+          tr.appendChild(dR);
+          tb1.appendChild(tr);
+        });
+        t1.appendChild(tb1);
+        cWrap.appendChild(t1);
+        subGrid.appendChild(cWrap);
+      }
+
+      if (Array.isArray(run.per_engine) && run.per_engine.length) {
+        var eWrap = el("div", "tw bta-run-tw");
+        var t2 = el("table", "bta-mini-tbl");
+        t2.innerHTML = "<thead><tr><th>Engine</th><th>Long (n · WR · NetR)</th><th>Short (n · WR · NetR)</th></tr></thead>";
+        var tb2 = el("tbody");
+        run.per_engine.forEach(function (pe) {
+          var tr = el("tr");
+          tr.appendChild(el("td", "sym", pe.engine || "—"));
+          var l = pe.long || {};
+          var s = pe.short || {};
+          var lCell = el("td", "n", l.n ? (l.n + " · " + Number(l.wr || 0).toFixed(1) + "% · " + sgn(l.net_r, 2) + "R") : "0");
+          if (l.n) lCell.style.color = num(l.net_r) >= 0 ? "var(--up)" : "var(--dn)";
+          var sCell = el("td", "n", s.n ? (s.n + " · " + Number(s.wr || 0).toFixed(1) + "% · " + sgn(s.net_r, 2) + "R") : "0");
+          if (s.n) sCell.style.color = num(s.net_r) >= 0 ? "var(--up)" : "var(--dn)";
+          tr.appendChild(lCell);
+          tr.appendChild(sCell);
+          tb2.appendChild(tr);
+        });
+        t2.appendChild(tb2);
+        eWrap.appendChild(t2);
+        subGrid.appendChild(eWrap);
+      }
+      if (subGrid.childNodes.length) card.appendChild(subGrid);
+
+      if (run.report_paths) {
+        card.appendChild(el("div", "bta-term-foot",
+          "run_id: " + (run.run_id || "—")
+          + (run.report_paths.json ? " · json: " + run.report_paths.json : "")
+          + (run.report_paths.md ? " · md: " + run.report_paths.md : "")));
+      }
+
+      sec.appendChild(card);
+    });
+    host.appendChild(sec);
+  }
+
+  function renderAmdPanel(host, ba) {
+    var sec = el("div", "bta-sec");
+    sec.id = "bta-sec-amd";
+    var sh = el("div", "sec-h");
+    var h2 = el("h2");
+    h2.innerHTML = "<i>&gt;</i> Engine AMD (Accumulation · Manipulation · Distribution)";
+    sh.appendChild(h2);
+    var mode = String((ba && ba.amd_mode) || "collect").toUpperCase();
+    sh.appendChild(el("span", "bta-amd-badge", "MODE: " + mode + " (SIGNAL-COLLECTION ONLY · NO AUTO-LIVE)"));
+    sec.appendChild(sh);
+
+    var ranked = (ba && Array.isArray(ba.amd_ranked)) ? ba.amd_ranked : [];
+    if (!ranked.length) {
+      var box = el("div", "op-card");
+      box.appendChild(el("div", "op-h", "Engine AMD Status"));
+      box.appendChild(el("p", "cap",
+        "Engine AMD berada dalam mode collect (aman — nol auto-eksekusi live). Panel ini akan menampilkan sinyal AMD berperingkat (Accumulation -> Manipulation 4–6h+ tanpa hit SL 3–4%+ -> Distribution displacement) setelah Stage 4 selesai dijalankan."));
+      sec.appendChild(box);
+    } else {
+      var tw = el("div", "tw");
+      var tbl = el("table", "bta-mini-tbl");
+      tbl.innerHTML = "<thead><tr><th>Symbol</th><th>TF</th><th>Side</th><th>Phase</th><th>Score</th><th>Entry Ref</th><th>SL Ref</th><th>TP Ref</th><th>Manip Hrs</th><th>Sweep %</th><th>Disp Ratio</th></tr></thead>";
+      var tb = el("tbody");
+      ranked.forEach(function (a) {
+        var tr = el("tr");
+        tr.appendChild(el("td", "sym", a.symbol || a.sym || "—"));
+        tr.appendChild(el("td", "st", a.tf || "—"));
+        var tdS = el("td");
+        tdS.appendChild(el("span", "side " + (a.side === "long" ? "long" : "short"), a.side || "—"));
+        tr.appendChild(tdS);
+        tr.appendChild(el("td", "st", a.phase || "DISTRIBUTION"));
+        tr.appendChild(el("td", "n", a.score != null ? String(a.score) : "—"));
+        tr.appendChild(el("td", "n", fp(a.entry_ref)));
+        tr.appendChild(el("td", "n", fp(a.sl_ref)));
+        tr.appendChild(el("td", "n", fp(a.tp_ref)));
+        tr.appendChild(el("td", "n", a.manip_hours != null ? Number(a.manip_hours).toFixed(1) + "h" : "—"));
+        tr.appendChild(el("td", "n", a.manip_sweep_pct != null ? Number(a.manip_sweep_pct).toFixed(2) + "%" : "—"));
+        tr.appendChild(el("td", "n", a.disp_ratio != null ? Number(a.disp_ratio).toFixed(2) + "x" : "—"));
+        tb.appendChild(tr);
+      });
+      tbl.appendChild(tb);
+      tw.appendChild(tbl);
+      sec.appendChild(tw);
+    }
+    host.appendChild(sec);
+  }
+
+  /* ── Top-level Mount ── */
+  function mount(data) {
+    var host = document.getElementById("bt-agent");
+    if (!host) return;
+    STATE.host = host;
+    STATE.data = data || STATE.data;
+    var D = STATE.data || {};
+    var ba = ((D.bot && D.bot.backtest_agent) || {});
+    var reg = ba.regime || {};
+
+    host.innerHTML = "";
+
+    var shell = el("div", "bta-shell");
+
+    // Header
+    var topHead = el("div", "sec-h");
+    var h2 = el("h2");
+    h2.innerHTML = '<i>&gt;</i> Backtest / Tuning Agent <span class="mode-badge live">R4 · 12 ENGINES</span>';
+    topHead.appendChild(h2);
+    topHead.appendChild(el("span", "hint",
+      "analisis PASS/FAIL live vs entry · inspector candlestick + overlay · evaluasi harian · CLI backtest log"
+      + (ba.dibuat_wib ? " · update " + ba.dibuat_wib + " WIB" : "")));
+    shell.appendChild(topHead);
+
+    // Jump links
+    var jump = el("div", "bot-jump bta-jump");
+    [
+      ["#bta-sec-signals", "signals & inspector"],
+      ["#bta-sec-engines", "engine & watchlist"],
+      ["#bta-sec-daily", "daily review"],
+      ["#bta-sec-comp", "komposisi & progresi"],
+      ["#bta-sec-runs", "CLI backtest log"],
+      ["#bta-sec-amd", "engine AMD"]
+    ].forEach(function (jp) {
+      var a = el("a", null, jp[1]);
+      a.href = jp[0];
+      a.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        var tgt = document.querySelector(jp[0]);
+        if (tgt) tgt.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      jump.appendChild(a);
+    });
+    shell.appendChild(jump);
+
+    // KPI Summary Strip
+    var kpiBar = el("div", "bta-kpi-bar");
+    var dr = ba.daily_review || {};
+    var sj = dr.sinyal_jendela || {};
+    var bj = dr.bot_jendela || {};
+    var allRows = collectRows(D);
+    [
+      ["REGIME", (reg.skor != null ? reg.skor + " · " : "") + (reg.label || "—"),
+        String(reg.label || "").indexOf("ON") >= 0 ? "pos" : String(reg.label || "").indexOf("OFF") >= 0 ? "neg" : "warn"],
+      ["SIGNALS 14D", (sj.wr != null ? Number(sj.wr).toFixed(1) + "% · " + sgn(sj.net_r, 2) + "R" : "—"),
+        num(sj.net_r) > 0 ? "pos" : num(sj.net_r) < 0 ? "neg" : ""],
+      ["BOT LIVE 14D", (bj.wr != null ? Number(bj.wr).toFixed(1) + "% · " + sgn(bj.net_r, 2) + "R" : "—"),
+        num(bj.net_r) > 0 ? "pos" : num(bj.net_r) < 0 ? "neg" : ""],
+      ["FEED 12 ENGINE", allRows.length + " baris", ""],
+      ["CLI RUNS", String((ba.backtest_runs || []).length) + " runs", ""],
+      ["ENGINE AMD", String(ba.amd_mode || "collect").toUpperCase() + " · " + ((ba.amd_ranked || []).length) + " ranked", "warn"]
+    ].forEach(function (k) {
+      var ch = el("div", "bc-chip " + k[2]);
+      ch.appendChild(el("b", null, k[0]));
+      ch.appendChild(el("span", null, k[1]));
+      kpiBar.appendChild(ch);
+    });
+    shell.appendChild(kpiBar);
+
+    var sigCtrl = renderSignalsSection(shell, D, ba);
+    renderEngineMetrics(shell, ba, function (kanal) {
+      if (sigCtrl && sigCtrl.filterByKanal) sigCtrl.filterByKanal(kanal);
+    });
+    renderDailyReview(shell, ba);
+    renderCompositionAndProgression(shell, ba);
+    renderBacktestRunLog(shell, ba);
+    renderAmdPanel(shell, ba);
+
+    host.appendChild(shell);
+  }
+
+  window.QKUK_BT_AGENT = {
+    mount: mount,
+    evaluateVerdict: evaluateVerdict,
+    findOppositeComposition: findOppositeComposition
+  };
+})();

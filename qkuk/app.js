@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261213a";
+  var BUILD = "qkuk-bot-20261213b";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -92,6 +92,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     a.target = "_blank"; a.rel = "noopener noreferrer";
     a.title = "Open " + sym + " on TradingView, " + tf.toUpperCase() + " chart";
     a.setAttribute("aria-label", a.title);
+    a.addEventListener("click", function (ev) { ev.stopPropagation(); });
     a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"'
       + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
       + '<path d="M3 20h18"/><path d="M7 20V9"/><path d="M12 20V4"/><path d="M17 20v-7"/></svg>';
@@ -10287,6 +10288,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (first || !bbBodies.length || _bsig !== bbSig) bubbleDraw();
     });
     _safe(rerenderTables);
+    if (_MODE_CUR === "bt_agent") {
+      _safe(function () { if (window.QKUK_BT_AGENT && window.QKUK_BT_AGENT.mount) window.QKUK_BT_AGENT.mount(DATA); });
+    }
   }
   /* 8 Okt — render ulang tabel #s-table sesuai mode (sinyal / watchlist).
      Pemanggil lama "if (wTf) watch(wTf); if (sTf) signals(sTf);" memakai ini. */
@@ -10347,7 +10351,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* 4 Des 2026 — TIGA TAB: "dashboard" | "bot & agent" | "riwayat" (data-mode="pnl").
      Sliding indicator + hash #bot / #riwayat + render ulang chart SVG saat tab riwayat dibuka. */
   var MODE_KEY = "qkuk_tab";
-  var _MODE_VALID = { dash: 1, bot: 1, pnl: 1 };
+  var _MODE_VALID = { dash: 1, bot: 1, pnl: 1, bt_agent: 1 };
   function isCreatorTabAllowed() {
     try {
       var aOk = (typeof SS !== "undefined" && SS) ? SS.get("qkuk_admin_ok") : sessionStorage.getItem("qkuk_admin_ok");
@@ -10412,10 +10416,16 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     document.body.classList.toggle("mode-bot", m === "bot");
     document.body.classList.toggle("mode-pnl", m === "pnl");
     document.body.classList.toggle("mode-creator", m === "creator");
+    document.body.classList.toggle("mode-bt-agent", m === "bt_agent");
     requestAnimationFrame(_modeIndUpdate);
     if (m === "creator") {
       requestAnimationFrame(function () {
         try { if (window.QKUK_CREATOR && window.QKUK_CREATOR.mount) window.QKUK_CREATOR.mount(DATA); } catch (_ec) {}
+      });
+    }
+    if (m === "bt_agent") {
+      requestAnimationFrame(function () {
+        try { if (window.QKUK_BT_AGENT && window.QKUK_BT_AGENT.mount) window.QKUK_BT_AGENT.mount(DATA); } catch (_ebt) {}
       });
     }
     if (m === "bot") {
@@ -10452,6 +10462,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function _modeFromHash() {
     var h = String(location.hash || "").toLowerCase();
     if (h === "#creator" && isCreatorTabAllowed()) return "creator";
+    if (h === "#bt-agent" || h === "#backtest-agent" || h === "#tuning" || h.indexOf("#bt-agent-") === 0) return "bt_agent";
     if (h === "#riwayat" || h === "#pnl" || h.indexOf("#pnl-") === 0
         || h === "#bot-kalender" || h === "#bot-riwayat" || h === "#bot-eqv"
         || h === "#bot-eq" || h === "#bot-eqr" || h === "#bot-risiko") return "pnl";
@@ -10475,6 +10486,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           if (pilih === "bot") history.replaceState(null, "", "#bot");
           else if (pilih === "pnl") history.replaceState(null, "", "#riwayat");
           else if (pilih === "creator") history.replaceState(null, "", "#creator");
+          else if (pilih === "bt_agent") history.replaceState(null, "", "#bt-agent");
           else history.replaceState(null, "", location.pathname + location.search);
         } catch (e) { /* file:// */ }
         modePilih(pilih, true);
@@ -10485,7 +10497,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (hm2) {
         var ganti = hm2 !== _MODE_CUR;
         _MODE_CUR = hm2;
-        modePilih(hm2, ganti && (location.hash === "#bot" || location.hash === "#riwayat" || location.hash === "#pnl"));
+        modePilih(hm2, ganti && (location.hash === "#bot" || location.hash === "#riwayat" || location.hash === "#pnl" || location.hash === "#bt-agent" || location.hash === "#backtest-agent" || location.hash === "#tuning"));
       } else if (!location.hash) {
         _MODE_CUR = "dash";
         modePilih("dash", true);
@@ -12487,7 +12499,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (!p) {
       if (isAdmin()) {
         var b = el("button", "apbtn", "ambil"); b.type = "button";
-        b.addEventListener("click", function () { openResolve(tf, jenis, r, null); });
+        b.addEventListener("click", function (ev) { ev.stopPropagation(); openResolve(tf, jenis, r, null); });
         td.appendChild(b);
       } else { td.textContent = "\u2014"; td.classList.add("dim"); }
       return td;
@@ -12503,7 +12515,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       + (p.side && p.side !== r.dir ? " (arah dikoreksi dari " + r.dir + ")" : "")
       + (hasPct(p.pct) ? ", hasil " + sgn(p.pct, 1) + "%" : "")
       + (p.note ? " \u2014 " + p.note : "");
-    if (isAdmin()) b2.addEventListener("click", function () { openResolve(tf, jenis, r, p); });
+    if (isAdmin()) b2.addEventListener("click", function (ev) { ev.stopPropagation(); openResolve(tf, jenis, r, p); });
     /* 26 Sep — tombol "detail": popup alasan ambil posisi, TERLIHAT semua
        orang (admin & pengunjung) — klik badge tetap koreksi utk admin. */
     var d = el("button", "apdetail", "detail"); d.type = "button";
