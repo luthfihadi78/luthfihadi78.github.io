@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261207d";
+  var BUILD = "qkuk-bot-20261213a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -2514,8 +2514,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             ql.title = "EQL (Equal Low · " + pd.eql.st + ") @ " + fp(pd.eql.lv);
             td.appendChild(ql);
           }
-          return td; } },
-      { h: "koreksi admin", c: function (r) { return corrCell(r, r._tf, r._jenis); } });
+          return td; } });
     if (gabung) kolom.push({ h: "jenis", c: function (r) {
       var td = el("td", "st", r._jenis === "sig" ? "⚡ sinyal" : "👁 watchlist");
       if (r._jenis !== "sig") td.style.color = "var(--fg-2)";
@@ -13011,6 +13010,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* tabel riwayat semua aksi admin — ambil/koreksi/hapus/password, terbaru dulu,
      waktu ditampilkan WIB. Sumbernya log di cloud (PLOG), bukan backtest. */
   function plogRender() {
+    /* Stage 1 (R1): #kor-bx (> Riwayat koreksi admin) disabled on > Signals / dashboard view */
+    var existingKor = document.getElementById("kor-bx");
+    if (existingKor && existingKor.parentNode) existingKor.parentNode.removeChild(existingKor);
+    return;
     /* 11 Okt — DIPINDAH ke bawah section Signals (permintaan user).
        Ada kolom BARU "admin" (Qkuk/Gerry) & baris bisa diklik → popup
        alasan detail (checklist teknik + inducement + gambar yang diambil). */
@@ -13424,7 +13427,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
        1 Nov — #bigcaps (Big caps top 50) tepat di bawah #signals: section
        baru WAJIB dicantumkan di sini, kalau tidak ia tertinggal di ATAS wrap. */
     var ids  = ["dir", "mctx", "bubbles", "bot", "signals", "bigcaps",
-                "bot-analitik", "analisa", "watch", "kor-bx", "kamu", "charts",
+                "bot-analitik", "analisa", "watch", "kamu", "charts",
                 "leaderboard", "whatif", "akurasi", "strip", "footer"];
     var host = document.querySelector(".wrap") || document.body;
     ids.forEach(function (id) {
