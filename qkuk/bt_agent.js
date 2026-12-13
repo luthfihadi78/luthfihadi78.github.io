@@ -46,6 +46,18 @@
     klineReqSeq: 0
   };
 
+  function isQkukAdminSession() {
+    try {
+      if (typeof sessionStorage === "undefined" || !sessionStorage) return true; // non-browser unit-test VM
+      var aOk = sessionStorage.getItem("qkuk_admin_ok");
+      var who = sessionStorage.getItem("qkuk_admin_who");
+      var cOk = sessionStorage.getItem("qkuk_creator_ok");
+      return aOk === "1" && (who === "Qkuk" || cOk === "1");
+    } catch (_e) {
+      return false;
+    }
+  }
+
   function num(v) {
     if (v === null || v === undefined || v === "") return null;
     var f = parseFloat(v);
@@ -474,7 +486,7 @@
     var span = Math.max(entry * 0.015, hiRef - loRef);
     var base = entry;
     var target = livePrice || entry;
-    var n = 42;
+    var n = 56;
     var bars = [];
     var now = Date.now();
     var stepMs = 1800000;
@@ -522,7 +534,7 @@
 
     var qSym = encodeURIComponent(String(sym || "").toUpperCase());
     var qTf = encodeURIComponent(String(tf || "1h").toLowerCase());
-    fetch("https://fapi.binance.com/fapi/v1/klines?symbol=" + qSym + "&interval=" + qTf + "&limit=60", { cache: "no-store" })
+    fetch("https://fapi.binance.com/fapi/v1/klines?symbol=" + qSym + "&interval=" + qTf + "&limit=80", { cache: "no-store" })
       .then(function (res) { return res.ok ? res.json() : Promise.reject(res.status); })
       .then(function (raw) {
         var bars = parseBars(raw);
@@ -531,7 +543,7 @@
         cb(bars, "Binance FAPI");
       })
       .catch(function () {
-        fetch("https://api.binance.com/api/v3/klines?symbol=" + qSym + "&interval=" + qTf + "&limit=60", { cache: "no-store" })
+        fetch("https://api.binance.com/api/v3/klines?symbol=" + qSym + "&interval=" + qTf + "&limit=80", { cache: "no-store" })
           .then(function (res2) { return res2.ok ? res2.json() : Promise.reject(res2.status); })
           .then(function (raw2) {
             var bars2 = parseBars(raw2);
@@ -659,7 +671,7 @@
   function renderSignalChart(svg, bars, r, verdict, srcLabel) {
     if (!svg) return;
     svg.innerHTML = "";
-    var W = 760, H = 420, P = { t: 28, r: 96, b: 30, l: 68 };
+    var W = 1200, H = 580, P = { t: 30, r: 108, b: 34, l: 74 };
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.setAttribute("preserveAspectRatio", "none");
 
@@ -707,7 +719,7 @@
     var plotW = W - P.l - P.r;
     var plotH = H - P.t - P.b;
     var step = plotW / bars.length;
-    var barW = Math.max(3.5, Math.min(11, step * 0.56));
+    var barW = Math.max(4.5, Math.min(15, step * 0.60));
     var X = function (i) { return P.l + step * (i + 0.5); };
     var Y = function (v) { return P.t + (1 - (v - lo) / (hi - lo)) * plotH; };
 
@@ -1082,7 +1094,7 @@
     verdictBox.appendChild(vSub);
     card.appendChild(verdictBox);
 
-    // Main Inspector Split: Left = Live Candle Chart, Right = 5 Telemetry Cards
+    // Main Inspector Vertical Layout: Full-Width Large Live Candle Chart on Top, Telemetry Cards Stacked Below
     var split = el("div", "bta-insp-split");
 
     // Chart Panel
@@ -1412,6 +1424,18 @@
         ch.appendChild(el("span", null, st[1]));
         statsRow.appendChild(ch);
       });
+
+      var livePassEl = document.getElementById("bta-live-pass-val");
+      var livePassSubEl = document.getElementById("bta-live-pass-sub");
+      if (livePassEl) {
+        var totEval = nPass + nFail;
+        var passRate = totEval > 0 ? (100 * nPass / totEval) : null;
+        livePassEl.textContent = passRate != null ? passRate.toFixed(1) + "%" : "—";
+        livePassEl.className = "bta-tune-val " + (passRate != null && passRate >= 50 ? "pos" : passRate != null ? "neg" : "");
+        if (livePassSubEl) {
+          livePassSubEl.textContent = nPass + " PASS / " + nFail + " FAIL · " + (STATE.lastPriceFetchMs ? "Binance Live" : "Snapshot");
+        }
+      }
 
       var selected = null;
       if (STATE.selectedKey) {
@@ -2101,10 +2125,208 @@
     host.appendChild(sec);
   }
 
+  function renderLiveTuningHero(host, data, ba, onPickEngine) {
+    var sec = el("div", "bta-sec bta-tuning-hero");
+    sec.id = "bta-sec-tuning-live";
+
+    var tl = (ba && ba.tuning_live) || {};
+    var dr = (ba && ba.daily_review) || {};
+    var sj = dr.sinyal_jendela || {};
+    var bj = tl.bot || dr.bot_jendela || {};
+    var longT = tl.long_tuned || {};
+    var shortT = tl.short_tuned || {};
+
+    var rawWr = num(tl.raw_wr != null ? tl.raw_wr : sj.wr);
+    var tunedWr = num(tl.tuned_wr != null ? tl.tuned_wr : rawWr);
+    var tunedNetR = num(tl.tuned_net_r != null ? tl.tuned_net_r : sj.net_r);
+    var rawNetR = num(tl.raw_net_r != null ? tl.raw_net_r : sj.net_r);
+    var prevWr = num(tl.prev_tuned_wr);
+    var dPrev = num(tl.delta_wr_vs_prev);
+    var dRaw = num(tl.delta_wr_vs_raw != null ? tl.delta_wr_vs_raw : (tunedWr != null && rawWr != null ? tunedWr - rawWr : null));
+    var isRising = Boolean(tl.is_rising || (dPrev != null && dPrev > 0) || (dRaw != null && dRaw >= 1.0));
+    var cumEvalN = num(tl.cum_eval_n != null ? tl.cum_eval_n : tl.raw_n || sj.n) || 0;
+    var daysTracked = num(tl.days_tracked) || ((ba && Array.isArray(ba.daily_reports_history)) ? ba.daily_reports_history.length : 0);
+
+    // Header Row: Winrate Tuning + Pulsing LIVE badge + Fire Logo when WR rises
+    var head = el("div", "bta-tune-head");
+    var titleGroup = el("div", "bta-tune-title-grp");
+    var h2 = el("h2", "bta-tune-h2");
+    h2.textContent = "Winrate Tuning";
+    titleGroup.appendChild(h2);
+
+    var livePill = el("span", "bta-live-pill");
+    livePill.appendChild(el("i", "bta-live-dot"));
+    livePill.appendChild(document.createTextNode("LIVE"));
+    titleGroup.appendChild(livePill);
+
+    if (isRising) {
+      var fireBadge = el("span", "bta-fire-badge on");
+      var flameSvg = mk("svg", { viewBox: "0 0 24 24", width: 14, height: 14, "aria-hidden": "true", "class": "bta-fire-svg" });
+      flameSvg.appendChild(mk("path", {
+        d: "M12 2c.6 3.2-1.8 5.2-1.8 7.8 0 1.4 1 2.4 2.3 2.4 1.6 0 2.5-1.5 2.1-3.3 2.7 1.8 4.4 4.7 4.4 7.6 0 3.7-3.1 6.5-7 6.5s-7-2.8-7-6.5c0-3.3 2.1-6.7 7-14.5z",
+        fill: "currentColor"
+      }));
+      fireBadge.appendChild(flameSvg);
+      var riseParts = [];
+      if (dPrev != null && prevWr != null) riseParts.push(sgn(dPrev, 1) + "% vs kemarin");
+      if (dRaw != null) riseParts.push(sgn(dRaw, 1) + "% vs raw");
+      fireBadge.appendChild(document.createTextNode("🔥 WINRATE NAIK" + (riseParts.length ? " (" + riseParts.join(" · ") + ")" : "")));
+      fireBadge.title = "Akurasi tuning bertambah — sistem menemukan komposisi & filter lebih akurat";
+      titleGroup.appendChild(fireBadge);
+    } else {
+      var steadyBadge = el("span", "bta-fire-badge steady", "● STABIL · PANTAU");
+      titleGroup.appendChild(steadyBadge);
+    }
+    head.appendChild(titleGroup);
+
+    var metaTxt = el("span", "hint",
+      (tl.tanggal ? "evaluasi " + tl.tanggal : "live tuning")
+      + " · akumulasi " + cumEvalN + " sinyal+WL (" + daysTracked + " hari)");
+    head.appendChild(metaTxt);
+    sec.appendChild(head);
+
+    // Hero KPI Grid
+    var grid = el("div", "bta-tune-grid");
+    function addCard(label, valTxt, cls, subTxt, valId, subId) {
+      var c = el("div", "bta-tune-card " + (cls || ""));
+      c.appendChild(el("span", "bta-tune-lbl", label));
+      var vEl = el("b", "bta-tune-val " + (cls || ""), valTxt);
+      if (valId) vEl.id = valId;
+      c.appendChild(vEl);
+      var sEl = el("span", "bta-tune-sub", subTxt);
+      if (subId) sEl.id = subId;
+      c.appendChild(sEl);
+      grid.appendChild(c);
+    }
+
+    var tuneCls = tunedWr != null && (dRaw == null || dRaw >= 0) ? "pos" : "warn";
+    var tuneSub = "Raw " + fmtFixed(rawWr, 1, "%")
+      + (dRaw != null ? " (" + sgn(dRaw, 1) + "pp)" : "")
+      + (prevWr != null ? " · Kmrin " + fmtFixed(prevWr, 1, "%") : "")
+      + " · " + (tunedNetR != null ? sgn(tunedNetR, 2) + "R" : fmtFixed(rawNetR, 2, "R"))
+      + " (n" + (tl.tuned_n != null ? tl.tuned_n : (sj.n || 0)) + ")";
+    addCard("Winrate Tuning LIVE", (isRising ? "🔥 " : "") + fmtFixed(tunedWr, 1, "%"), tuneCls, tuneSub);
+
+    // Live table pass% initialized from snapshot and immediately refreshed on live prices
+    var initRows = collectRows(data);
+    var initPass = 0, initFail = 0;
+    initRows.forEach(function (r) {
+      var v = evaluateVerdict(r, getLivePriceInfo(r.sym, r));
+      if (v.pass === true) initPass++;
+      else if (v.pass === false) initFail++;
+    });
+    var initTot = initPass + initFail;
+    var initPassPct = initTot > 0 ? (100 * initPass / initTot) : null;
+    addCard(
+      "Live Signals PASS%",
+      initPassPct != null ? initPassPct.toFixed(1) + "%" : "—",
+      initPassPct != null && initPassPct >= 50 ? "pos" : initPassPct != null ? "neg" : "",
+      initPass + " PASS / " + initFail + " FAIL · " + (STATE.lastPriceFetchMs ? "Binance Live" : "Snapshot"),
+      "bta-live-pass-val",
+      "bta-live-pass-sub"
+    );
+
+    addCard(
+      "Long Tuned (SIG+WL)",
+      fmtFixed(longT.wr, 1, "%"),
+      num(longT.net_r) > 0 ? "pos" : num(longT.net_r) < 0 ? "neg" : "",
+      "Net " + sgn(longT.net_r, 2) + "R · avg " + sgn(longT.avg_r, 3) + "R · n" + (longT.n || 0)
+    );
+    addCard(
+      "Short Tuned (SIG+WL)",
+      fmtFixed(shortT.wr, 1, "%"),
+      num(shortT.net_r) > 0 ? "pos" : num(shortT.net_r) < 0 ? "neg" : "",
+      "Net " + sgn(shortT.net_r, 2) + "R · avg " + sgn(shortT.avg_r, 3) + "R · n" + (shortT.n || 0)
+    );
+    addCard(
+      "Bot Live 14D & Data",
+      fmtFixed(bj.wr, 1, "%") + " · " + cumEvalN + " eval",
+      num(bj.net_r) >= 0 ? "pos" : "neg",
+      "Bot " + sgn(bj.net_r, 2) + "R (n" + (bj.n || 0) + ") · " + daysTracked + " hari"
+    );
+    sec.appendChild(grid);
+
+    // Daily Tuning Progression Strip
+    var hist = Array.isArray(tl.history) ? tl.history.slice(-10) : [];
+    if (hist.length) {
+      var trend = el("div", "bta-tune-trend");
+      trend.appendChild(el("span", "bta-tune-tlbl", "Tren Harian:"));
+      hist.forEach(function (h) {
+        var chip = el("span", "bta-trend-chip" + (h.is_rising ? " rising" : ""));
+        chip.textContent = String(h.tanggal || "").slice(5, 10)
+          + " · " + fmtFixed(h.tuned_wr, 1, "%")
+          + (h.is_rising ? " 🔥" : "");
+        chip.title = (h.tanggal || "")
+          + " | Tuned WR " + fmtFixed(h.tuned_wr, 1, "%")
+          + " vs Raw " + fmtFixed(h.raw_wr, 1, "%")
+          + " | Cum Eval " + (h.cum_eval_n || h.n || 0);
+        trend.appendChild(chip);
+      });
+      sec.appendChild(trend);
+    }
+
+    // Best Live Compositions: LONG vs SHORT across ALL engines (Signal & Watchlist)
+    var longCombos = Array.isArray(tl.top_long_combos) ? tl.top_long_combos : [];
+    var shortCombos = Array.isArray(tl.top_short_combos) ? tl.top_short_combos : [];
+    if (longCombos.length || shortCombos.length) {
+      var cGrid = el("div", "bta-tune-combos");
+      function buildSideBox(titleTxt, sideCls, items) {
+        var box = el("div", "op-card bta-combo-box " + sideCls);
+        var oh = el("div", "op-h");
+        oh.appendChild(el("span", null, titleTxt));
+        oh.appendChild(el("b", null, items.length + " komposisi"));
+        box.appendChild(oh);
+        if (!items.length) {
+          box.appendChild(el("div", "empty", "Belum cukup sampel komposisi (min n=3)."));
+          return box;
+        }
+        var tw = el("div", "tw bta-combo-tw");
+        var tbl = el("table", "bta-mini-tbl");
+        tbl.innerHTML = "<thead><tr><th>Engine · Komposisi (SIG/WL · Indikator · Queue)</th><th>N</th><th>WR%</th><th>Avg R</th><th>Net R</th><th>Aksi</th></tr></thead>";
+        var tb = el("tbody");
+        items.slice(0, 6).forEach(function (c) {
+          var tr = el("tr");
+          var tdName = el("td", "sym bta-combo-name", c.komposisi || (c.kanal + " · " + c.dir));
+          if (c.kanal && onPickEngine) {
+            tdName.style.cursor = "pointer";
+            tdName.title = "Klik untuk filter tabel ke engine " + c.kanal;
+            tdName.addEventListener("click", function () { onPickEngine(c.kanal); });
+          }
+          tr.appendChild(tdName);
+          tr.appendChild(el("td", "n", String(c.n || 0)));
+          tr.appendChild(el("td", "n", fmtFixed(c.wr, 1, "%")));
+          var tdAvg = el("td", "n", sgn(c.avg_r, 3) + "R");
+          tdAvg.style.color = num(c.avg_r) >= 0 ? "var(--up)" : "var(--dn)";
+          tr.appendChild(tdAvg);
+          var tdNet = el("td", "n", sgn(c.net_r, 2) + "R");
+          tdNet.style.color = num(c.net_r) >= 0 ? "var(--up)" : "var(--dn)";
+          tr.appendChild(tdNet);
+          var tdAk = el("td");
+          tdAk.appendChild(el("span", "bta-aksi-chip " + String(c.aksi || "").toLowerCase(), c.aksi || "—"));
+          tr.appendChild(tdAk);
+          tb.appendChild(tr);
+        });
+        tbl.appendChild(tb);
+        tw.appendChild(tbl);
+        box.appendChild(tw);
+        return box;
+      }
+      cGrid.appendChild(buildSideBox("▲ LONG — Komposisi Terbaik LIVE (SIG & WL)", "long", longCombos));
+      cGrid.appendChild(buildSideBox("▼ SHORT — Komposisi Terbaik LIVE (SIG & WL)", "short", shortCombos));
+      sec.appendChild(cGrid);
+    }
+
+    host.appendChild(sec);
+  }
+
   /* ── Top-level Mount ── */
   function mount(data) {
     var host = document.getElementById("bt-agent");
     if (!host) return;
+    if (!isQkukAdminSession()) {
+      host.innerHTML = "";
+      return;
+    }
     STATE.host = host;
     STATE.data = data || STATE.data;
     var D = STATE.data || {};
@@ -2118,16 +2340,17 @@
     // Header
     var topHead = el("div", "sec-h");
     var h2 = el("h2");
-    h2.innerHTML = '<i>&gt;</i> Backtest / Tuning Agent <span class="mode-badge live">R4 · 12 ENGINES</span>';
+    h2.innerHTML = '<i>&gt;</i> Backtest / Tuning Agent <span class="mode-badge live">R4 · ADMIN QKUK · 12 ENGINES</span>';
     topHead.appendChild(h2);
     topHead.appendChild(el("span", "hint",
-      "analisis PASS/FAIL live vs entry · inspector candlestick + overlay · evaluasi harian · CLI backtest log"
+      "winrate tuning live · PASS/FAIL live vs entry · inspector candlestick + overlay · evaluasi harian · CLI backtest log"
       + (ba.dibuat_wib ? " · update " + ba.dibuat_wib + " WIB" : "")));
     shell.appendChild(topHead);
 
     // Jump links
     var jump = el("div", "bot-jump bta-jump");
     [
+      ["#bta-sec-tuning-live", "winrate tuning live"],
       ["#bta-sec-signals", "signals & inspector"],
       ["#bta-sec-engines", "engine & watchlist"],
       ["#bta-sec-daily", "daily review"],
@@ -2145,6 +2368,11 @@
       jump.appendChild(a);
     });
     shell.appendChild(jump);
+
+    var deferredPickKanal = null;
+    renderLiveTuningHero(shell, D, ba, function (kanal) {
+      if (deferredPickKanal) deferredPickKanal(kanal);
+    });
 
     // KPI Summary Strip
     var kpiBar = el("div", "bta-kpi-bar");
@@ -2171,6 +2399,9 @@
     shell.appendChild(kpiBar);
 
     var sigCtrl = renderSignalsSection(shell, D, ba);
+    deferredPickKanal = function (kanal) {
+      if (sigCtrl && sigCtrl.filterByKanal) sigCtrl.filterByKanal(kanal);
+    };
     renderEngineMetrics(shell, ba, function (kanal) {
       if (sigCtrl && sigCtrl.filterByKanal) sigCtrl.filterByKanal(kanal);
     });

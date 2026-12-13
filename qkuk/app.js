@@ -10292,7 +10292,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (first || !bbBodies.length || _bsig !== bbSig) bubbleDraw();
     });
     _safe(rerenderTables);
-    if (_MODE_CUR === "bt_agent") {
+    if (_MODE_CUR === "bt_agent" && isBtAgentTabAllowed()) {
       _safe(function () { if (window.QKUK_BT_AGENT && window.QKUK_BT_AGENT.mount) window.QKUK_BT_AGENT.mount(DATA); });
     }
   }
@@ -10355,7 +10355,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* 4 Des 2026 — TIGA TAB: "dashboard" | "bot & agent" | "riwayat" (data-mode="pnl").
      Sliding indicator + hash #bot / #riwayat + render ulang chart SVG saat tab riwayat dibuka. */
   var MODE_KEY = "qkuk_tab";
-  var _MODE_VALID = { dash: 1, bot: 1, pnl: 1, bt_agent: 1 };
+  var _MODE_VALID = { dash: 1, bot: 1, pnl: 1 };
   function isCreatorTabAllowed() {
     try {
       var aOk = (typeof SS !== "undefined" && SS) ? SS.get("qkuk_admin_ok") : sessionStorage.getItem("qkuk_admin_ok");
@@ -10363,9 +10363,23 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       return aOk === "1" && cOk === "1";
     } catch (e) { return false; }
   }
+  function isBtAgentTabAllowed() {
+    try {
+      var aOk = (typeof SS !== "undefined" && SS) ? SS.get("qkuk_admin_ok") : sessionStorage.getItem("qkuk_admin_ok");
+      var who = (typeof SS !== "undefined" && SS) ? SS.get("qkuk_admin_who") : sessionStorage.getItem("qkuk_admin_who");
+      var cOk = (typeof SS !== "undefined" && SS) ? SS.get("qkuk_creator_ok") : sessionStorage.getItem("qkuk_creator_ok");
+      return aOk === "1" && (who === "Qkuk" || cOk === "1");
+    } catch (e) { return false; }
+  }
   function syncCreatorTab() {
     var b = $("#mt-creator-btn");
     if (b) b.hidden = !isCreatorTabAllowed();
+    var btBtn = $("#mt-bt-agent-btn");
+    if (btBtn) btBtn.hidden = !isBtAgentTabAllowed();
+    if (_MODE_CUR === "bt_agent" && !isBtAgentTabAllowed()) {
+      _MODE_CUR = "dash";
+      modeTerapkan("dash");
+    }
     requestAnimationFrame(_modeIndUpdate);
   }
   function syncCreatorBearer(akun, pass) {
@@ -10405,6 +10419,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function modeTerapkan(m) {
     if (m === "creator") {
       if (!isCreatorTabAllowed()) m = "dash";
+    } else if (m === "bt_agent") {
+      if (!isBtAgentTabAllowed()) m = "dash";
     } else if (!_MODE_VALID[m]) {
       m = "dash";
     }
@@ -10466,7 +10482,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function _modeFromHash() {
     var h = String(location.hash || "").toLowerCase();
     if (h === "#creator" && isCreatorTabAllowed()) return "creator";
-    if (h === "#bt-agent" || h === "#backtest-agent" || h === "#tuning" || h.indexOf("#bt-agent-") === 0) return "bt_agent";
+    if ((h === "#bt-agent" || h === "#backtest-agent" || h === "#tuning" || h.indexOf("#bt-agent-") === 0) && isBtAgentTabAllowed()) return "bt_agent";
     if (h === "#riwayat" || h === "#pnl" || h.indexOf("#pnl-") === 0
         || h === "#bot-kalender" || h === "#bot-riwayat" || h === "#bot-eqv"
         || h === "#bot-eq" || h === "#bot-eqr" || h === "#bot-risiko") return "pnl";
@@ -13286,7 +13302,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
   function gateLogout() {
     try {
-      SS.del("qkuk_admin_ok"); SS.del("qkuk_user_ok"); SS.del("qkuk_creator_ok");
+      SS.del("qkuk_admin_ok"); SS.del("qkuk_admin_who"); SS.del("qkuk_user_ok"); SS.del("qkuk_creator_ok");
       sessionStorage.removeItem("qkuk_creator_bearer");
       sessionStorage.removeItem("qkuk_creator_api");
     } catch (e) {}

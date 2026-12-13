@@ -3815,19 +3815,19 @@ body.mode-bt-agent #bt-agent>.sec-h h2{font-size:13.5px}
 .bta-vtxt.fail-opp{color:var(--dn)}
 .bta-verdict-sub{font-size:11px;color:var(--fg-2);font-variant-numeric:tabular-nums}
 
-.bta-insp-split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.85fr);gap:14px;align-items:start}
-@media(max-width:980px){.bta-insp-split{grid-template-columns:minmax(0,1fr)}}
+.bta-insp-split{display:flex;flex-direction:column;gap:14px;align-items:stretch}
 
 .bta-chart-panel{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;
-  border:1px solid var(--line);background:var(--bg);min-width:0}
+  border:1px solid var(--line);background:var(--bg);min-width:0;width:100%}
 .bta-chart-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
 .bta-tf-sw,.bta-ov-sw{display:flex;flex-wrap:wrap;gap:4px}
 .bta-tf-btn,.bta-ov-btn{appearance:none;border:1px solid var(--line-2);background:var(--s1);color:var(--fg-3);
   font-family:var(--mono);font-size:10px;padding:3px 7px;border-radius:4px;cursor:pointer}
 .bta-tf-btn.on{border-color:var(--ac);color:var(--ac);background:var(--ac-w);font-weight:600}
 .bta-ov-btn.on{border-color:rgba(216,200,154,.45);color:var(--gold);background:var(--gold-w)}
-.bta-eq-box{position:relative;width:100%;min-width:0}
-svg.ch.bta-candle-svg{height:400px;--c-up:#2EE8A2;--c-dn:#FF5F6D}
+.bta-eq-box{position:relative;width:100%;min-width:0;overflow:hidden}
+svg.ch.bta-candle-svg{height:580px;width:100%;overflow:hidden;--c-up:#2EE8A2;--c-dn:#FF5F6D}
+@media(max-width:720px){svg.ch.bta-candle-svg{height:440px}}
 svg.ch.bta-candle-svg .eq-up{stroke:var(--up);fill:var(--up)}
 svg.ch.bta-candle-svg .eq-dn{stroke:var(--dn);fill:var(--dn)}
 svg.ch.bta-candle-svg rect.eq-body.eq-up{fill:var(--c-up)}
@@ -3867,7 +3867,7 @@ svg.ch.bta-candle-svg circle.eq-live{animation:eq-beat 2.6s ease-in-out infinite
 .bta-leg-item{display:inline-flex;align-items:center;gap:4px}
 .bta-leg-item i{width:8px;height:8px;border-radius:2px;display:inline-block}
 
-.bta-insp-stack{display:flex;flex-direction:column;gap:10px;min-width:0}
+.bta-insp-stack{display:flex;flex-direction:column;gap:12px;min-width:0;width:100%}
 .bta-tel-card{padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--s2);
   display:flex;flex-direction:column;gap:7px}
 .bta-tel-h{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-3);
@@ -3973,3 +3973,45 @@ svg.ch.bta-candle-svg circle.eq-live{animation:eq-beat 2.6s ease-in-out infinite
 /* Engine AMD Badge */
 .bta-amd-badge{font-size:10px;font-weight:700;letter-spacing:.08em;padding:3px 9px;border-radius:999px;
   border:1px solid rgba(216,200,154,.45);background:var(--gold-w);color:var(--gold)}
+
+/* Top LIVE Winrate Tuning Hero + Fire Logo */
+.bta-tuning-hero{padding:14px 16px;border:1px solid var(--line-2);border-top:2px solid var(--up);
+  border-radius:12px;background:var(--s1);gap:12px}
+.bta-tune-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.bta-tune-title-grp{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bta-tune-h2{margin:0;font-size:15px;font-weight:700;color:var(--fg);letter-spacing:-.01em}
+.bta-live-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;
+  font-size:9.5px;font-weight:700;letter-spacing:.1em;color:var(--up);
+  background:var(--up-w);border:1px solid rgba(110,231,183,.45)}
+.bta-live-dot{width:6px;height:6px;border-radius:50%;background:var(--up);display:inline-block;
+  animation:eq-beat 2.2s ease-in-out infinite}
+.bta-fire-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;
+  font-size:10px;font-weight:700;letter-spacing:.04em}
+.bta-fire-badge.on{color:#FDBA74;background:rgba(249,115,22,.16);border:1px solid rgba(251,146,60,.55)}
+.bta-fire-badge.steady{color:var(--fg-3);background:var(--s2);border:1px solid var(--line-2)}
+.bta-fire-svg{color:#FB923C;flex:0 0 auto}
+.bta-tune-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media(max-width:1100px){.bta-tune-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.bta-tune-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bta-tune-card{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:9px;
+  border:1px solid var(--line);background:var(--s2);min-width:0}
+.bta-tune-card.pos{border-color:rgba(110,231,183,.32)}
+.bta-tune-card.neg{border-color:rgba(232,135,124,.32)}
+.bta-tune-lbl{font-size:9.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--fg-3)}
+.bta-tune-val{font-size:16px;font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bta-tune-val.pos{color:var(--up)} .bta-tune-val.neg{color:var(--dn)} .bta-tune-val.warn{color:var(--gold)}
+.bta-tune-sub{font-size:10px;color:var(--fg-2);line-height:1.35;overflow-wrap:anywhere}
+.bta-tune-trend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 9px;
+  border-radius:8px;background:var(--s2);border:1px solid var(--line)}
+.bta-tune-tlbl{font-size:10px;font-weight:700;color:var(--fg-3);margin-right:2px}
+.bta-trend-chip{font-size:10px;padding:2px 7px;border-radius:5px;border:1px solid var(--line-2);
+  background:var(--s1);color:var(--fg-2);font-variant-numeric:tabular-nums}
+.bta-trend-chip.rising{color:#FDBA74;border-color:rgba(251,146,60,.45);background:rgba(249,115,22,.10)}
+.bta-tune-combos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bta-tune-combos>*{min-width:0;max-width:100%}
+@media(max-width:860px){.bta-tune-combos{grid-template-columns:minmax(0,1fr)}}
+.bta-combo-box.long .op-h span{color:var(--up)}
+.bta-combo-box.short .op-h span{color:var(--dn)}
+.bta-combo-tw{max-height:240px}
+.bta-combo-name{max-width:260px;white-space:normal;line-height:1.35;font-size:10.5px}
