@@ -243,6 +243,10 @@
     pulses: [],
     ripples: [],
     fxSparks: [],
+    execSeq: null,
+    pendingExec: null,
+    seenOpenKeys: null,
+    lastExecPreviewT: -99,
     coinHitboxes: [],
     dust: [],
     sparks: [],
@@ -421,6 +425,21 @@
     st.openCount = open.length;
     st.queueCount = queue.length;
     st.pumpWatch = B.pump_watch || { items: [], market_buruk: {} };
+
+    /* Hanya picu animasi 4-ketukan eksekusi saat posisi BARU benar-benar terbuka (bukan Hold/Idle/load awal) */
+    var nextOpenMap = {};
+    var firstInit = S.seenOpenKeys === null;
+    open.forEach(function (p) {
+      var osym = String(p.sym || "").toUpperCase().replace("USDT", "");
+      if (!osym) return;
+      var odir = String(p.dir || "").toLowerCase();
+      var okey = osym + "|" + odir + "|" + String(p.dibuka || p.waktu || "");
+      nextOpenMap[okey] = 1;
+      if (!firstInit && !S.seenOpenKeys[okey]) {
+        triggerExecSequence(osym, odir);
+      }
+    });
+    S.seenOpenKeys = nextOpenMap;
 
     /* Agent status & Debate extraction */
     var aSt = {}, aDet = {};
@@ -904,6 +923,342 @@
     }
   }
 
+  function triggerExecSequence(sym, dir) {
+    var cleanSym = String(sym || "").toUpperCase().replace("USDT", "") || "ETH";
+    var dStr = String(dir || "").toLowerCase();
+    var isShort = dStr === "short";
+    S.pendingExec = {
+      sym: cleanSym,
+      dir: dStr,
+      col: isShort ? C.red : C.up,
+      glow: isShort ? "#FCA5A5" : "#6EE7B7",
+      rgba: isShort ? "rgba(240,125,114," : "rgba(45,212,167,",
+      dirTxt: dStr ? dStr.toUpperCase() : "EXEC"
+    };
+  }
+
+  function activatePendingExec() {
+    if (!S.pendingExec) return;
+    var pe = S.pendingExec;
+    S.pendingExec = null;
+    S.execSeq = {
+      sym: pe.sym,
+      dir: pe.dir,
+      col: pe.col,
+      glow: pe.glow,
+      rgba: pe.rgba,
+      dirTxt: pe.dirTxt,
+      life: 0,
+      maxLife: 2.35
+    };
+  }
+
+  function drawExecSequence(ctx, coords, cx, cy, w, h, dt) {
+    var seq = S.execSeq;
+    if (!seq) return;
+    if (!S.paused) seq.life += dt;
+    if (seq.life >= seq.maxLife) {
+      S.execSeq = null;
+      return;
+    }
+
+    var trader = coords.trader || coords.sun;
+    var broker = coords.broker || trader;
+    var posisi = coords.posisi_ai || broker;
+    if (!broker || !trader) return;
+
+    var l = seq.life;
+
+    /* Beat 1 (0.00-0.42s): Sniper Lock-On Reticle at BROKER + ENTRY AI Reactor Charge */
+    if (l <= 0.42) {
+      var u1 = clamp(l / 0.36, 0, 1);
+      var e1 = 1 - Math.pow(1 - u1, 3);
+      var a1 = l < 0.06 ? (l / 0.06) : (l > 0.34 ? Math.max(0, (0.42 - l) / 0.08) : 1);
+      var retR = lerp(36, 18, e1);
+      var chR = lerp(34, 12, e1);
+
+      ctx.save();
+      ctx.globalAlpha = a1;
+      ctx.translate(broker.x, broker.y);
+      ctx.rotate(e1 * 0.42);
+      ctx.strokeStyle = seq.col;
+      ctx.lineWidth = 1.6;
+      var arm = 6;
+      for (var c = 0; c < 4; c++) {
+        ctx.save();
+        ctx.rotate((c * Math.PI) / 2);
+        ctx.beginPath();
+        ctx.moveTo(retR - arm, -retR);
+        ctx.lineTo(retR, -retR);
+        ctx.lineTo(retR, -retR + arm);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(retR + 2, 0);
+        ctx.lineTo(retR - 4, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = a1 * 0.9;
+      ctx.beginPath();
+      ctx.arc(trader.x, trader.y, chR, 0, Math.PI * 2);
+      ctx.strokeStyle = seq.glow;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(trader.x, trader.y, 3 + e1 * 4, 0, Math.PI * 2);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* Beat 2 (0.32-1.10s): Razor Railgun Beam + Twin Warp Portal + Single Sonar Ring */
+    if (l >= 0.32 && l <= 1.10) {
+      /* Razor beam (0.32-0.88s) */
+      if (l <= 0.88) {
+        var u2 = clamp((l - 0.32) / 0.56, 0, 1);
+        var headF = clamp(u2 / 0.34, 0, 1);
+        var tailF = u2 > 0.52 ? clamp((u2 - 0.52) / 0.48, 0, 1) : 0;
+        var bx0 = lerp(trader.x, broker.x, tailF);
+        var by0 = lerp(trader.y, broker.y, tailF);
+        var bx1 = lerp(trader.x, broker.x, headF);
+        var by1 = lerp(trader.y, broker.y, headF);
+        var aBeam = u2 < 0.15 ? (u2 / 0.15) : (u2 > 0.72 ? Math.max(0, (1 - u2) / 0.28) : 1);
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = aBeam;
+        ctx.lineCap = "round";
+
+        ctx.beginPath();
+        ctx.moveTo(bx0, by0);
+        ctx.lineTo(bx1, by1);
+        ctx.strokeStyle = seq.rgba + "0.45)";
+        ctx.lineWidth = 6.0;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(bx0, by0);
+        ctx.lineTo(bx1, by1);
+        ctx.strokeStyle = seq.col;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(bx0, by0);
+        ctx.lineTo(bx1, by1);
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      /* Counter-rotating Twin Warp Portal + Coin Capsule Jump (0.36-0.95s) */
+      if (l >= 0.36 && l <= 0.95) {
+        var up = clamp((l - 0.36) / 0.59, 0, 1);
+        var openScale = Math.sin(up * Math.PI);
+        var rOut = Math.max(2, 22 * openScale);
+        var rIn = Math.max(1.5, 14.5 * openScale);
+
+        ctx.save();
+        ctx.globalAlpha = clamp(openScale * 1.25, 0, 1);
+        ctx.translate(broker.x, broker.y);
+
+        ctx.save();
+        ctx.rotate(up * Math.PI * 2.2);
+        ctx.strokeStyle = seq.glow;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, rOut, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.rotate(-up * Math.PI * 2.8);
+        ctx.strokeStyle = seq.col;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, rIn, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.restore();
+
+        /* Curved Coin Capsule Shot ENTRY AI -> BROKER (0.38-0.86s) */
+        if (l >= 0.38 && l <= 0.86) {
+          var uc = clamp((l - 0.38) / 0.48, 0, 1);
+          var ec = 1 - Math.pow(1 - uc, 2.2);
+          var midX = (trader.x + broker.x) * 0.5;
+          var midY = Math.min(trader.y, broker.y) - 24;
+          var cxP = (1 - ec) * (1 - ec) * trader.x + 2 * (1 - ec) * ec * midX + ec * ec * broker.x;
+          var cyP = (1 - ec) * (1 - ec) * trader.y + 2 * (1 - ec) * ec * midY + ec * ec * broker.y;
+          ctx.save();
+          ctx.globalAlpha = uc < 0.82 ? 0.95 : Math.max(0, (1 - uc) / 0.18);
+          drawPill(ctx, cxP, cyP, "$" + seq.sym, {
+            align: "center", h: 17, padX: 7, font: "700 9px " + FONT_MONO,
+            dot: seq.glow, bg: "rgba(5,12,10,0.95)", border: seq.col, color: "#FFFFFF"
+          });
+          ctx.restore();
+        }
+      }
+
+      /* Single Smooth Sonar Wave (0.40-1.10s) */
+      if (l >= 0.40 && l <= 1.10) {
+        var us = clamp((l - 0.40) / 0.70, 0, 1);
+        var srX = lerp(14, 60, 1 - Math.pow(1 - us, 2));
+        ctx.save();
+        ctx.globalAlpha = (1 - us) * 0.78;
+        ctx.beginPath();
+        ctx.ellipse(broker.x, broker.y, srX, srX * 0.72, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = seq.glow;
+        ctx.lineWidth = 1.8 * (1 - us * 0.45);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    /* Beat 3 (0.72-1.65s): Illuminated BROKER Orbit Circuit + Holographic Telemetry Stamp */
+    if (l >= 0.72 && l <= 1.65) {
+      var u3 = clamp((l - 0.72) / 0.93, 0, 1);
+      var a3 = u3 < 0.16 ? (u3 / 0.16) : (u3 > 0.76 ? Math.max(0, (1 - u3) / 0.24) : 1);
+
+      if (broker.rx && broker.ry) {
+        var sweepAng0 = (broker.ang || 0) + u3 * Math.PI * 1.45;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(broker.tilt || 0);
+
+        ctx.globalAlpha = 0.26 * a3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, broker.rx, broker.ry, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = seq.col;
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.88 * a3;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, broker.rx, broker.ry, 0, sweepAng0, sweepAng0 + 0.95);
+        ctx.strokeStyle = seq.glow;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      /* Holographic HUD Telemetry Stamp near BROKER */
+      var stampTxt = "▶ EXEC $" + seq.sym + " " + seq.dirTxt + " · FILLED";
+      ctx.font = "700 9.5px " + FONT_MONO;
+      var tw3 = ctx.measureText(stampTxt).width;
+      var boxW = Math.max(176, tw3 + 32);
+      var boxH = 26;
+      var bx3 = clamp(broker.x - boxW * 0.5, 16, w - boxW - 16);
+      var by3 = clamp(broker.y - (broker.r || 11) - 44, 56, h - 84);
+      var scanY = by3 + 2 + ((u3 * 2.2) % 1) * (boxH - 4);
+
+      ctx.save();
+      ctx.globalAlpha = a3;
+      rrect(ctx, bx3, by3, boxW, boxH, 4);
+      ctx.fillStyle = "rgba(5,12,10,0.92)";
+      ctx.fill();
+      ctx.strokeStyle = seq.rgba + "0.55)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      /* Corner bracket accents */
+      ctx.strokeStyle = seq.glow;
+      ctx.lineWidth = 1.5;
+      var tk = 5;
+      ctx.beginPath();
+      ctx.moveTo(bx3, by3 + tk); ctx.lineTo(bx3, by3); ctx.lineTo(bx3 + tk, by3);
+      ctx.moveTo(bx3 + boxW - tk, by3); ctx.lineTo(bx3 + boxW, by3); ctx.lineTo(bx3 + boxW, by3 + tk);
+      ctx.moveTo(bx3, by3 + boxH - tk); ctx.lineTo(bx3, by3 + boxH); ctx.lineTo(bx3 + tk, by3 + boxH);
+      ctx.moveTo(bx3 + boxW - tk, by3 + boxH); ctx.lineTo(bx3 + boxW, by3 + boxH); ctx.lineTo(bx3 + boxW, by3 + boxH - tk);
+      ctx.stroke();
+
+      /* Crisp scanline sweep */
+      ctx.beginPath();
+      ctx.moveTo(bx3 + 2, scanY);
+      ctx.lineTo(bx3 + boxW - 2, scanY);
+      ctx.strokeStyle = seq.rgba + "0.28)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      /* Status dot & monospace label */
+      ctx.beginPath();
+      ctx.arc(bx3 + 12, by3 + boxH * 0.5, 2.8, 0, Math.PI * 2);
+      ctx.fillStyle = seq.col;
+      ctx.fill();
+
+      ctx.fillStyle = "#F3FAF7";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = "700 9.5px " + FONT_MONO;
+      ctx.fillText(stampTxt, bx3 + 20, by3 + boxH * 0.5 + 0.5);
+      ctx.restore();
+    }
+
+    /* Beat 4 (1.25-2.30s): Hex Shield Formation at BROKER -> Glide to POSISI AI (SL/TP LOCKED) */
+    if (l >= 1.25 && l <= 2.30) {
+      var u4 = clamp((l - 1.25) / 1.05, 0, 1);
+      var a4 = u4 < 0.14 ? (u4 / 0.14) : (u4 > 0.78 ? Math.max(0, (1 - u4) / 0.22) : 1);
+      var tMove = clamp((l - 1.38) / 0.58, 0, 1);
+      var em = tMove < 0.5 ? (2 * tMove * tMove) : (1 - Math.pow(-2 * tMove + 2, 2) / 2);
+
+      var arcX = (broker.x + posisi.x) * 0.5;
+      var arcY = Math.min(broker.y, posisi.y) - 32;
+      var hx = (1 - em) * (1 - em) * broker.x + 2 * (1 - em) * em * arcX + em * em * posisi.x;
+      var hy = (1 - em) * (1 - em) * broker.y + 2 * (1 - em) * em * arcY + em * em * posisi.y;
+
+      ctx.save();
+      ctx.globalAlpha = a4;
+      if (tMove > 0 && tMove < 1) {
+        ctx.beginPath();
+        ctx.moveTo(broker.x, broker.y);
+        ctx.quadraticCurveTo(arcX, arcY, hx, hy);
+        ctx.strokeStyle = seq.rgba + "0.45)";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      var shRad = l < 1.38 ? lerp(6, 12.5, clamp((l - 1.25) / 0.13, 0, 1)) : 12.5;
+      if (l < 2.02) {
+        drawHexShield(ctx, hx, hy, shRad, em * Math.PI * 0.33, seq.glow, seq.rgba + "0.22)", 1.7);
+      }
+
+      if (l >= 1.94) {
+        var lkU = clamp((l - 1.94) / 0.36, 0, 1);
+        drawHexShield(
+          ctx,
+          posisi.x,
+          posisi.y,
+          (posisi.r || 11) + 8 + lkU * 3.5,
+          lkU * 0.28,
+          seq.glow,
+          seq.rgba + (0.14 * (1 - lkU * 0.4)).toFixed(2) + ")",
+          1.7
+        );
+        drawPill(
+          ctx,
+          clamp(posisi.x, 76, w - 76),
+          clamp(posisi.y - (posisi.r || 11) - 22, 62, h - 62),
+          "🛡️ SL/TP LOCKED",
+          {
+            align: "center", h: 18, padX: 7, font: "700 8.5px " + FONT_MONO,
+            dot: seq.glow, bg: "rgba(5,12,10,0.94)", border: seq.col, color: "#E6FFF6"
+          }
+        );
+      }
+      ctx.restore();
+    }
+  }
+
   function setPreviewMode(m) {
     S.previewMode = m || "live";
     if (S.modeBar) {
@@ -914,6 +1269,15 @@
       });
     }
     S.fxSparks = [];
+    if (S.previewMode === "eksekusi") {
+      var lead = S.previewCoin || (S.state.liveDecision && S.state.liveDecision.sym) || "ETH";
+      var ldir = (S.state.liveDecision && S.state.liveDecision.dir) || "short";
+      S.lastExecPreviewT = S.t;
+      triggerExecSequence(lead, ldir);
+    } else {
+      S.execSeq = null;
+      S.pendingExec = null;
+    }
     refreshFooter();
     if (S.paused) renderFrame(0.016);
   }
@@ -2162,11 +2526,11 @@
       if (pd) drawWarpConduit(ctx, pd, trader, "#6EE7B7", "rgba(45,212,167,0.22)", t, 1.15, false);
       if (tech) drawWarpConduit(ctx, tech, trader, "#A7F3D0", "rgba(45,212,167,0.18)", t + 0.3, 1.05, false);
       drawWarpConduit(ctx, trader, broker, "#A7F3D0", "rgba(45,212,167,0.34)", t, 1.65, false);
-      /* Periodic radial emerald launch sparks from BROKER */
-      if (!S.paused && !REDUCED && Math.random() < dt * 7.5) {
+      /* Periodic radial emerald launch sparks from BROKER (disabled during clean 4-beat execution) */
+      if (!S.execSeq && !S.paused && !REDUCED && Math.random() < dt * 7.5) {
         spawnFxSparks(broker.x, broker.y, Math.random() > 0.35 ? "#6EE7B7" : "#F5C45C", 3, 0, -14);
       }
-      if (!drawSwarmProbes(ctx, coords, cx, cy, maxRx, maxRy, w, h, t, dec)) {
+      if (!drawSwarmProbes(ctx, coords, cx, cy, maxRx, maxRy, w, h, t, dec) && !S.execSeq) {
         var lx = clamp(broker.x + (broker.x > cx ? -42 : 42), 78, w - 78);
         var ly = clamp(broker.y - broker.r - 24, 58, h - 62);
         ctx.beginPath();
@@ -2479,7 +2843,10 @@
         ctx.stroke();
       }
 
-      var node = { kind: "planet", ag: ag, x: pt.x, y: pt.y, z: pt.z, r: rad, st: aSt, role: role };
+      var node = {
+        kind: "planet", ag: ag, x: pt.x, y: pt.y, z: pt.z, r: rad,
+        st: aSt, role: role, rx: rx, ry: ry, tilt: ag.tilt, ang: ang
+      };
       coords[ag.id] = node;
       renderQueue.push(node);
     }
@@ -2629,6 +2996,15 @@
 
     /* 6b. Decision Choreography Overlay (Swarm 5×/8× / Warp Conduit / Deflector X / Target Probe / Sparks) */
     drawDecisionChoreography(ctx, coords, cx, cy, maxRx, maxRy, w, h, dt, t, dec);
+
+    /* 6b2. Clean 4-Beat Sequential Animation Strictly on EKSEKUSI */
+    activatePendingExec();
+    if (!S.paused && S.previewMode === "eksekusi" && !S.execSeq && (t - S.lastExecPreviewT >= 3.05)) {
+      S.lastExecPreviewT = t;
+      triggerExecSequence(dec.sym, dec.dir);
+      activatePendingExec();
+    }
+    drawExecSequence(ctx, coords, cx, cy, w, h, dt);
 
     /* 6c. Jalur 2 Outer Volcanic-Amber Orbit ("Sabuk Pantau Pasca-Pump A1") */
     drawPump2OuterRing(ctx, coords, cx, cy, maxRx, maxRy, w, h, t, st, dec, mobile);
@@ -3613,6 +3989,10 @@
     },
     setView: setView,
     setPreviewMode: setPreviewMode,
+    triggerExecSequence: triggerExecSequence,
+    getExecSeqState: function () {
+      return S.execSeq ? { sym: S.execSeq.sym, dir: S.execSeq.dir, life: S.execSeq.life } : null;
+    },
     resize: resize,
     galaxy: { setActive: function () {}, setData: function () {}, setQuery: function () {} }
   };
