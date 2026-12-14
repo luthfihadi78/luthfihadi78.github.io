@@ -243,12 +243,6 @@
     pulses: [],
     ripples: [],
     fxSparks: [],
-    cosmicBlasts: [],
-    pendingBlasts: [],
-    seenOpenKeys: null,
-    lastExecBurstT: -99,
-    lastHoldBurstT: -99,
-    holdCycleIdx: 0,
     coinHitboxes: [],
     dust: [],
     sparks: [],
@@ -427,25 +421,6 @@
     st.openCount = open.length;
     st.queueCount = queue.length;
     st.pumpWatch = B.pump_watch || { items: [], market_buruk: {} };
-
-    /* 14 Des — Deteksi posisi baru terbuka untuk memicu animasi ledakan cosmic di Tata Surya 13 */
-    var nextOpenMap = {};
-    var firstInit = S.seenOpenKeys === null;
-    open.forEach(function (p, idx) {
-      var osym = String(p.sym || "").toUpperCase().replace("USDT", "");
-      if (!osym) return;
-      var odir = String(p.dir || "").toLowerCase();
-      var okey = osym + "|" + odir + "|" + String(p.dibuka || p.waktu || "");
-      nextOpenMap[okey] = 1;
-      if (firstInit) {
-        if (idx === 0) {
-          queueCosmicExplosion(osym, odir, "💥 LIVE OPEN $" + osym + (odir ? " · " + odir.toUpperCase() : ""));
-        }
-      } else if (!S.seenOpenKeys[okey]) {
-        queueCosmicExplosion(osym, odir, "💥 EKSEKUSI $" + osym + (odir ? " · " + odir.toUpperCase() : ""));
-      }
-    });
-    S.seenOpenKeys = nextOpenMap;
 
     /* Agent status & Debate extraction */
     var aSt = {}, aDet = {};
@@ -929,184 +904,6 @@
     }
   }
 
-  function queueCosmicExplosion(sym, dir, label, target) {
-    var cleanSym = String(sym || "").toUpperCase().replace("USDT", "") || "ETH";
-    var dStr = String(dir || "").toLowerCase();
-    if (S.pendingBlasts.length >= 6) S.pendingBlasts.shift();
-    S.pendingBlasts.push({
-      sym: cleanSym,
-      dir: dStr,
-      label: label || ("💥 OPEN $" + cleanSym + (dStr ? " · " + dStr.toUpperCase() : "")),
-      target: target || null
-    });
-  }
-
-  function spawnCosmicExplosion(x, y, sym, dir, opts) {
-    opts = opts || {};
-    var cleanSym = String(sym || "").toUpperCase().replace("USDT", "") || "ETH";
-    var dStr = String(dir || "").toLowerCase();
-    var isLong = dStr === "long";
-    var isShort = dStr === "short";
-    var pal = isLong
-      ? ["#2DD4A7", "#6EE7B7", "#67E8F9", "#A7F3D0", "#FFF9E6"]
-      : isShort
-        ? ["#F07D72", "#FB923C", "#FDE68A", "#FCA5A5", "#FFF9E6"]
-        : ["#6EE7B7", "#FDE68A", "#67E8F9", "#A7F3D0", "#FFF9E6"];
-    var coreCol = isLong ? "#6EE7B7" : (isShort ? "#FB923C" : "#6EE7B7");
-    var ringRgba = isLong ? "rgba(45,212,167," : (isShort ? "rgba(240,125,114," : "rgba(110,231,183,");
-
-    var shards = [];
-    for (var i = 0; i < 38; i++) {
-      var ang = (i / 38) * Math.PI * 2 + (Math.random() - 0.5) * 0.24;
-      var spd = 75 + Math.random() * 205;
-      shards.push({
-        x: x, y: y,
-        px: x, py: y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd * 0.72,
-        drag: 0.925 + Math.random() * 0.04,
-        r: 1.4 + Math.random() * 2.5,
-        col: pal[i % pal.length]
-      });
-    }
-    var rays = [];
-    for (var r = 0; r < 8; r++) {
-      rays.push({ ang: (r / 8) * Math.PI * 2 + Math.random() * 0.25, mul: 0.72 + Math.random() * 0.45 });
-    }
-    if (S.cosmicBlasts.length >= 5) S.cosmicBlasts.shift();
-    S.cosmicBlasts.push({
-      x: x,
-      y: y,
-      sym: cleanSym,
-      dir: dStr,
-      label: opts.label || ("💥 OPEN $" + cleanSym + (dStr ? " · " + dStr.toUpperCase() : "")),
-      coreCol: coreCol,
-      ringRgba: ringRgba,
-      life: 0,
-      maxLife: opts.maxLife || 2.15,
-      shards: shards,
-      rays: rays
-    });
-  }
-
-  function drawCosmicExplosions(ctx, dt, t, tiltRatio, w, h) {
-    if (!S.cosmicBlasts.length) return;
-    var mobile = w < 580;
-    var placedPills = [];
-    for (var bi = S.cosmicBlasts.length - 1; bi >= 0; bi--) {
-      var b = S.cosmicBlasts[bi];
-      if (!S.paused) b.life += dt;
-      if (b.life >= b.maxLife) { S.cosmicBlasts.splice(bi, 1); continue; }
-      var u = clamp(b.life / b.maxLife, 0, 1);
-      var easeOut = 1 - Math.pow(1 - u, 3);
-      var fade = u < 0.14 ? (u / 0.14) : Math.pow(1 - u, 1.35);
-
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-
-      /* 1. Supernova core flash */
-      var flashR = (mobile ? 46 : 64) * (0.28 + 0.85 * Math.sin(Math.min(1, u * 2.4) * Math.PI * 0.5)) * (1 - u * 0.45);
-      if (flashR > 2) {
-        var fg = ctx.createRadialGradient(b.x, b.y, 1, b.x, b.y, flashR);
-        fg.addColorStop(0, "rgba(255,252,240," + (0.95 * fade).toFixed(3) + ")");
-        fg.addColorStop(0.28, b.ringRgba + (0.72 * fade).toFixed(3) + ")");
-        fg.addColorStop(0.65, b.ringRgba + (0.24 * fade).toFixed(3) + ")");
-        fg.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = fg;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, flashR, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      /* 2. 8 Rotating Starburst Flare Rays */
-      var rayMax = (mobile ? 62 : 94) * (0.35 + 0.65 * easeOut);
-      for (var ri = 0; ri < b.rays.length; ri++) {
-        var ryObj = b.rays[ri];
-        var ra = ryObj.ang + u * 0.48;
-        var rLen = rayMax * ryObj.mul;
-        var rx1 = b.x + Math.cos(ra) * rLen;
-        var ry1 = b.y + Math.sin(ra) * rLen * (0.65 + 0.35 * tiltRatio);
-        var rg = ctx.createLinearGradient(b.x, b.y, rx1, ry1);
-        rg.addColorStop(0, "rgba(255,250,235," + (0.85 * fade).toFixed(3) + ")");
-        rg.addColorStop(0.55, b.ringRgba + (0.38 * fade).toFixed(3) + ")");
-        rg.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.beginPath();
-        ctx.moveTo(b.x, b.y);
-        ctx.lineTo(rx1, ry1);
-        ctx.strokeStyle = rg;
-        ctx.lineWidth = (ri % 2 === 0 ? 2.4 : 1.3) * (1 - u * 0.5);
-        ctx.lineCap = "round";
-        ctx.stroke();
-      }
-
-      /* 3. Three staggered 2.5D elliptical plasma shockwave rings */
-      var maxRing = mobile ? 112 : 162;
-      for (var sw = 0; sw < 3; sw++) {
-        var su = clamp((u - sw * 0.085) / 0.82, 0, 1);
-        if (su <= 0 || su >= 1) continue;
-        var suEase = 1 - Math.pow(1 - su, 2.5);
-        var sFade = (1 - su) * (1 - su);
-        var srX = 12 + suEase * maxRing;
-        var srY = srX * (0.58 + 0.30 * tiltRatio);
-        ctx.beginPath();
-        ctx.ellipse(b.x, b.y, srX, srY, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = b.ringRgba + ((sw === 0 ? 0.82 : 0.48) * sFade).toFixed(3) + ")";
-        ctx.lineWidth = (sw === 0 ? 3.2 : 1.7) * (1 - su * 0.45);
-        ctx.stroke();
-      }
-
-      /* 4. Radial high-velocity plasma streak shards */
-      for (var si = 0; si < b.shards.length; si++) {
-        var sh = b.shards[si];
-        if (!S.paused) {
-          sh.px = sh.x;
-          sh.py = sh.y;
-          sh.x += sh.vx * dt;
-          sh.y += sh.vy * dt;
-          sh.vx *= sh.drag;
-          sh.vy *= sh.drag;
-        }
-        ctx.globalAlpha = fade;
-        ctx.beginPath();
-        ctx.moveTo(sh.px, sh.py);
-        ctx.lineTo(sh.x, sh.y);
-        ctx.strokeStyle = sh.col;
-        ctx.lineWidth = sh.r * 0.9;
-        ctx.lineCap = "round";
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(sh.x, sh.y, sh.r * (0.45 + 0.55 * fade), 0, Math.PI * 2);
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fill();
-      }
-      ctx.restore();
-
-      /* 5. Floating neon execution callout pill */
-      if (b.label) {
-        var pillAlpha = u < 0.12 ? (u / 0.12) : (u > 0.72 ? Math.max(0, (1 - u) / 0.28) : 1);
-        var lx = clamp(b.x, 86, w - 86);
-        var ly = clamp(b.y - 24 - easeOut * 30, 52, h - 66);
-        for (var pi = 0; pi < 5; pi++) {
-          var clash = placedPills.some(function (p) {
-            return Math.abs(p.x - lx) < 170 && Math.abs(p.y - ly) < 24;
-          });
-          if (!clash || ly <= 52) break;
-          ly = clamp(ly - 25, 52, h - 66);
-        }
-        placedPills.push({ x: lx, y: ly });
-        ctx.save();
-        ctx.globalAlpha = pillAlpha;
-        drawPill(ctx, lx, ly, b.label, {
-          align: "center", h: 21, padX: 9, font: "700 9.5px " + FONT_MONO,
-          dot: b.coreCol, bg: "rgba(6,16,13,0.96)",
-          border: b.coreCol, color: "#FFFFFF"
-        });
-        ctx.restore();
-      }
-    }
-  }
-
   function setPreviewMode(m) {
     S.previewMode = m || "live";
     if (S.modeBar) {
@@ -1117,12 +914,6 @@
       });
     }
     S.fxSparks = [];
-    if (S.previewMode === "eksekusi" || S.previewMode === "burst") {
-      var lead = S.previewCoin || (S.state.liveDecision && S.state.liveDecision.sym) || "ETH";
-      var ldir = (S.state.liveDecision && S.state.liveDecision.dir) || "short";
-      S.lastExecBurstT = S.t;
-      queueCosmicExplosion(lead, ldir, (S.previewMode === "burst" ? "☄️ BURST $" : "💥 EKSEKUSI $") + lead + (ldir ? " · " + ldir.toUpperCase() : ""));
-    }
     refreshFooter();
     if (S.paused) renderFrame(0.016);
   }
@@ -1286,17 +1077,11 @@
       var rect = stage.getBoundingClientRect();
       var cxClick = e.clientX - rect.left;
       var cyClick = e.clientY - rect.top;
-      /* Klik pill koin di dock bawah untuk memfokuskan animasi + ledakan cosmic bila posisi LIVE */
+      /* Klik pill koin di dock bawah untuk memfokuskan animasi keputusan ke koin itu */
       for (var ci = 0; ci < (S.coinHitboxes || []).length; ci++) {
         var hb = S.coinHitboxes[ci];
         if (cxClick >= hb.x && cxClick <= hb.x + hb.w && cyClick >= hb.y && cyClick <= hb.y + hb.h) {
           S.previewCoin = (S.previewCoin === hb.sym) ? null : hb.sym;
-          if (hb.kind === "open" || S.previewMode === "eksekusi" || S.previewMode === "burst") {
-            spawnCosmicExplosion(hb.x + hb.w * 0.5, hb.y - 6, hb.sym, hb.dir, {
-              label: "💥 OPEN $" + hb.sym + (hb.dir ? " · " + hb.dir.toUpperCase() : "")
-            });
-            queueCosmicExplosion(hb.sym, hb.dir, "💥 EKSEKUSI $" + hb.sym + (hb.dir ? " · " + hb.dir.toUpperCase() : ""));
-          }
           refreshFooter();
           if (S.paused) renderFrame(0.016);
           return;
@@ -2845,37 +2630,6 @@
     /* 6b. Decision Choreography Overlay (Swarm 5×/8× / Warp Conduit / Deflector X / Target Probe / Sparks) */
     drawDecisionChoreography(ctx, coords, cx, cy, maxRx, maxRy, w, h, dt, t, dec);
 
-    /* 6b2. Supernova Cosmic Explosion saat Eksekusi / Open Posisi LIVE */
-    var brokerPt = coords.broker || coords.trader || coords.sun;
-    while (S.pendingBlasts.length) {
-      var pb = S.pendingBlasts.shift();
-      var bPt = pb.target || brokerPt;
-      spawnCosmicExplosion(clamp(bPt.x, 76, w - 76), clamp(bPt.y, 72, h - 76), pb.sym, pb.dir, { label: pb.label });
-    }
-    if (!S.paused && brokerPt) {
-      if ((ph === "eksekusi" || ph === "burst") && (t - S.lastExecBurstT >= (ph === "burst" ? 2.5 : 2.15))) {
-        S.lastExecBurstT = t;
-        spawnCosmicExplosion(
-          clamp(brokerPt.x, 76, w - 76), clamp(brokerPt.y, 72, h - 76),
-          dec.sym, dec.dir,
-          { label: (ph === "burst" ? "☄️ BURST $" : "💥 EKSEKUSI $") + dec.sym + (dec.dir ? " · " + dec.dir.toUpperCase() : "") }
-        );
-      } else if (S.previewMode === "live" && st.openCount > 0 && (t - S.lastHoldBurstT >= 4.0)) {
-        var openCoins = (st.coins || []).filter(function (c) { return c.kind === "open"; });
-        if (openCoins.length) {
-          S.lastHoldBurstT = t;
-          var oc = openCoins[S.holdCycleIdx % openCoins.length];
-          S.holdCycleIdx++;
-          spawnCosmicExplosion(
-            clamp(brokerPt.x, 76, w - 76), clamp(brokerPt.y, 72, h - 76),
-            oc.sym, oc.dir,
-            { label: "⚡ LIVE AKTIF $" + oc.sym + (oc.dir ? " · " + oc.dir.toUpperCase() : ""), maxLife: 1.85 }
-          );
-        }
-      }
-    }
-    drawCosmicExplosions(ctx, dt, t, tiltRatio, w, h);
-
     /* 6c. Jalur 2 Outer Volcanic-Amber Orbit ("Sabuk Pantau Pasca-Pump A1") */
     drawPump2OuterRing(ctx, coords, cx, cy, maxRx, maxRy, w, h, t, st, dec, mobile);
 
@@ -2929,7 +2683,7 @@
           border: isSelCoin ? phaseRgba(ph, 0.90) : inSwarm ? phaseRgba(ph, 0.56) : (co.kind === "open" ? "rgba(45,212,167,0.48)" : (co.kind === "focus" ? "rgba(245,196,92,0.52)" : "rgba(156,176,166,0.26)")),
           color: kCol
         });
-        S.coinHitboxes.push({ x: box.x, y: box.y, w: box.w, h: box.h, sym: co.sym, kind: co.kind, dir: co.dir });
+        S.coinHitboxes.push({ x: box.x, y: box.y, w: box.w, h: box.h, sym: co.sym });
       }
     }
 
@@ -3859,7 +3613,6 @@
     },
     setView: setView,
     setPreviewMode: setPreviewMode,
-    triggerExplosion: queueCosmicExplosion,
     resize: resize,
     galaxy: { setActive: function () {}, setData: function () {}, setQuery: function () {} }
   };
