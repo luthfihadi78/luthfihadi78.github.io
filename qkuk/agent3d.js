@@ -992,6 +992,7 @@
   function drawCosmicExplosions(ctx, dt, t, tiltRatio, w, h) {
     if (!S.cosmicBlasts.length) return;
     var mobile = w < 580;
+    var placedPills = [];
     for (var bi = S.cosmicBlasts.length - 1; bi >= 0; bi--) {
       var b = S.cosmicBlasts[bi];
       if (!S.paused) b.life += dt;
@@ -1085,7 +1086,15 @@
       if (b.label) {
         var pillAlpha = u < 0.12 ? (u / 0.12) : (u > 0.72 ? Math.max(0, (1 - u) / 0.28) : 1);
         var lx = clamp(b.x, 86, w - 86);
-        var ly = clamp(b.y - 24 - easeOut * 30, 50, h - 66);
+        var ly = clamp(b.y - 24 - easeOut * 30, 52, h - 66);
+        for (var pi = 0; pi < 5; pi++) {
+          var clash = placedPills.some(function (p) {
+            return Math.abs(p.x - lx) < 170 && Math.abs(p.y - ly) < 24;
+          });
+          if (!clash || ly <= 52) break;
+          ly = clamp(ly - 25, 52, h - 66);
+        }
+        placedPills.push({ x: lx, y: ly });
         ctx.save();
         ctx.globalAlpha = pillAlpha;
         drawPill(ctx, lx, ly, b.label, {
@@ -1398,8 +1407,7 @@
         S.modeTag.style.color = phaseColor(dec.phase);
       }
       if (S.hudTL) {
-        S.hudTL.textContent = lblNow + " · " + symSummary
-          + " · TATA SURYA " + AGENTS.length + " · KLIK PLANET / KOIN";
+        S.hudTL.textContent = "TATA SURYA " + AGENTS.length + " · KLIK PLANET / KOIN";
       }
       var focusId = S.hoveredAgent || S.selectedAgent;
       if (focusId) {

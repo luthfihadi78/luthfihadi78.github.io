@@ -471,8 +471,8 @@ svg.ch#bot-eqv{height:460px}
 .bot-eq-hero .eq-wrap{margin:0 -4px}
 .eq-wrap{position:relative}
 .eq-now{position:absolute;right:8px;top:2px;font-family:var(--mono);font-size:10px;color:var(--fg-3);
-  letter-spacing:.04em}
-.eq-now.on{display:inline-block}
+  letter-spacing:.04em;width:auto;height:auto;background:transparent;border-radius:0;animation:none;white-space:nowrap}
+.eq-now.on{display:inline-flex;align-items:center}
 .eq-now.dot::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
   background:currentColor;margin-right:6px;vertical-align:middle;animation:eq-ping 2s ease-out infinite}
 @keyframes eq-ping{0%{box-shadow:0 0 0 0 currentColor;opacity:1}
