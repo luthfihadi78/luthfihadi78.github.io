@@ -14,7 +14,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* 22 Nov — BASTION 4H (ob4h) & engine OB 1 HARI (ob1d) masuk ORDER supaya
      ikut tampil di bubbles, watchlist, tab sinyal, dan strip performa. OB 1
      jam TIDAK ditambah: 🧱 BRICK ("ob") memang sudah engine OB bar 1 jam. */
-  var DATA = null, ORDER = ["csrs", "rcl4h", "apex4h", "ob", "tile", "2h", "ob2h", "ob4h", "ob1d"], LEFT = 60;
+  var DATA = null, ORDER = ["csrs", "rcl4h", "apex4h", "ob", "tile", "2h", "ob2h", "ob4h", "ob1d", "wlign", "smc4h", "combo", "amd"], LEFT = 60;
   /* ⚠️ GitHub Pages menyajikan index.html dgn cache-control 600 dtk, dan tab
      yang dibiarkan terbuka TIDAK PERNAH mengambil ulang HTML-nya sama sekali —
      ia hanya menarik data.json. Akibatnya pembaruan tampilan tak terlihat
@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261213c";
+  var BUILD = "qkuk-bot-20261214a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -34,8 +34,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      fallback "240", interval salah. */
   /* 1 Nov — kanal "4h" (SWING) dimatikan permanen; warna kuning emasnya
      diwariskan ke ⭐ SCALP 2H (ob2h). */
-  var COLOR = { "csrs": "#10B981", "rcl4h": "#06B6D4", "apex4h": "#38BDF8", "30m": "#C792EA", "2h": "#FF6B6B", "ob": "#E8965A", "ob4h": "#E8B04B", "ob1d": "#9C7BFF", "ob2h": "#F5C542", "tile": "#8BC34A" };
-  var TVI = { "csrs": "60", "rcl4h": "240", "apex4h": "240", "30m": "30", "1d": "1440", "2h": "120", "ob": "60", "ob4h": "240", "ob1d": "1440", "ob2h": "120", "tile": "30" };
+  var COLOR = { "csrs": "#10B981", "rcl4h": "#06B6D4", "apex4h": "#38BDF8", "30m": "#C792EA", "2h": "#FF6B6B", "ob": "#E8965A", "ob4h": "#E8B04B", "ob1d": "#9C7BFF", "ob2h": "#F5C542", "tile": "#8BC34A", "wlign": "#A78BFA", "smc4h": "#F472B6", "combo": "#34D399", "amd": "#F97316" };
+  var TVI = { "csrs": "60", "rcl4h": "240", "apex4h": "240", "30m": "30", "15m": "15", "1d": "1440", "2h": "120", "ob": "60", "ob4h": "240", "ob1d": "1440", "ob2h": "120", "tile": "30", "wlign": "30", "smc4h": "240", "combo": "60", "amd": "60" };
 
   function $(s) { return document.querySelector(s); }
   function el(t, c, x) { var n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; }
@@ -1910,7 +1910,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      bukan kode TF "OB"/"2H"/"4H", biar konsisten dgn grup WA & strip riset. */
   var TAB_NAME = { "csrs": "MACRO CS-RS", "rcl4h": "RECLAIM 4H", "apex4h": "APEX 4H", "30m": "REA", "2h": "HARVEST",
                    "ob": "BRICK", "ob4h": "BASTION 4H", "ob1d": "OB 1D", "ob2h": "SCALP 2H", "1h": "SNIPER", "15m": "DART",
-                   "tile": "TILE 30M", "4h": "SWING 4H" };
+                   "tile": "TILE 30M", "4h": "SWING 4H",
+                   "wlign": "WATCHER IGN", "smc4h": "SMC 4H", "combo": "KOMBO SHADOW", "amd": "AMD" };
   /* 25 Nov (permintaan user) — kandidat dari baris WATCHLIST memakai kode
      kanal berawalan "wl" (wl2h = watchlist HARVEST 2h, wlob4h = watchlist
      BASTION 4H). Sebelum ini kode itu muncul mentah di tabel antrean dan
@@ -2273,6 +2274,22 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     rcl4h: {
       w: "🧲 Watchlist RECLAIM 4H kosong — scanner Sweep→Reclaim→Break aktif di bar 4H tutup.",
       s: "🧲 Belum ada sinyal RECLAIM 4H — menunggu struktur Sweep→Reclaim→Break selesai di 4H."
+    },
+    wlign: {
+      w: "👁 Watchlist WATCHER IGN kosong — detektor EMA cross + CVD + lonjakan volume 30m (mode shadow/analisa).",
+      s: "👁 WATCHER IGN hanya mengisi watchlist 30m (tidak langsung membuka trade otomatis)."
+    },
+    smc4h: {
+      w: "🔍 Watchlist SMC 4H kosong — sinyal tier core 4H muncul di sini saat setup terbentuk.",
+      s: "🔍 Belum ada sinyal SMC 4H tier sniper — menunggu sweep+reclaim+engulfing 4H dengan SL≥3%."
+    },
+    combo: {
+      w: "🧪 Watchlist KOMBO SHADOW kosong — engine KOMBO hanya mencatat sinyal filter pemenang (mode shadow).",
+      s: "🧪 Belum ada sinyal KOMBO SHADOW — menunggu konfluensi KOMBO-SMC atau KOMBO-RSI."
+    },
+    amd: {
+      w: "🧬 Watchlist AMD kosong — engine AMD mencatat sinyal saat fase Accumulation→Manipulation→Distribution terpenuhi.",
+      s: "🧬 Belum ada sinyal ENGINE AMD — menunggu fase Accumulation→Manipulation (4-12j)→Distribution selesai (mode collect)."
     }
   };
   function kosong(tf, jenis) {
@@ -2385,7 +2402,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       cmpHost.appendChild(el("span", "sp-lead", "perbandingan engine · n tertutup / live open"));
       [["csrs", "🚀 MACRO CS-RS"], ["rcl4h", "🧲 RECLAIM 4H"], ["apex4h", "⚡ APEX 4H"],
        ["ob", "🧱 BRICK 1H"], ["ob2h", "⭐ SCALP 2H"],
-       ["ob4h", "🏰 BASTION 4H"], ["ob1d", "🏛️ OB 1D"], ["tile", "🧱 TILE 30M"]].forEach(function (pas) {
+       ["ob4h", "🏰 BASTION 4H"], ["ob1d", "🏛️ OB 1D"], ["tile", "🧱 TILE 30M"],
+       ["wlign", "👁 WATCHER IGN"], ["smc4h", "🔍 SMC 4H"], ["combo", "🧪 KOMBO SHADOW"], ["amd", "🧬 AMD"]].forEach(function (pas) {
         var t = pas[0], P = perf(t), L = (DATA.live || {})[t] || {};
         var buka = 0;
         (L.sinyal || []).forEach(function (r) { if (String(r.st || "") === "fired") buka++; });
@@ -8638,7 +8656,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             makin bingung dgn 3 garis bersilangan)
      Sumber sama dengan heat table & kartu live resolve: picks admin. */
   /* 20 Okt — BASTION 4H = order block 4h tier premium. */
-  var HR_NAME = { "csrs": "Macro CS-RS", "rcl4h": "Reclaim 4h", "apex4h": "Apex 4h", "ob": "Engine OB", "30m": "Reversal 30m", "2h": "Harvest 2h", "4h": "Swing 4h", "ob4h": "Bastion 4h", "ob1d": "OB 1 hari", "ob2h": "Scalp 2h", "tile": "Tile 30m" };
+  var HR_NAME = { "csrs": "Macro CS-RS", "rcl4h": "Reclaim 4h", "apex4h": "Apex 4h", "ob": "Engine OB", "30m": "Reversal 30m", "2h": "Harvest 2h", "4h": "Swing 4h", "ob4h": "Bastion 4h", "ob1d": "OB 1 hari", "ob2h": "Scalp 2h", "tile": "Tile 30m", "wlign": "Watcher Ign", "smc4h": "SMC 4h", "combo": "Kombo Shadow", "amd": "Engine AMD" };
   /* 25 Sep — tinggi ter-akhir tiap batang histogram (urut h×kanal), buat
      tween antar segaran: batang MELUNCUR dari tinggi lama ke baru, persis
      histogram divergen di tab Whale. Bentuk array mengikuti urutan render. */

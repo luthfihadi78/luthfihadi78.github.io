@@ -4,7 +4,7 @@
   "use strict";
 
   var NS = "http://www.w3.org/2000/svg";
-  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo"];
+  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo", "amd"];
   var ENGINE_META = {
     csrs:   { name: "MACRO CS-RS",     tf: "1h",  color: "#10B981", tvi: "60" },
     rcl4h:  { name: "RECLAIM 4H",      tf: "4h",  color: "#06B6D4", tvi: "240" },
@@ -17,7 +17,8 @@
     "2h":   { name: "HARVEST 2H",      tf: "2h",  color: "#FF6B6B", tvi: "120" },
     wlign:  { name: "WATCHER IGN",     tf: "30m", color: "#A78BFA", tvi: "30" },
     smc4h:  { name: "SMC 4H",          tf: "4h",  color: "#F472B6", tvi: "240" },
-    combo:  { name: "KOMBO SHADOW",    tf: "1h",  color: "#34D399", tvi: "60" }
+    combo:  { name: "KOMBO SHADOW",    tf: "1h",  color: "#34D399", tvi: "60" },
+    amd:    { name: "ENGINE AMD",      tf: "1h",  color: "#F97316", tvi: "60" }
   };
 
   var STATE = {
