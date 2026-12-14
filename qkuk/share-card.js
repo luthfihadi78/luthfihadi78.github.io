@@ -52,7 +52,8 @@
     recapAspect: "stories",
     recapFilter: "today",
     recapTitle: "",
-    recapDate: ""
+    recapDate: "",
+    recapBotOnly: false
   };
   var toastTimer = null;
 
@@ -501,6 +502,8 @@
 
   function formatRecapBadge(r) {
     var rv = num(r.r);
+    var uv = num(r.usd);
+    var uTxt = uv != null ? ((uv >= 0 ? "+$" : "\u2212$") + Math.abs(uv).toFixed(2)) : "";
     var st = String(r.outcome || r.status || "").toUpperCase();
     if (isOpenRecapItem(r)) {
       var pct = num(r.roiPct);
@@ -508,29 +511,38 @@
         return {
           text: "LIVE " + fmtPctId(pct),
           tone: pct >= 0 ? "pos" : "neg",
-          sub: r.tp != null ? ("TP " + fmtPx(r.tp)) : "POSISI AKTIF"
+          sub: uTxt ? (uTxt + (r.tp != null ? (" \u00b7 TP " + fmtPx(r.tp)) : ""))
+            : (r.tp != null ? ("TP " + fmtPx(r.tp)) : "POSISI AKTIF")
         };
       }
       return {
         text: r.source === "signal" ? "SINYAL" : "OPEN",
         tone: "emerald",
-        sub: r.tp != null ? ("TP " + fmtPx(r.tp)) : "BERJALAN"
+        sub: uTxt || (r.tp != null ? ("TP " + fmtPx(r.tp)) : "BERJALAN")
       };
     }
     if (isWinRecapItem(r)) {
       var tpTxt = rv != null ? ("TP +" + rv.toFixed(2) + "R") : "TP HIT";
       var pctW = num(r.roiPct);
-      var subW = pctW != null ? fmtPctId(pctW) : (r.exit != null ? ("OUT " + fmtPx(r.exit)) : "PROFIT");
+      var subW = uTxt
+        ? (uTxt + (pctW != null ? (" \u00b7 " + fmtPctId(pctW)) : ""))
+        : (pctW != null ? fmtPctId(pctW) : (r.exit != null ? ("OUT " + fmtPx(r.exit)) : "PROFIT"));
       return { text: tpTxt, tone: "pos", sub: subW };
     }
     if (rv === 0 || st.indexOf("BEP") !== -1) {
-      return { text: "BEP 0.00R", tone: "warn", sub: r.exit != null ? ("OUT " + fmtPx(r.exit)) : "AMAN" };
+      var subB = uTxt
+        ? (uTxt + (r.exit != null ? (" \u00b7 OUT " + fmtPx(r.exit)) : ""))
+        : (r.exit != null ? ("OUT " + fmtPx(r.exit)) : "AMAN");
+      return { text: "BEP 0.00R", tone: "warn", sub: subB };
     }
     if (isLossRecapItem(r)) {
       var slTxt = rv != null ? ("SL " + rv.toFixed(2) + "R") : "SL HIT";
-      return { text: slTxt, tone: "neg", sub: r.exit != null ? ("OUT " + fmtPx(r.exit)) : "TERTUTUP" };
+      var subL = uTxt
+        ? (uTxt + (r.exit != null ? (" \u00b7 OUT " + fmtPx(r.exit)) : ""))
+        : (r.exit != null ? ("OUT " + fmtPx(r.exit)) : "TERTUTUP");
+      return { text: slTxt, tone: "neg", sub: subL };
     }
-    return { text: st || "CLOSED", tone: "neutral", sub: r.exit != null ? fmtPx(r.exit) : "" };
+    return { text: st || "CLOSED", tone: "neutral", sub: uTxt || (r.exit != null ? fmtPx(r.exit) : "") };
   }
 
   function renderRecapCard(canvas) {
@@ -575,34 +587,44 @@
     ctx.fillStyle = "#F9FAFB";
     ctx.fillText("TERMINAL", 184 + hwQ + 11, hdrY - 4);
 
-    var fltLabel = state.recapFilter === "yesterday"
-      ? ("REKAP KEMARIN \u00b7 " + wibDayStr(-1))
-      : state.recapFilter === "tp"
-        ? ("HIT TP HARI INI \u00b7 " + wibDayStr(0))
-        : state.recapFilter === "open"
-          ? "POSISI & SINYAL AKTIF LIVE"
-          : ("REKAP ENTRI & TP \u00b7 " + (state.recapDate || wibDayStr(0)));
+    var fltLabel = state.recapBotOnly
+      ? (state.recapFilter === "yesterday"
+        ? ("REKAP AGENT KEMARIN \u00b7 " + wibDayStr(-1))
+        : state.recapFilter === "tp"
+          ? ("PROFIT AGENT HARI INI \u00b7 " + wibDayStr(0))
+          : state.recapFilter === "open"
+            ? "POSISI AGENT AKTIF LIVE"
+            : ("REKAP EKSEKUSI AGENT \u00b7 " + (state.recapDate || wibDayStr(0))))
+      : (state.recapFilter === "yesterday"
+        ? ("REKAP KEMARIN \u00b7 " + wibDayStr(-1))
+        : state.recapFilter === "tp"
+          ? ("HIT TP HARI INI \u00b7 " + wibDayStr(0))
+          : state.recapFilter === "open"
+            ? "POSISI & SINYAL AKTIF LIVE"
+            : ("REKAP ENTRI & TP \u00b7 " + (state.recapDate || wibDayStr(0))));
     ctx.fillStyle = "#9CA3AF";
     ctx.font = "500 22px " + F_MONO;
     ctx.fillText(fltLabel + " WIB", 184, hdrY + 32);
 
     /* Right LIVE pill */
+    var pillW = state.recapBotOnly ? 196 : 170;
     ctx.fillStyle = "rgba(110,231,183,0.11)";
     ctx.strokeStyle = "rgba(110,231,183,0.42)";
     ctx.lineWidth = 1.5;
-    rrect(ctx, W - 242, hdrY - 26, 170, 44, 22);
+    rrect(ctx, W - 72 - pillW, hdrY - 26, pillW, 44, 22);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = "#6EE7B7";
     ctx.beginPath();
-    ctx.arc(W - 214, hdrY - 4, 6, 0, Math.PI * 2);
+    ctx.arc(W - 72 - pillW + 28, hdrY - 4, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.font = "700 18px " + F_MONO;
-    ctx.fillText("LIVE FEED", W - 196, hdrY + 2);
+    ctx.fillText(state.recapBotOnly ? "AGENT LIVE" : "LIVE FEED", W - 72 - pillW + 46, hdrY + 2);
 
     /* 3. Compute KPI Stats */
     var items = getFilteredRecapItems();
     var cntWin = 0, cntOpen = 0, cntLoss = 0, sumR = 0, hasClosedR = false;
+    var sumUsd = 0, hasUsd = false;
     items.forEach(function (r) {
       if (isOpenRecapItem(r)) cntOpen++;
       else if (isWinRecapItem(r)) cntWin++;
@@ -612,19 +634,28 @@
         sumR += rv;
         hasClosedR = true;
       }
+      var uv = num(r.usd);
+      if (uv != null) {
+        sumUsd += uv;
+        hasUsd = true;
+      }
     });
 
     var kpiY = hdrY + 86;
     var kpiGap = 18;
     var kpiW = (936 - kpiGap * 3) / 4;
     var kpiH = 114;
-    var netText = hasClosedR ? ((sumR > 0 ? "+" : "") + sumR.toFixed(2) + "R") : (cntOpen + " AKTIF");
-    var netCol = hasClosedR ? (sumR >= 0 ? "#0ECB81" : "#F6465D") : "#6EE7B7";
+    var netText = (state.recapBotOnly && hasUsd)
+      ? ((sumUsd >= 0 ? "+$" : "\u2212$") + Math.abs(sumUsd).toFixed(2))
+      : (hasClosedR ? ((sumR > 0 ? "+" : "") + sumR.toFixed(2) + "R") : (cntOpen + " AKTIF"));
+    var netCol = (state.recapBotOnly && hasUsd)
+      ? (sumUsd >= 0 ? "#0ECB81" : "#F6465D")
+      : (hasClosedR ? (sumR >= 0 ? "#0ECB81" : "#F6465D") : "#6EE7B7");
     var kpis = [
-      { lbl: "TOTAL LIST", val: String(items.length), col: "#F9FAFB" },
+      { lbl: state.recapBotOnly ? "EKSEKUSI AGENT" : "TOTAL LIST", val: String(items.length), col: "#F9FAFB" },
       { lbl: "HIT TP / WIN", val: String(cntWin), col: "#0ECB81" },
       { lbl: "OPEN AKTIF", val: String(cntOpen), col: "#6EE7B7" },
-      { lbl: hasClosedR ? "NET R TERTUTUP" : "STATUS", val: netText, col: netCol }
+      { lbl: (state.recapBotOnly && hasUsd) ? "NET PNL AGENT" : (hasClosedR ? "NET R TERTUTUP" : "STATUS"), val: netText, col: netCol }
     ];
     kpis.forEach(function (k, idx) {
       var kx = 72 + idx * (kpiW + kpiGap);
@@ -758,7 +789,9 @@
         ctx.fillStyle = "#9CA3AF";
         ctx.font = "600 19px " + F_MONO;
         ctx.textAlign = "center";
-        ctx.fillText("+ " + (items.length - showItems.length) + " posisi/sinyal lainnya · IG @qkuklagi", W / 2, curY + 20);
+        ctx.fillText("+ " + (items.length - showItems.length)
+          + (state.recapBotOnly ? " posisi agent lainnya \u00b7 IG @qkuklagi" : " posisi/sinyal lainnya \u00b7 IG @qkuklagi"),
+          W / 2, curY + 20);
         ctx.textAlign = "left";
       }
     }
@@ -786,10 +819,14 @@
 
     var hTitle = modal.querySelector(".sh-head b");
     var hSub = modal.querySelector(".sh-head span");
-    if (hTitle) hTitle.textContent = isRecap ? "Rekap Stories Harian" : "Bagikan Kartu Futures";
+    modal.setAttribute("data-bot-only", state.recapBotOnly ? "1" : "0");
+    if (hTitle) hTitle.textContent = isRecap
+      ? (state.recapBotOnly ? "Rekap Eksekusi Agent Harness" : "Rekap Stories Harian")
+      : "Bagikan Kartu Futures";
     if (hSub) {
       hSub.textContent = isRecap
-        ? ("Qkuk Terminal \u00b7 " + (isStories ? "1080\u00d71920 Stories 9:16" : "1080\u00d71440 Feed 4:5"))
+        ? ((state.recapBotOnly ? "Eksekusi Agent Riwayat \u00b7 " : "Qkuk Terminal \u00b7 ")
+          + (isStories ? "1080\u00d71920 Stories 9:16" : "1080\u00d71440 Feed 4:5"))
         : "Qkuk Terminal \u00b7 1080\u00d71440 PNG";
     }
 
@@ -919,7 +956,8 @@
     function getFilename() {
       if (state.mode === "recap") {
         var dStr = state.recapFilter === "yesterday" ? wibDayStr(-1) : wibDayStr(0);
-        return "qkuk-rekap-" + state.recapFilter + "-" + (dStr || "daily") + "-" + state.recapAspect + ".png";
+        return (state.recapBotOnly ? "qkuk-rekap-agent-" : "qkuk-rekap-")
+          + state.recapFilter + "-" + (dStr || "daily") + "-" + state.recapAspect + ".png";
       }
       var it = state.item || {};
       return "qkuk-" + String(it.sym || "SIGNAL").toUpperCase() + "-" +
@@ -1013,6 +1051,7 @@
     state.recapFilter = o.filter || "today";
     state.recapTitle = o.title || "";
     state.recapDate = o.date || wibDayStr(0);
+    state.recapBotOnly = Boolean(o.botOnly);
     modal.hidden = false;
     refreshUI();
     waitFontsAndAvatar();
@@ -1060,7 +1099,8 @@
       recapAspect: state.recapAspect,
       recapFilter: state.recapFilter,
       recapTitle: state.recapTitle,
-      recapDate: state.recapDate
+      recapDate: state.recapDate,
+      recapBotOnly: state.recapBotOnly
     };
     state.mode = "recap";
     state.recapAll = Array.isArray(items) ? items : [];
@@ -1068,6 +1108,7 @@
     state.recapFilter = o.filter || "today";
     state.recapTitle = o.title || "";
     state.recapDate = o.date || wibDayStr(0);
+    state.recapBotOnly = Boolean(o.botOnly);
     var c = document.createElement("canvas");
     renderRecapCard(c);
     var url = c.toDataURL("image/png");
@@ -1077,6 +1118,7 @@
     state.recapFilter = prev.recapFilter;
     state.recapTitle = prev.recapTitle;
     state.recapDate = prev.recapDate;
+    state.recapBotOnly = prev.recapBotOnly;
     return url;
   }
 
@@ -1085,6 +1127,7 @@
     openRecap: openRecapModal,
     refreshLast: refreshLast,
     renderToDataUrl: renderToDataUrl,
-    renderRecapToDataUrl: renderRecapToDataUrl
+    renderRecapToDataUrl: renderRecapToDataUrl,
+    getLastRecapItems: function () { return getFilteredRecapItems().slice(); }
   };
 })();

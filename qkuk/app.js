@@ -2874,132 +2874,104 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      naik dan merah = turun pada rentang itu) lengkap dengan wick, grid, garis
      modal, tag harga terakhir, dan penanda R. Tema tetap tema terminal
      (var(--s1)/var(--line)/var(--up)/var(--dn)) — bukan palet chart lain. */
+  /* 14 Des (permintaan user) — grafik equity live menggunakan CANDLESTICK HARIAN
+     (1 candle = 1 hari WIB / 1D) dari `DATA.bot.equity_hist.candles_1d`,
+     supaya progres pertumbuhan saldo harian terbaca jernih lengkap dengan wick
+     High/Low intraday, garis modal, dan tag close hari berjalan. */
   function equityLiveChart(hist, modal, tutupTitik) {
     var svg = $("#bot-eqv"), val = $("#bot-eqv-val");
     if (!svg) return;
     svg.innerHTML = "";
+    var candlesRaw = (hist && Array.isArray(hist.candles_1d) && hist.candles_1d.length)
+      ? hist.candles_1d.slice() : null;
     var titik = (hist && hist.titik) || [];
     var M = num(hist && hist.modal != null ? hist.modal : modal);
-    /* keterangan: sumber titik (siklus atau dirapatkan) + jumlahnya */
     var cap = $("#bot-eqv-cap");
-    if (cap && hist) {
-      var mode = hist.mode === "siklus" ? "tiap siklus build"
-        : "tiap " + (hist.mode || "10 mnt");
-      cap.textContent = "equity live · " + mode + " · " + (hist.n || titik.length)
-        + " titik · " + (hist.jendela_jam || 48) + " jam";
-      if (hist.dari && hist.sampai) cap.title = "dari " + hist.dari + " sampai " + hist.sampai
-        + (hist.n_mentah ? " · " + hist.n_mentah + " siklus tercatat" : "");
-    }
     var W = 760, H = 460, P = { t: 40, r: 96, b: 34, l: 70 };
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.setAttribute("preserveAspectRatio", "none");
     var usd = function (v, d) { return (v < 0 ? "−$" : "$") + Math.abs(v).toFixed(d == null ? 2 : d); };
-    if (!titik.length) {
+
+    var cd = [];
+    if (candlesRaw) {
+      candlesRaw.forEach(function (c) {
+        var o = num(c.o), h = num(c.h), l = num(c.l), cl = num(c.c);
+        if (o == null || h == null || l == null || cl == null) return;
+        cd.push({
+          day: c.day || "", t: c.t || c.day || "", ts: num(c.ts),
+          o: o, h: h, l: l, c: cl, n: num(c.n) || 0, delta: num(c.delta)
+        });
+      });
+    } else if (titik.length) {
+      /* Fallback: kelompokkan titik menjadi 1 candle per hari WIB */
+      var byDay = {}, dayOrder = [];
+      titik.forEach(function (r) {
+        var v = num(r.total); if (v == null) return;
+        var tsSec = num(r.ts);
+        var dKey = r.day || (tsSec != null
+          ? new Date((tsSec + 7 * 3600) * 1000).toISOString().slice(0, 10)
+          : String(r.t || "").slice(0, 10));
+        if (!byDay[dKey]) {
+          byDay[dKey] = { day: dKey, t: String(r.t || dKey).slice(0, 6), ts: tsSec, vals: [] };
+          dayOrder.push(dKey);
+        }
+        byDay[dKey].vals.push(v);
+      });
+      var prevC = null;
+      dayOrder.sort().forEach(function (dKey) {
+        var b = byDay[dKey], vals = b.vals;
+        var o0 = prevC != null ? prevC : vals[0];
+        var c1 = vals[vals.length - 1];
+        cd.push({
+          day: dKey, t: b.t, ts: b.ts,
+          o: o0,
+          h: Math.max.apply(null, vals.concat([o0])),
+          l: Math.min.apply(null, vals.concat([o0])),
+          c: c1,
+          n: vals.length
+        });
+        prevC = c1;
+      });
+    }
+
+    if (!cd.length) {
+      if (cap) cap.textContent = "equity live · 1 Hari (1D) · 0 hari";
       if (val) { val.textContent = "—"; val.style.color = ""; }
       var k = mk("text", { x: W / 2, y: H / 2, "text-anchor": "middle" });
-      k.textContent = "riwayat equity belum terkumpul — titik pertama dibuat saat build berikutnya";
+      k.textContent = "riwayat equity belum terkumpul — candle 1D dibuat saat build berikutnya";
       svg.appendChild(k);
       return;
     }
-    /* 20 Nov (permintaan user) — mulai grafik dari modal, bukan dari sisa
-       riwayat demo lama. Titik-titik awal berisi equity $300/$221 sisa run
-       sebelumnya; membiarkannya membuat sumbu turun ke $300 dan seluruh
-       candle tertekan ke atas. Potong titik SEBELUM equity pertama kali
-       menyentuh modal (95% modal). Penurunan di tengah tetap ditampilkan. */
-    if (M != null && M > 0 && titik.length > 2) {
-      for (var iAwal = 0; iAwal < titik.length - 1; iAwal++) {
-        var vAwal = num(titik[iAwal].total);
-        if (vAwal != null && vAwal >= M * .95) {
-          if (iAwal > 0) titik = titik.slice(iAwal);
+
+    if (M != null && M > 0 && cd.length > 2) {
+      for (var iAwal = 0; iAwal < cd.length - 1; iAwal++) {
+        if (cd[iAwal].c >= M * .95) {
+          if (iAwal > 0) cd = cd.slice(iAwal);
           break;
         }
       }
     }
-    if (cap && hist && titik.length !== (hist.n || titik.length)) {
-      var modeTxt = hist.mode === "siklus" ? "tiap siklus build" : "tiap " + (hist.mode || "10 mnt");
-      cap.textContent = "equity live · " + modeTxt + " · " + titik.length
-        + " titik · " + (hist.jendela_jam || 48) + " jam";
+
+    if (cap) {
+      cap.textContent = "equity live · 1 Hari (1D) · " + cd.length + " hari";
+      if (hist && hist.dari && hist.sampai) {
+        cap.title = "dari " + hist.dari + " sampai " + hist.sampai
+          + (hist.n_mentah ? " · " + hist.n_mentah + " siklus tercatat" : "");
+      }
     }
-    var ys = titik.map(function (r) { return num(r.total); }).filter(function (v) { return v !== null; });
-    if (!ys.length) return;
+
+    var ys = [];
+    cd.forEach(function (c) { ys.push(c.h, c.l, c.o, c.c); });
     var hi = Math.max.apply(null, ys), lo = Math.min.apply(null, ys);
-    /* ⚠️ garis modal HANYA ikut menentukan skala kalau dekat dengan equity.
-       Kalau modal jauh di bawah (mis. $300 vs equity $1.3k), memasukkannya
-       membuat semua candle gepeng di satu garis dan separuh grafik kosong. */
     var rentangData = hi - lo || Math.max(1, Math.abs(hi) * .01);
-    var modalTampil = M != null && M >= lo - rentangData * .15 && M <= hi + rentangData * .15;
+    var modalTampil = M != null && M >= lo - rentangData * .20 && M <= hi + rentangData * .20;
     if (modalTampil) { if (M > hi) hi = M; if (M < lo) lo = M; }
     if (hi === lo) { hi += 1; lo -= 1; }
-    var pd = (hi - lo) * .12, bawah = (hi - lo) * .03;   /* bawah mepet data */
+    var pd = (hi - lo) * .12, bawah = (hi - lo) * .05;
     hi += pd; lo -= bawah;
 
-    /* titik → candle dengan JARAK WAKTU TETAP.
-       Dulu dibagi rata per jumlah titik; karena titik datang tak rata (6 dtk –
-       59 mnt), tiap batang mewakili rentang waktu berbeda dan grafiknya jadi
-       renggang-patah. Sekarang satu batang = satu slot waktu (mis. 30 mnt),
-       jadi ritmenya rata seperti candle sungguhan. Slot kosong diisi harga
-       terakhir (doji datar), bukan dilewati, supaya jumlah batang tetap. */
-    var cd = [], t0 = num(titik[0].ts), t1 = num(titik[titik.length - 1].ts);
-    var lebarDetik = 0, nB = 0;
-    if (t0 != null && t1 != null && t1 - t0 > 600 && titik.length > 4) {
-      var adaTs = titik.filter(function (r) { return num(r.ts) != null; }).length;
-      if (adaTs >= titik.length * .9) {
-        var span = t1 - t0;
-        nB = Math.max(8, Math.min(44, Math.round(span / 1800)));   /* ~30 mnt/batang */
-        lebarDetik = span / nB;
-      }
-    }
-    if (nB) {
-      var ember = [], terakhir = titik[0].total;
-      for (var bi = 0; bi < nB; bi++) ember.push([]);
-      titik.forEach(function (r) {
-        var v = num(r.total); if (v == null) return;
-        var k = Math.min(nB - 1, Math.max(0, Math.floor((num(r.ts) - t0) / lebarDetik)));
-        ember[k].push({ v: v, t: r.t, ts: r.ts });
-      });
-      for (var bj = 0; bj < nB; bj++) {
-        var seg = ember[bj];
-        var o0 = num(terakhir);
-        if (!seg.length) {                    /* slot kosong: doji datar, rhythm tetap */
-          var tLalu = cd.length ? cd[cd.length - 1].t : titik[0].t;
-          cd.push({ o: o0, c: o0, h: o0, l: o0, t: tLalu, ts: t0 + bj * lebarDetik });
-          continue;
-        }
-        var vals = seg.map(function (x) { return x.v; });
-        var c1 = vals[vals.length - 1];
-        cd.push({
-          o: o0, c: c1,
-          h: Math.max.apply(null, vals.concat([o0])),
-          l: Math.min.apply(null, vals.concat([o0])),
-          t: seg[0].t, ts: seg[0].ts, n: vals.length
-        });
-        terakhir = c1;
-      }
-    } else {
-      /* fallback: data tanpa cap waktu — bagi rata seperti sebelumnya */
-      nB = Math.min(titik.length, 44);
-      var per = titik.length / nB;
-      for (var bk = 0; bk < nB; bk++) {
-        var a = Math.floor(bk * per), z = Math.min(titik.length, Math.floor((bk + 1) * per));
-        if (z <= a) z = a + 1;
-        var sg = titik.slice(a, z).map(function (r) { return num(r.total); })
-          .filter(function (v) { return v !== null; });
-        if (!sg.length) continue;
-        var p0 = cd.length ? cd[cd.length - 1].c : sg[0];
-        cd.push({
-          o: p0, c: sg[sg.length - 1],
-          h: Math.max.apply(null, sg.concat([p0])),
-          l: Math.min.apply(null, sg.concat([p0])),
-          t: titik[a].t, ts: titik[a].ts
-        });
-      }
-    }
-    if (!cd.length) return;
-
     var plotW = W - P.l - P.r, step = plotW / cd.length;
-    /* batang gemuk hampir menyentuh tetangganya: ritme rapat seperti candle
-       exchange, bukan deretan balok renggang. */
-    var barW = Math.max(4, Math.min(13, step * .52));
+    var barW = Math.max(10, Math.min(34, step * .56));
     var X = function (i) { return P.l + step * (i + .5); };
     var Y = function (v) { return P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b); };
     var cls = function (c) { return c > 0 ? "eq-up" : c < 0 ? "eq-dn" : "eq-flat"; };
@@ -3011,8 +2983,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       val.style.color = "var(--" + (akhir < (M == null ? akhir : M) ? "dn" : "up") + ")";
     }
 
-    /* latar dot-matrix: tekstur chart crypto, tapi warnanya dari tema
-       terminal (var(--line-2)) supaya tidak terasa tempelan. */
     var defs = mk("defs"); svg.appendChild(defs);
     var pat = mk("pattern", { id: "boteqvdot", width: 15, height: 15, patternUnits: "userSpaceOnUse" });
     pat.appendChild(mk("circle", { cx: 1.6, cy: 1.6, r: 1.35, style: "fill:var(--line-2)", "fill-opacity": 1 }));
@@ -3020,10 +2990,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     svg.appendChild(mk("rect", { x: P.l, y: P.t, width: plotW, height: H - P.t - P.b,
       fill: "url(#boteqvdot)", "fill-opacity": .62, "class": "eq-bgdots" }));
 
-    /* grid horizontal + label harga, plus garis vertikal di posisi label waktu */
-    /* Label sumbu dimulai dari MODAL ($1.000), bukan dari titik terendah:
-       penurunan di bawah modal tetap tergambar, tapi tidak lagi memunculkan
-       angka aneh di bawah $1.000. Kalau modal di luar skala, kembali rata. */
     var nG = 5, dasar = (M != null && M > lo && M < hi) ? M : lo;
     for (var g = 0; g <= nG; g++) {
       var nv = hi - (hi - dasar) * g / nG;
@@ -3035,17 +3001,25 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         : "$" + nv.toFixed(1);
       svg.appendChild(lb);
     }
-    var tick = [0, Math.floor((cd.length - 1) / 3), Math.floor(2 * (cd.length - 1) / 3), cd.length - 1];
+
+    var tick = [];
+    if (cd.length <= 10) {
+      for (var ti = 0; ti < cd.length; ti++) tick.push(ti);
+    } else {
+      var nTicks = 6;
+      for (var tj = 0; tj < nTicks; tj++) {
+        tick.push(Math.round(tj * (cd.length - 1) / (nTicks - 1)));
+      }
+    }
     var sudah = {};
     tick.forEach(function (i) {
-      if (sudah[i]) return; sudah[i] = 1;
+      if (sudah[i] || !cd[i]) return; sudah[i] = 1;
       svg.appendChild(mk("line", { x1: X(i), x2: X(i), y1: P.t, y2: H - P.t - P.b, "class": "eq-vgrid" }));
       var t = mk("text", { x: X(i), y: H - 7, "text-anchor": "middle" });
-      t.textContent = String(cd[i].t || "").split(" ").pop();   // "20 Nov 15:20" → "15:20"
+      t.textContent = String(cd[i].t || cd[i].day || "");
       svg.appendChild(t);
     });
-    /* garis modal: acuan untung/rugi. Kalau modal di luar skala, garisnya
-       ditempel di dasar plot supaya tetap terlihat tanpa merusak skala. */
+
     if (M != null) {
       var yM = modalTampil ? Y(M) : H - P.b;
       svg.appendChild(mk("line", { x1: P.l, x2: W - P.r, y1: yM, y2: yM, "class": "z" }));
@@ -3054,8 +3028,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       svg.appendChild(lm);
     }
 
-    /* candle: wick dulu supaya body selalu menutupinya */
-    var delay = function (el, i) { el.style.setProperty("--d", Math.min(760, i * 15) + "ms"); };
+    var delay = function (el, i) { el.style.setProperty("--d", Math.min(760, i * 28) + "ms"); };
     cd.forEach(function (c, i) {
       var naik = c.c >= c.o, kls = naik ? "eq-up" : "eq-dn";
       var x = X(i), yO = Y(c.o), yC = Y(c.c);
@@ -3065,17 +3038,19 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var tinggi = datar ? 3 : Math.abs(yC - yO);
       var top = datar ? yO - tinggi / 2 : Math.min(yO, yC);
       var body = mk("rect", { x: x - barW / 2, y: top, width: barW, height: tinggi,
-        rx: datar ? 0 : Math.min(1.5, barW / 4),
+        rx: datar ? 0 : Math.min(2, barW / 5),
         "class": "eq-body eq-c " + kls + (datar ? " doji" : "") + (i === cd.length - 1 ? " last" : "") });
+      var dVal = c.delta != null ? c.delta : (c.c - c.o);
       var tt = mk("title");
-      tt.textContent = (c.t || "") + " · O " + usd(c.o) + " · H " + usd(c.h)
-        + " · L " + usd(c.l) + " · C " + usd(c.c);
+      tt.textContent = (c.t || "") + (c.day ? " (" + c.day + ")" : "")
+        + " · O " + usd(c.o) + " · H " + usd(c.h) + " · L " + usd(c.l) + " · C " + usd(c.c)
+        + " (" + (dVal >= 0 ? "+" : "−") + "$" + Math.abs(dVal).toFixed(2) + ")"
+        + (c.n ? " · " + c.n + " titik" : "");
       wick.appendChild(tt); body.appendChild(tt.cloneNode(true));
       delay(wick, i); delay(body, i);
       svg.appendChild(wick); svg.appendChild(body);
     });
 
-    /* garis + tag harga terakhir, seperti chart exchange */
     var garisAkhir = mk("line", { x1: X(cd.length - 1) + barW / 2, x2: W - P.r + 4,
       y1: Y(akhir), y2: Y(akhir), "class": "eq-lastline " + warna });
     svg.appendChild(garisAkhir);
@@ -3087,7 +3062,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     tagTxt.textContent = usd(akhir, 1);
     tag.appendChild(tagTxt);
     svg.appendChild(tag);
-    /* titik live berdenyut di close terakhir */
     svg.appendChild(mk("circle", { cx: X(cd.length - 1), cy: Y(akhir), r: 3.6,
       "class": "eq-live " + warna, style: "fill:var(--" + (warna === "eq-up" ? "up" : warna === "eq-dn" ? "dn" : "fg-3") + ");stroke:none" }));
 
@@ -3096,16 +3070,21 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       badge.hidden = false;
       badge.className = "eq-now on dot";
       badge.style.color = warna === "eq-up" ? "var(--up)" : warna === "eq-dn" ? "var(--dn)" : "var(--fg-3)";
-      badge.textContent = "live · " + String((cd[cd.length - 1] || {}).t || "").split(" ").pop();
+      badge.textContent = "live 1D · " + String((cd[cd.length - 1] || {}).t || "");
     }
 
-    /* penanda tiap posisi yang DITUTUP: segitiga di puncak/dasar candle
-       terdekat + label R, mengikuti gaya marker chart crypto. */
     var tk = (tutupTitik || []).slice().sort(function (a, b) { return a.ts - b.ts; });
     var xLabelTerakhir = -1e9, nLabel = 0;
     tk.forEach(function (t) {
-      var idx = 0;
-      for (var i = cd.length - 1; i >= 0; i--) if (cd[i].ts && cd[i].ts <= t.ts) { idx = i; break; }
+      var tDay = t.day || (t.ts ? new Date((Number(t.ts) + 7 * 3600) * 1000).toISOString().slice(0, 10) : "");
+      var idx = -1;
+      if (tDay) {
+        for (var di = cd.length - 1; di >= 0; di--) if (cd[di].day === tDay) { idx = di; break; }
+      }
+      if (idx < 0) {
+        idx = 0;
+        for (var i = cd.length - 1; i >= 0; i--) if (cd[i].ts && cd[i].ts <= t.ts) { idx = i; break; }
+      }
       var menang = t.r > 0, x = X(idx);
       var kls = menang ? "eq-up" : t.r < 0 ? "eq-dn" : "eq-flat";
       var kolor = menang ? "var(--up)" : t.r < 0 ? "var(--dn)" : "var(--fg-3)";
@@ -10625,7 +10604,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     return { dayKey: todayWib, timeShort: "" };
   }
 
-  function collectRecapItems() {
+  function collectRecapItems(opts) {
+    var botOnly = Boolean(opts && opts.botOnly);
     var out = [];
     var seen = {};
     var B = (DATA && DATA.bot) || BOT_LAST || {};
@@ -10635,7 +10615,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     function addUnique(item) {
       var sym = String(item.sym || "").toUpperCase();
       if (!sym) return;
-      var k = sym + "|" + String(item.dir || "").toLowerCase() + "|" + (item.dayKey || todayWib) + "|" + (item.kind || "");
+      var k = sym + "|" + String(item.dir || "").toLowerCase() + "|" + (item.dayKey || todayWib) + "|" + (item.kind || "")
+        + (botOnly ? ("|" + (item.timeShort || "")) : "");
       if (seen[k]) return;
       seen[k] = true;
       out.push(item);
@@ -10700,7 +10681,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       });
     });
 
-    if (DATA && DATA.live) {
+    if (!botOnly && DATA && DATA.live) {
       Object.keys(DATA.live).forEach(function (tf) {
         var blk = DATA.live[tf];
         if (!blk || !Array.isArray(blk.sinyal)) return;
@@ -10752,13 +10733,16 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (!btn) return;
     btn.addEventListener("click", function () {
       if (!window.QKUK_SHARE || !window.QKUK_SHARE.openRecap) return;
-      var items = collectRecapItems();
+      var botOnly = sel === "#bot-recap-btn";
+      var items = collectRecapItems({ botOnly: botOnly });
       var todayWib = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
       var hasToday = items.some(function (x) { return !x.dayKey || x.dayKey === todayWib; });
       window.QKUK_SHARE.openRecap(items, {
         aspect: "stories",
         filter: hasToday ? "today" : (items.some(function (x) { return x.kind === "open"; }) ? "open" : "yesterday"),
-        date: todayWib
+        date: todayWib,
+        botOnly: botOnly,
+        title: botOnly ? "REKAP EKSEKUSI AGENT HARNESS" : ""
       });
     });
   });
