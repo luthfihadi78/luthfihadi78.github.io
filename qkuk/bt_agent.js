@@ -37,6 +37,9 @@
     compView: "all",
     compFilter: "",
     compAksi: "all",
+    stage3Date: "",
+    stage3View: "engines",
+    cliRunIdx: 0,
     runIndex: 0,
     overlays: { ob: true, fvg: true, eng: true, sr: true, disp: true, levels: true },
     prices: {},        // sym -> { p, t, src }
@@ -1955,127 +1958,435 @@
     host.appendChild(sec);
   }
 
+  function extractStage3Date(run) {
+    if (!run || typeof run !== "object") return "";
+    if (run.extra && run.extra.tanggal) return String(run.extra.tanggal).slice(0, 10);
+    var rid = String(run.run_id || "");
+    var m1 = rid.match(/stage3-daily-tune-(\d{4}-\d{2}-\d{2})/);
+    if (m1) return m1[1];
+    var m2 = String(run.title || "").match(/(\d{4}-\d{2}-\d{2})/);
+    if (m2) return m2[1];
+    return String(run.ts_wib || "").slice(0, 10) || "—";
+  }
+
+  function buildRunCardDetail(container, run) {
+    container.innerHTML = "";
+    if (!run) return;
+    var base = run.baseline || {}, cand = run.candidate || {}, delt = run.delta || {};
+    var mGrid = el("div", "bta-run-metrics");
+    [
+      ["Trades", (base.n != null ? base.n : "—") + " → " + (cand.n != null ? cand.n : "—"), ""],
+      ["Winrate", (base.wr != null ? base.wr + "%" : "—") + " → " + (cand.wr != null ? cand.wr + "%" : "—"),
+        (delt.wr != null ? sgn(delt.wr, 1) + "%" : ""), num(delt.wr) >= 0 ? "pos" : "neg"],
+      ["Avg R", sgn(base.avg_r, 3) + " → " + sgn(cand.avg_r, 3),
+        (delt.avg_r != null ? sgn(delt.avg_r, 3) + "R" : ""), num(delt.avg_r) >= 0 ? "pos" : "neg"],
+      ["Net R", sgn(base.net_r, 2) + " → " + sgn(cand.net_r, 2),
+        (delt.net_r != null ? sgn(delt.net_r, 2) + "R" : ""), num(delt.net_r) >= 0 ? "pos" : "neg"],
+      ["Profit Factor", (base.pf != null ? base.pf : "—") + " → " + (cand.pf != null ? cand.pf : "—"), ""],
+      ["Max DD R", sgn(base.max_dd_r, 2) + " → " + sgn(cand.max_dd_r, 2),
+        (delt.max_dd_r != null ? sgn(delt.max_dd_r, 2) + "R" : ""), num(delt.max_dd_r) >= 0 ? "pos" : "neg"]
+    ].forEach(function (m) {
+      var box = el("div", "bta-rm-cell");
+      box.appendChild(el("span", "bta-rm-l", m[0]));
+      box.appendChild(el("b", "bta-rm-v", m[1]));
+      if (m[2]) box.appendChild(el("small", "bta-rm-d " + (m[3] || ""), m[2]));
+      mGrid.appendChild(box);
+    });
+    container.appendChild(mGrid);
+
+    if (Array.isArray(run.changes) && run.changes.length) {
+      var chBox = el("div", "bta-term-changes");
+      chBox.appendChild(el("div", "bta-sub-h", "Updated Changes"));
+      var ul = el("ul", "bta-chg-list");
+      run.changes.forEach(function (ch) {
+        ul.appendChild(el("li", null, ch));
+      });
+      chBox.appendChild(ul);
+      container.appendChild(chBox);
+    }
+
+    var subGrid = el("div", "bta-run-subgrid");
+    if (Array.isArray(run.component_deltas) && run.component_deltas.length) {
+      var cWrap = el("div", "tw bta-run-tw");
+      var t1 = el("table", "bta-mini-tbl");
+      t1.innerHTML = "<thead><tr><th>Component</th><th>Before</th><th>After</th><th>Δ WR</th><th>Δ R</th></tr></thead>";
+      var tb1 = el("tbody");
+      run.component_deltas.forEach(function (cd) {
+        var tr = el("tr");
+        tr.appendChild(el("td", "sym", cd.component || "—"));
+        tr.appendChild(el("td", "n", fmtFixed(cd.wr_before, 1, "%")));
+        tr.appendChild(el("td", "n", fmtFixed(cd.wr_after, 1, "%")));
+        var dWr = el("td", "n", cd.delta_wr != null ? sgn(cd.delta_wr, 1) + "%" : "—");
+        dWr.style.color = num(cd.delta_wr) >= 0 ? "var(--up)" : "var(--dn)";
+        tr.appendChild(dWr);
+        var dR = el("td", "n", cd.delta_r != null ? sgn(cd.delta_r, 2) + "R" : "—");
+        dR.style.color = num(cd.delta_r) >= 0 ? "var(--up)" : "var(--dn)";
+        tr.appendChild(dR);
+        tb1.appendChild(tr);
+      });
+      t1.appendChild(tb1);
+      cWrap.appendChild(t1);
+      subGrid.appendChild(cWrap);
+    }
+    if (Array.isArray(run.per_engine) && run.per_engine.length) {
+      var eWrap = el("div", "tw bta-run-tw");
+      var t2 = el("table", "bta-mini-tbl");
+      t2.innerHTML = "<thead><tr><th>Engine</th><th>Long (n · WR · NetR)</th><th>Short (n · WR · NetR)</th></tr></thead>";
+      var tb2 = el("tbody");
+      run.per_engine.forEach(function (pe) {
+        var tr = el("tr");
+        tr.appendChild(el("td", "sym", pe.engine || "—"));
+        var l = pe.long || {}, s = pe.short || {};
+        var lCell = el("td", "n", l.n ? (l.n + " · " + fmtFixed(l.wr, 1, "%") + " · " + sgn(l.net_r, 2) + "R") : "0");
+        if (l.n) lCell.style.color = num(l.net_r) >= 0 ? "var(--up)" : "var(--dn)";
+        var sCell = el("td", "n", s.n ? (s.n + " · " + fmtFixed(s.wr, 1, "%") + " · " + sgn(s.net_r, 2) + "R") : "0");
+        if (s.n) sCell.style.color = num(s.net_r) >= 0 ? "var(--up)" : "var(--dn)";
+        tr.appendChild(lCell);
+        tr.appendChild(sCell);
+        tb2.appendChild(tr);
+      });
+      t2.appendChild(tb2);
+      eWrap.appendChild(t2);
+      subGrid.appendChild(eWrap);
+    }
+    if (subGrid.childNodes.length) container.appendChild(subGrid);
+    if (run.report_paths) {
+      container.appendChild(el("div", "bta-term-foot",
+        "run_id: " + (run.run_id || "—")
+        + (run.report_paths.json ? " · json: " + run.report_paths.json : "")
+        + (run.report_paths.md ? " · md: " + run.report_paths.md : "")));
+    }
+  }
+
   function renderBacktestRunLog(host, ba) {
     var sec = el("div", "bta-sec");
     sec.id = "bta-sec-runs";
     var sh = el("div", "sec-h");
     var h2 = el("h2");
-    h2.innerHTML = "<i>&gt;</i> Persistent CLI Backtest Run Log";
+    h2.innerHTML = "<i>&gt;</i> Persistent CLI Backtest &amp; Stage 3 Tuning Log";
     sh.appendChild(h2);
-    sh.appendChild(el("span", "hint", "logs/backtest_runs.jsonl · standardized format · perubahan, delta komponen & hasil Long/Short per engine"));
+    sh.appendChild(el("span", "hint", "1 tabel terpadu Stage 3 dengan filter tanggal + tabel ringkas CLI backtest"));
     sec.appendChild(sh);
 
-    var runs = (ba && Array.isArray(ba.backtest_runs)) ? ba.backtest_runs.slice().reverse() : [];
+    var runs = (ba && Array.isArray(ba.backtest_runs)) ? ba.backtest_runs.slice() : [];
     if (!runs.length) {
       sec.appendChild(el("div", "empty", "Belum ada entri di logs/backtest_runs.jsonl."));
       host.appendChild(sec);
       return;
     }
 
+    // Separate & deduplicate Stage 3 by YYYY-MM-DD (keep latest per day)
+    var s3Map = {};
+    var cliRuns = [];
     runs.forEach(function (run) {
-      var card = el("div", "bta-term-card");
-      var top = el("div", "bta-term-head");
-      var titleBox = el("div", "bta-term-title");
-      titleBox.appendChild(el("span", "bta-stage-pill", String(run.stage || "run").toUpperCase()));
-      titleBox.appendChild(el("b", null, run.title || run.run_id || "Backtest Run"));
-      top.appendChild(titleBox);
-      top.appendChild(el("span", "bta-term-meta",
-        (run.ts_wib || "—") + " · " + (run.window_days || "—") + "d · " + (run.aturan_hash || "—")));
-      card.appendChild(top);
-
-      // Baseline vs Candidate Summary Table
-      var base = run.baseline || {}, cand = run.candidate || {}, delt = run.delta || {};
-      var mGrid = el("div", "bta-run-metrics");
-      [
-        ["Trades", (base.n != null ? base.n : "—") + " → " + (cand.n != null ? cand.n : "—"), ""],
-        ["Winrate", (base.wr != null ? base.wr + "%" : "—") + " → " + (cand.wr != null ? cand.wr + "%" : "—"),
-          (delt.wr != null ? sgn(delt.wr, 1) + "%" : ""), num(delt.wr) >= 0 ? "pos" : "neg"],
-        ["Avg R", sgn(base.avg_r, 3) + " → " + sgn(cand.avg_r, 3),
-          (delt.avg_r != null ? sgn(delt.avg_r, 3) + "R" : ""), num(delt.avg_r) >= 0 ? "pos" : "neg"],
-        ["Net R", sgn(base.net_r, 2) + " → " + sgn(cand.net_r, 2),
-          (delt.net_r != null ? sgn(delt.net_r, 2) + "R" : ""), num(delt.net_r) >= 0 ? "pos" : "neg"],
-        ["Profit Factor", (base.pf != null ? base.pf : "—") + " → " + (cand.pf != null ? cand.pf : "—"), ""],
-        ["Max DD R", sgn(base.max_dd_r, 2) + " → " + sgn(cand.max_dd_r, 2),
-          (delt.max_dd_r != null ? sgn(delt.max_dd_r, 2) + "R" : ""), num(delt.max_dd_r) >= 0 ? "pos" : "neg"]
-      ].forEach(function (m) {
-        var box = el("div", "bta-rm-cell");
-        box.appendChild(el("span", "bta-rm-l", m[0]));
-        box.appendChild(el("b", "bta-rm-v", m[1]));
-        if (m[2]) box.appendChild(el("small", "bta-rm-d " + (m[3] || ""), m[2]));
-        mGrid.appendChild(box);
-      });
-      card.appendChild(mGrid);
-
-      // Changes Applied
-      if (Array.isArray(run.changes) && run.changes.length) {
-        var chBox = el("div", "bta-term-changes");
-        chBox.appendChild(el("div", "bta-sub-h", "Updated Changes"));
-        var ul = el("ul", "bta-chg-list");
-        run.changes.forEach(function (ch) {
-          ul.appendChild(el("li", null, ch));
-        });
-        chBox.appendChild(ul);
-        card.appendChild(chBox);
+      var st = String(run.stage || "").toLowerCase();
+      if (st === "stage3") {
+        var dKey = extractStage3Date(run);
+        var prev = s3Map[dKey];
+        if (!prev || String(run.ts_wib || "") >= String(prev.ts_wib || "")) {
+          s3Map[dKey] = run;
+        }
+      } else {
+        cliRuns.push(run);
       }
-
-      // Component Winrate Deltas & Per-Engine Long/Short Results
-      var subGrid = el("div", "bta-run-subgrid");
-      if (Array.isArray(run.component_deltas) && run.component_deltas.length) {
-        var cWrap = el("div", "tw bta-run-tw");
-        var t1 = el("table", "bta-mini-tbl");
-        t1.innerHTML = "<thead><tr><th>Component</th><th>Before</th><th>After</th><th>Δ WR</th><th>Δ R</th></tr></thead>";
-        var tb1 = el("tbody");
-        run.component_deltas.forEach(function (cd) {
-          var tr = el("tr");
-          tr.appendChild(el("td", "sym", cd.component || "—"));
-          tr.appendChild(el("td", "n", fmtFixed(cd.wr_before, 1, "%")));
-          tr.appendChild(el("td", "n", fmtFixed(cd.wr_after, 1, "%")));
-          var dWr = el("td", "n", cd.delta_wr != null ? sgn(cd.delta_wr, 1) + "%" : "—");
-          dWr.style.color = num(cd.delta_wr) >= 0 ? "var(--up)" : "var(--dn)";
-          tr.appendChild(dWr);
-          var dR = el("td", "n", cd.delta_r != null ? sgn(cd.delta_r, 2) + "R" : "—");
-          dR.style.color = num(cd.delta_r) >= 0 ? "var(--up)" : "var(--dn)";
-          tr.appendChild(dR);
-          tb1.appendChild(tr);
-        });
-        t1.appendChild(tb1);
-        cWrap.appendChild(t1);
-        subGrid.appendChild(cWrap);
-      }
-
-      if (Array.isArray(run.per_engine) && run.per_engine.length) {
-        var eWrap = el("div", "tw bta-run-tw");
-        var t2 = el("table", "bta-mini-tbl");
-        t2.innerHTML = "<thead><tr><th>Engine</th><th>Long (n · WR · NetR)</th><th>Short (n · WR · NetR)</th></tr></thead>";
-        var tb2 = el("tbody");
-        run.per_engine.forEach(function (pe) {
-          var tr = el("tr");
-          tr.appendChild(el("td", "sym", pe.engine || "—"));
-          var l = pe.long || {};
-          var s = pe.short || {};
-          var lCell = el("td", "n", l.n ? (l.n + " · " + fmtFixed(l.wr, 1, "%") + " · " + sgn(l.net_r, 2) + "R") : "0");
-          if (l.n) lCell.style.color = num(l.net_r) >= 0 ? "var(--up)" : "var(--dn)";
-          var sCell = el("td", "n", s.n ? (s.n + " · " + fmtFixed(s.wr, 1, "%") + " · " + sgn(s.net_r, 2) + "R") : "0");
-          if (s.n) sCell.style.color = num(s.net_r) >= 0 ? "var(--up)" : "var(--dn)";
-          tr.appendChild(lCell);
-          tr.appendChild(sCell);
-          tb2.appendChild(tr);
-        });
-        t2.appendChild(tb2);
-        eWrap.appendChild(t2);
-        subGrid.appendChild(eWrap);
-      }
-      if (subGrid.childNodes.length) card.appendChild(subGrid);
-
-      if (run.report_paths) {
-        card.appendChild(el("div", "bta-term-foot",
-          "run_id: " + (run.run_id || "—")
-          + (run.report_paths.json ? " · json: " + run.report_paths.json : "")
-          + (run.report_paths.md ? " · md: " + run.report_paths.md : "")));
-      }
-
-      sec.appendChild(card);
     });
+    var s3Dates = Object.keys(s3Map).sort().reverse();
+    cliRuns.reverse();
+
+    // 1. ONE Unified Stage 3 Daily Tuning Card + Table with Date Filter
+    if (s3Dates.length) {
+      if (!STATE.stage3Date || !s3Map[STATE.stage3Date]) STATE.stage3Date = s3Dates[0];
+
+      var s3Card = el("div", "bta-term-card bta-s3-unified");
+      s3Card.id = "bta-s3-card";
+
+      var top = el("div", "bta-term-head bta-s3-head");
+      var titleBox = el("div", "bta-term-title");
+      titleBox.appendChild(el("span", "bta-stage-pill", "STAGE 3"));
+      titleBox.appendChild(el("b", null, "Daily Evaluation & Queue Tuning (Filter Tanggal)"));
+      top.appendChild(titleBox);
+
+      var filterBar = el("div", "bta-s3-controls");
+      var lblD = el("label", "bta-s3-lbl", "Tanggal:");
+      lblD.setAttribute("for", "bta-s3-date");
+      filterBar.appendChild(lblD);
+
+      var selDate = el("select", "bta-sel bta-s3-select");
+      selDate.id = "bta-s3-date";
+      s3Dates.forEach(function (d) {
+        var opt = document.createElement("option");
+        opt.value = d;
+        opt.textContent = d;
+        if (d === STATE.stage3Date) opt.selected = true;
+        selDate.appendChild(opt);
+      });
+      filterBar.appendChild(selDate);
+
+      var pillBox = el("div", "bta-s3-date-pills");
+      pillBox.id = "bta-s3-pills";
+      s3Dates.slice(0, 7).forEach(function (d) {
+        var p = el("button", "bta-pill" + (d === STATE.stage3Date ? " on" : ""), d.slice(5, 10));
+        p.type = "button";
+        p.setAttribute("data-date", d);
+        p.title = "Filter Stage 3 tanggal " + d;
+        p.addEventListener("click", function () {
+          STATE.stage3Date = d;
+          selDate.value = d;
+          renderSelectedStage3();
+        });
+        pillBox.appendChild(p);
+      });
+      filterBar.appendChild(pillBox);
+      top.appendChild(filterBar);
+      s3Card.appendChild(top);
+
+      var viewBar = el("div", "bta-s3-viewbar");
+      var metaSpan = el("span", "bta-term-meta");
+      metaSpan.id = "bta-s3-meta";
+      viewBar.appendChild(metaSpan);
+
+      var tabBox = el("div", "bta-comp-tools");
+      [
+        ["engines", "Per-Engine LONG / SHORT"],
+        ["deltas", "Component Δ WR / NetR"],
+        ["combos", "Best LONG & SHORT Combos"]
+      ].forEach(function (vw) {
+        var b = el("button", "bta-pill" + (STATE.stage3View === vw[0] ? " on" : ""), vw[1]);
+        b.type = "button";
+        b.setAttribute("data-s3view", vw[0]);
+        b.addEventListener("click", function () {
+          STATE.stage3View = vw[0];
+          renderSelectedStage3();
+        });
+        tabBox.appendChild(b);
+      });
+      viewBar.appendChild(tabBox);
+      s3Card.appendChild(viewBar);
+
+      var kpiWrap = el("div", "bta-run-metrics");
+      kpiWrap.id = "bta-s3-kpis";
+      s3Card.appendChild(kpiWrap);
+
+      var chgWrap = el("div", "bta-term-changes");
+      chgWrap.id = "bta-s3-changes";
+      s3Card.appendChild(chgWrap);
+
+      var tw = el("div", "tw bta-s3-tw");
+      var tbl = el("table", "bta-mini-tbl");
+      tbl.id = "bta-s3-unified-table";
+      tw.appendChild(tbl);
+      s3Card.appendChild(tw);
+
+      var footWrap = el("div", "bta-term-foot");
+      footWrap.id = "bta-s3-foot";
+      s3Card.appendChild(footWrap);
+
+      function renderSelectedStage3() {
+        var dCur = STATE.stage3Date || s3Dates[0];
+        var run = s3Map[dCur] || s3Map[s3Dates[0]];
+        Array.prototype.slice.call(pillBox.querySelectorAll(".bta-pill")).forEach(function (p) {
+          p.classList.toggle("on", p.getAttribute("data-date") === dCur);
+        });
+        Array.prototype.slice.call(tabBox.querySelectorAll(".bta-pill")).forEach(function (p) {
+          p.classList.toggle("on", p.getAttribute("data-s3view") === STATE.stage3View);
+        });
+        metaSpan.textContent = (run.ts_wib || "—") + " · " + (run.window_days || 14) + "d · " + (run.aturan_hash || "—");
+
+        var base = run.baseline || {}, cand = run.candidate || {}, delt = run.delta || {};
+        kpiWrap.innerHTML = "";
+        [
+          ["Trades", (base.n != null ? base.n : "—") + " → " + (cand.n != null ? cand.n : "—"), ""],
+          ["Winrate", (base.wr != null ? base.wr + "%" : "—") + " → " + (cand.wr != null ? cand.wr + "%" : "—"),
+            (delt.wr != null ? sgn(delt.wr, 1) + "%" : ""), num(delt.wr) >= 0 ? "pos" : "neg"],
+          ["Avg R", sgn(base.avg_r, 3) + " → " + sgn(cand.avg_r, 3),
+            (delt.avg_r != null ? sgn(delt.avg_r, 3) + "R" : ""), num(delt.avg_r) >= 0 ? "pos" : "neg"],
+          ["Net R", sgn(base.net_r, 2) + " → " + sgn(cand.net_r, 2),
+            (delt.net_r != null ? sgn(delt.net_r, 2) + "R" : ""), num(delt.net_r) >= 0 ? "pos" : "neg"],
+          ["Profit Factor", (base.pf != null ? base.pf : "—") + " → " + (cand.pf != null ? cand.pf : "—"), ""],
+          ["Max DD R", sgn(base.max_dd_r, 2) + " → " + sgn(cand.max_dd_r, 2),
+            (delt.max_dd_r != null ? sgn(delt.max_dd_r, 2) + "R" : ""), num(delt.max_dd_r) >= 0 ? "pos" : "neg"]
+        ].forEach(function (m) {
+          var box = el("div", "bta-rm-cell");
+          box.appendChild(el("span", "bta-rm-l", m[0]));
+          box.appendChild(el("b", "bta-rm-v", m[1]));
+          if (m[2]) box.appendChild(el("small", "bta-rm-d " + (m[3] || ""), m[2]));
+          kpiWrap.appendChild(box);
+        });
+
+        chgWrap.innerHTML = "";
+        var extraHr = (run.extra && run.extra.harness_review) || (dCur === ((ba.daily_review || {}).tanggal) ? ba.harness_review : null);
+        if (extraHr && Array.isArray(extraHr.rekomendasi) && extraHr.rekomendasi.length) {
+          var hrStrip = el("div", "bta-s3-hrstrip", "Agent Harness Review: " + extraHr.rekomendasi.join(" · "));
+          chgWrap.appendChild(hrStrip);
+        }
+        if (Array.isArray(run.changes) && run.changes.length) {
+          var ul = el("ul", "bta-chg-list");
+          run.changes.forEach(function (ch) { ul.appendChild(el("li", null, ch)); });
+          chgWrap.appendChild(ul);
+        }
+
+        tbl.innerHTML = "";
+        var tb = el("tbody");
+        if (STATE.stage3View === "deltas") {
+          tbl.innerHTML = "<thead><tr><th>Component (Engine × Side)</th><th>WR Before</th><th>WR After</th><th>Δ WR</th><th>Δ R</th></tr></thead>";
+          var cds = Array.isArray(run.component_deltas) ? run.component_deltas : [];
+          if (!cds.length) {
+            var tr0 = el("tr");
+            var td0 = el("td", "dim", "Belum ada component_deltas pada tanggal " + dCur + ".");
+            td0.colSpan = 5;
+            tr0.appendChild(td0);
+            tb.appendChild(tr0);
+          } else {
+            cds.forEach(function (cd) {
+              var tr = el("tr");
+              tr.appendChild(el("td", "sym", cd.component || "—"));
+              tr.appendChild(el("td", "n", fmtFixed(cd.wr_before, 1, "%")));
+              tr.appendChild(el("td", "n", fmtFixed(cd.wr_after, 1, "%")));
+              var dWr = el("td", "n", cd.delta_wr != null ? sgn(cd.delta_wr, 1) + "%" : "—");
+              dWr.style.color = num(cd.delta_wr) >= 0 ? "var(--up)" : "var(--dn)";
+              tr.appendChild(dWr);
+              var dR = el("td", "n", cd.delta_r != null ? sgn(cd.delta_r, 2) + "R" : "—");
+              dR.style.color = num(cd.delta_r) >= 0 ? "var(--up)" : "var(--dn)";
+              tr.appendChild(dR);
+              tb.appendChild(tr);
+            });
+          }
+        } else if (STATE.stage3View === "combos") {
+          tbl.innerHTML = "<thead><tr><th>Side</th><th>Engine · Komposisi (SIG/WL · Indikator)</th><th>N</th><th>WR%</th><th>Avg R</th><th>Net R</th><th>Aksi</th></tr></thead>";
+          var tlCur = ba.tuning_live || {};
+          var longC = (run.extra && Array.isArray(run.extra.best_long_combos) && run.extra.best_long_combos)
+            || (dCur === tlCur.tanggal ? (tlCur.best_long_combos || tlCur.top_long_combos || []) : []);
+          var shortC = (run.extra && Array.isArray(run.extra.best_short_combos) && run.extra.best_short_combos)
+            || (dCur === tlCur.tanggal ? (tlCur.best_short_combos || tlCur.top_short_combos || []) : []);
+          var combined = [].concat(longC.slice(0, 6), shortC.slice(0, 6));
+          if (!combined.length) {
+            var trE = el("tr");
+            var tdE = el("td", "dim", "Snapshot tanggal " + dCur + " tidak menyimpan ringkasan komposisi per-sisi; pilih tanggal terbaru atau buka tabel Composition Breakdown.");
+            tdE.colSpan = 7;
+            trE.appendChild(tdE);
+            tb.appendChild(trE);
+          } else {
+            combined.forEach(function (c) {
+              var tr = el("tr");
+              var tdS = el("td");
+              tdS.appendChild(el("span", "side " + (c.dir === "long" ? "long" : "short"), String(c.dir || "—").toUpperCase()));
+              tr.appendChild(tdS);
+              tr.appendChild(el("td", "sym bta-combo-name", c.komposisi || "—"));
+              tr.appendChild(el("td", "n", String(c.n || 0)));
+              tr.appendChild(el("td", "n", fmtFixed(c.wr, 1, "%")));
+              var tdAvg = el("td", "n", sgn(c.avg_r, 3) + "R");
+              tdAvg.style.color = num(c.avg_r) >= 0 ? "var(--up)" : "var(--dn)";
+              tr.appendChild(tdAvg);
+              var tdNet = el("td", "n", sgn(c.net_r, 2) + "R");
+              tdNet.style.color = num(c.net_r) >= 0 ? "var(--up)" : "var(--dn)";
+              tr.appendChild(tdNet);
+              var tdAk = el("td");
+              tdAk.appendChild(el("span", "bta-aksi-chip " + String(c.aksi || "").toLowerCase(), c.aksi || "—"));
+              tr.appendChild(tdAk);
+              tb.appendChild(tr);
+            });
+          }
+        } else {
+          tbl.innerHTML = "<thead><tr><th>Engine</th><th>LONG n</th><th>LONG WR</th><th>LONG NetR</th><th>SHORT n</th><th>SHORT WR</th><th>SHORT NetR</th></tr></thead>";
+          var pes = Array.isArray(run.per_engine) ? run.per_engine : [];
+          if (!pes.length) {
+            var trN = el("tr");
+            var tdN = el("td", "dim", "Belum ada data per_engine untuk tanggal " + dCur + ".");
+            tdN.colSpan = 7;
+            trN.appendChild(tdN);
+            tb.appendChild(trN);
+          } else {
+            pes.forEach(function (pe) {
+              var tr = el("tr");
+              tr.appendChild(el("td", "sym", pe.engine || "—"));
+              var l = pe.long || {}, s = pe.short || {};
+              tr.appendChild(el("td", "n", String(l.n || 0)));
+              tr.appendChild(el("td", "n", l.n ? fmtFixed(l.wr, 1, "%") : "—"));
+              var lNet = el("td", "n", l.n ? sgn(l.net_r, 2) + "R" : "—");
+              if (l.n) lNet.style.color = num(l.net_r) >= 0 ? "var(--up)" : "var(--dn)";
+              tr.appendChild(lNet);
+              tr.appendChild(el("td", "n", String(s.n || 0)));
+              tr.appendChild(el("td", "n", s.n ? fmtFixed(s.wr, 1, "%") : "—"));
+              var sNet = el("td", "n", s.n ? sgn(s.net_r, 2) + "R" : "—");
+              if (s.n) sNet.style.color = num(s.net_r) >= 0 ? "var(--up)" : "var(--dn)";
+              tr.appendChild(sNet);
+              tb.appendChild(tr);
+            });
+          }
+        }
+        tbl.appendChild(tb);
+
+        var rp = run.report_paths || {};
+        footWrap.textContent = "tanggal: " + dCur + " · run_id: " + (run.run_id || "—")
+          + (rp.json ? " · json: " + rp.json : "")
+          + (rp.md ? " · md: " + rp.md : "");
+      }
+
+      selDate.addEventListener("change", function () {
+        STATE.stage3Date = selDate.value;
+        renderSelectedStage3();
+      });
+      renderSelectedStage3();
+      sec.appendChild(s3Card);
+    }
+
+    // 2. Compact Summary Table for Manual CLI Backtest Runs (Stage 1 / Stage 2 / Stage 4)
+    if (cliRuns.length) {
+      if (STATE.cliRunIdx >= cliRuns.length) STATE.cliRunIdx = 0;
+      var cliCard = el("div", "bta-term-card bta-cli-unified");
+      cliCard.id = "bta-cli-card";
+      var cHead = el("div", "bta-term-head");
+      var cTitle = el("div", "bta-term-title");
+      cTitle.appendChild(el("span", "bta-stage-pill", "CLI RUNS"));
+      cTitle.appendChild(el("b", null, "Strategy & Experiment Backtest Registry (" + cliRuns.length + ")"));
+      cHead.appendChild(cTitle);
+      cHead.appendChild(el("span", "hint", "klik baris untuk melihat detail komponen & per-engine"));
+      cliCard.appendChild(cHead);
+
+      var cliTw = el("div", "tw bta-cli-tw");
+      var cliTbl = el("table", "bta-mini-tbl");
+      cliTbl.id = "bta-cli-runs-table";
+      cliTbl.innerHTML = "<thead><tr><th>Tanggal WIB</th><th>Stage</th><th>Backtest Title</th><th>Trades</th><th>WR% (Δ)</th><th>Avg R (Δ)</th><th>Net R (Δ)</th><th>PF</th></tr></thead>";
+      var cliTb = el("tbody");
+      var cliDetail = el("div", "bta-cli-detail");
+      cliDetail.id = "bta-cli-detail";
+
+      function renderCliRows() {
+        cliTb.innerHTML = "";
+        cliRuns.forEach(function (run, idx) {
+          var tr = el("tr", idx === STATE.cliRunIdx ? "bta-row-on" : "");
+          tr.style.cursor = "pointer";
+          var base = run.baseline || {}, cand = run.candidate || {}, delt = run.delta || {};
+          tr.appendChild(el("td", "st", String(run.ts_wib || "—").slice(0, 16)));
+          tr.appendChild(el("td", "st", String(run.stage || "run").toUpperCase()));
+          tr.appendChild(el("td", "sym bta-combo-name", run.title || run.run_id || "—"));
+          tr.appendChild(el("td", "n", (base.n != null ? base.n : "—") + "→" + (cand.n != null ? cand.n : "—")));
+          var wrTd = el("td", "n", fmtFixed(cand.wr, 1, "%") + (delt.wr != null ? " (" + sgn(delt.wr, 1) + ")" : ""));
+          if (delt.wr != null) wrTd.style.color = num(delt.wr) >= 0 ? "var(--up)" : "var(--dn)";
+          tr.appendChild(wrTd);
+          var avgTd = el("td", "n", sgn(cand.avg_r, 3) + (delt.avg_r != null ? " (" + sgn(delt.avg_r, 3) + ")" : ""));
+          if (delt.avg_r != null) avgTd.style.color = num(delt.avg_r) >= 0 ? "var(--up)" : "var(--dn)";
+          tr.appendChild(avgTd);
+          var netTd = el("td", "n", sgn(cand.net_r, 2) + "R" + (delt.net_r != null ? " (" + sgn(delt.net_r, 2) + ")" : ""));
+          if (delt.net_r != null) netTd.style.color = num(delt.net_r) >= 0 ? "var(--up)" : "var(--dn)";
+          tr.appendChild(netTd);
+          tr.appendChild(el("td", "n", cand.pf != null ? String(cand.pf) : "—"));
+          tr.addEventListener("click", function () {
+            STATE.cliRunIdx = idx;
+            renderCliRows();
+            buildRunCardDetail(cliDetail, run);
+          });
+          cliTb.appendChild(tr);
+        });
+      }
+      cliTbl.appendChild(cliTb);
+      cliTw.appendChild(cliTbl);
+      cliCard.appendChild(cliTw);
+      cliCard.appendChild(cliDetail);
+      renderCliRows();
+      buildRunCardDetail(cliDetail, cliRuns[STATE.cliRunIdx]);
+      sec.appendChild(cliCard);
+    }
     host.appendChild(sec);
   }
 

@@ -4015,3 +4015,16 @@ svg.ch.bta-candle-svg circle.eq-live{animation:eq-beat 2.6s ease-in-out infinite
 .bta-combo-box.short .op-h span{color:var(--dn)}
 .bta-combo-tw{max-height:240px}
 .bta-combo-name{max-width:260px;white-space:normal;line-height:1.35;font-size:10.5px}
+.bta-s3-unified{border-left-color:var(--up)}
+.bta-s3-head{gap:10px}
+.bta-s3-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bta-s3-lbl{font-size:10px;font-weight:700;color:var(--fg-3);text-transform:uppercase;letter-spacing:.06em}
+.bta-s3-select{min-width:118px}
+.bta-s3-date-pills{display:flex;flex-wrap:wrap;gap:4px}
+.bta-s3-viewbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.bta-s3-tw{max-height:360px}
+.bta-s3-hrstrip{font-size:10.5px;color:var(--up);background:var(--up-w);border:1px solid rgba(110,231,183,.32);
+  padding:6px 10px;border-radius:7px;margin-bottom:6px;line-height:1.45}
+.bta-cli-tw{max-height:220px}
+.bta-cli-detail{display:flex;flex-direction:column;gap:10px;padding-top:8px;border-top:1px dashed var(--line-2)}
+.bta-mini-tbl tr.bta-row-on td{background:var(--ac-w);color:var(--fg)}
