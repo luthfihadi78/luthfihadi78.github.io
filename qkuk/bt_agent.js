@@ -4,12 +4,13 @@
   "use strict";
 
   var NS = "http://www.w3.org/2000/svg";
-  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo", "amd"];
+  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "oiflush", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo", "amd"];
   var ENGINE_META = {
     csrs:   { name: "MACRO CS-RS",     tf: "1h",  color: "#10B981", tvi: "60" },
     rcl4h:  { name: "RECLAIM 4H",      tf: "4h",  color: "#06B6D4", tvi: "240" },
     apex4h: { name: "APEX 4H",         tf: "4h",  color: "#38BDF8", tvi: "240" },
     ob:     { name: "BRICK",           tf: "1h",  color: "#E8965A", tvi: "60" },
+    oiflush:{ name: "OI FLUSH",        tf: "1h",  color: "#0EA5E9", tvi: "60" },
     ob2h:   { name: "SCALP 2H",        tf: "2h",  color: "#F5C542", tvi: "120" },
     ob4h:   { name: "BASTION 4H",      tf: "4h",  color: "#E8B04B", tvi: "240" },
     ob1d:   { name: "OB 1D",           tf: "1d",  color: "#9C7BFF", tvi: "1440" },
