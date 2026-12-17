@@ -5854,7 +5854,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (!items.length) {
       box.appendChild(el("p", "cap",
         "Belum ada koin berlikuiditas ≥$10M yang baru mengalami pump keras ≥30% (72j) / ≥40% (7h). "
-        + "Begitu ada koin melonjak ekstrem, otomatis masuk antrean pantau panjang di sini & orbit luar Tata Surya 13."));
+        + "Begitu ada koin melonjak ekstrem, otomatis masuk antrean pantau panjang di sini & orbit luar Tata Surya 14."));
       host.appendChild(box);
       return;
     }
@@ -8263,12 +8263,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var aktif = {};
     (latest.kandidat || []).forEach(function (k) {
       ((k.panel || {}).klaim || []).forEach(function (c) { if (c.analis) aktif[c.analis] = 1; });
+      if ((k.panel || {}).orderflow) aktif.orderflow = 1;
       if ((k.llm || {}).aksi) aktif.trader = 1;
     });
     if (btc.ringkas || btc.arah) aktif.btc_agent = 1;
     var nAktif = Object.keys(aktif).length;
     var h = el("div", "bot-eq-h");
-    h.appendChild(el("span", null, "agent · " + (roles.length || 7) + " peran · 5 analis + trader + pemantau BTC"));
+    h.appendChild(el("span", null, "agent · " + (roles.length || 7) + " peran · panel dan eksekusi"));
     h.appendChild(el("b", "n mut", nAktif ? (nAktif + " aktif · siklus " + String(latest.ts || "").replace("T", " ").slice(5, 16)) : "belum ada siklus"));
     var lnk = el("a", "mut", "riwayat lengkap →");
     lnk.href = "panel.html";

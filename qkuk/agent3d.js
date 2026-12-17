@@ -1,15 +1,15 @@
 /* QKUK Terminal — Agent Command Deck (Pure High-DPI 2D Canvas Telemetry HUD)
    Zero Three.js / Zero WebGL / Zero external CDN — crisp Retina motion graphics:
-     1. SOLAR  — Tata Surya 12 Agent (Kompleks: Sun Plasma, 12 Planet Unik, Bulan,
+     1. SOLAR  — Tata Surya 14 Agent (Kompleks: Sun Plasma, 14 Planet Unik, Bulan,
                  Cincin 2-Lapis, Sabuk Asteroid 120 Batu, Komet Ekor Ion & Pulsa Data)
      2. DEBAT  — Pertarungan Taktis Banteng (Bull) vs Beruang (Bear) → Vonis Trader
      3. SHIELD — Radar Harga Live, Force-Field TP, Horizon Entry & Perisai Trailing SL */
 (function () {
   "use strict";
 
-  /* 13 Planet Agent — 7 Planet Dalam (Analis Panel, termasuk PD Zone Fib 0/0.5/1 + EQL/EQH) + Sabuk Asteroid + 6 Planet Luar (Eksekusi) */
+  /* 14 Planet Agent — 8 Planet Dalam (Analis Panel, termasuk PD Zone Fib 0/0.5/1 + EQL/EQH) + Sabuk Asteroid + 6 Planet Luar (Eksekusi) */
   var AGENTS = [
-    /* Inner System — 7 Analyst Worlds */
+    /* Inner System — 8 Analyst Worlds */
     { id: "technical",      nama: "TECHNICAL",  orbit: 0,  rFrac: 0.195, speed: 0.43, phase: 0.3,  size:  6.2, kind: "mercury",  colA: "#A7F3D0", colB: "#2D5B4E", moons: 0, ring: null,      tilt:  0.04, peran: "skor QKUK & lantai arah" },
     { id: "microstructure", nama: "MICRO",      orbit: 1,  rFrac: 0.255, speed: 0.35, phase: 1.8,  size:  7.4, kind: "venus",    colA: "#6EE7B7", colB: "#195341", moons: 0, ring: null,      tilt: -0.03, peran: "footprint / CVD / OI" },
     { id: "structure",      nama: "STRUCTURE",  orbit: 2,  rFrac: 0.315, speed: 0.29, phase: 3.3,  size:  8.4, kind: "terra",    colA: "#34D399", colB: "#0E3F42", moons: 1, ring: null,      tilt:  0.02, peran: "OB / FVG / iFVG / S-R" },
@@ -17,18 +17,19 @@
     { id: "regime",         nama: "REGIME",     orbit: 4,  rFrac: 0.435, speed: 0.21, phase: 0.7,  size:  7.8, kind: "mars",     colA: "#F29C8F", colB: "#682924", moons: 2, ring: null,      tilt: -0.04, peran: "skor regime 0–100" },
     { id: "memory",         nama: "MEMORY",     orbit: 5,  rFrac: 0.495, speed: 0.18, phase: 2.1,  size:  8.0, kind: "crystal",  colA: "#F5C45C", colB: "#5C4314", moons: 1, ring: "thin",    tilt:  0.03, peran: "histori trade serupa" },
     { id: "fade",           nama: "FADE",       orbit: 6,  rFrac: 0.555, speed: 0.155,phase: 3.8,  size:  7.2, kind: "volcanic", colA: "#E8877C", colB: "#3A1718", moons: 0, ring: null,      tilt: -0.02, peran: "deteksi crowding" },
+    { id: "orderflow", nama: "FLOW 14", orbit: 7, rFrac: 0.585, speed: 0.145, phase: 0.9, size: 7.8, kind: "crystal", colA: "#65F5EA", colB: "#5444CD", moons: 1, ring: "halo", tilt: 0.08, peran: "Bayangan · AMDX / True Open / VWAP / CVD" },
     /* Outer System — 6 Giant Execution & System Worlds (beyond Main Asteroid Belt at rFrac ~0.61) */
-    { id: "trader",         nama: "ENTRY AI",   orbit: 7,  rFrac: 0.675, speed: 0.135, phase: 4.2, size: 13.0, kind: "jupiter",  colA: "#6EE7B7", colB: "#134738", moons: 2, ring: null,      tilt:  0.03, peran: "setuju / tolak / tunggu" },
-    { id: "posisi_ai",      nama: "POSISI AI",  orbit: 8,  rFrac: 0.745, speed: 0.112, phase: 1.1, size: 11.6, kind: "saturn",   colA: "#E7D39F", colB: "#5E4D27", moons: 1, ring: "saturn",  tilt: -0.03, peran: "trail / SL / tahan" },
-    { id: "btc_agent",      nama: "BTC MON",    orbit: 9,  rFrac: 0.815, speed: 0.095, phase: 5.6, size: 11.2, kind: "gold",     colA: "#F5C45C", colB: "#6E4A11", moons: 1, ring: "halo",    tilt:  0.04, peran: "bias BTC 5m–4h" },
-    { id: "timemachine",    nama: "TM v3",      orbit: 10, rFrac: 0.88,  speed: 0.080, phase: 2.4, size: 10.2, kind: "uranus",   colA: "#7CE8DC", colB: "#174E52", moons: 1, ring: "vertical",tilt: -0.02, peran: "replay 5m + biaya 0,20%" },
-    { id: "riset",          nama: "RISET",      orbit: 11, rFrac: 0.94,  speed: 0.068, phase: 3.9, size:  9.8, kind: "neptune",  colA: "#5CC8B8", colB: "#103242", moons: 1, ring: null,      tilt:  0.02, peran: "audit harian & OOS 30%" },
-    { id: "broker",         nama: "BROKER",     orbit: 12, rFrac: 1.00,  speed: 0.056, phase: 0.4, size: 11.0, kind: "station",  colA: "#2DD4A7", colB: "#0B3A2E", moons: 3, ring: "double",  tilt: -0.03, peran: "eksekusi Binance CROSSED" }
+    { id: "trader",         nama: "ENTRY AI",   orbit: 8,  rFrac: 0.675, speed: 0.135, phase: 4.2, size: 13.0, kind: "jupiter",  colA: "#6EE7B7", colB: "#134738", moons: 2, ring: null,      tilt:  0.03, peran: "setuju / tolak / tunggu" },
+    { id: "posisi_ai",      nama: "POSISI AI",  orbit: 9,  rFrac: 0.745, speed: 0.112, phase: 1.1, size: 11.6, kind: "saturn",   colA: "#E7D39F", colB: "#5E4D27", moons: 1, ring: "saturn",  tilt: -0.03, peran: "trail / SL / tahan" },
+    { id: "btc_agent",      nama: "BTC MON",    orbit: 10,  rFrac: 0.815, speed: 0.095, phase: 5.6, size: 11.2, kind: "gold",     colA: "#F5C45C", colB: "#6E4A11", moons: 1, ring: "halo",    tilt:  0.04, peran: "bias BTC 5m–4h" },
+    { id: "timemachine",    nama: "TM v3",      orbit: 11, rFrac: 0.88,  speed: 0.080, phase: 2.4, size: 10.2, kind: "uranus",   colA: "#7CE8DC", colB: "#174E52", moons: 1, ring: "vertical",tilt: -0.02, peran: "replay 5m + biaya 0,20%" },
+    { id: "riset",          nama: "RISET",      orbit: 12, rFrac: 0.94,  speed: 0.068, phase: 3.9, size:  9.8, kind: "neptune",  colA: "#5CC8B8", colB: "#103242", moons: 1, ring: null,      tilt:  0.02, peran: "audit harian & OOS 30%" },
+    { id: "broker",         nama: "BROKER",     orbit: 13, rFrac: 1.00,  speed: 0.056, phase: 0.4, size: 11.0, kind: "station",  colA: "#2DD4A7", colB: "#0B3A2E", moons: 3, ring: "double",  tilt: -0.03, peran: "eksekusi Binance CROSSED" }
   ];
 
   /* Inter-planetary telemetry data links (live animated signal packets flying between orbiting planets) */
   var LINKS = [
-    ["sun", "technical"], ["sun", "structure"], ["sun", "pd_zone"], ["sun", "regime"],
+    ["sun", "orderflow"], ["sun", "technical"], ["sun", "structure"], ["sun", "pd_zone"], ["sun", "regime"],
     ["sun", "trader"], ["sun", "btc_agent"], ["sun", "broker"],
     ["technical", "trader"], ["microstructure", "posisi_ai"],
     ["structure", "timemachine"], ["pd_zone", "trader"], ["pd_zone", "posisi_ai"],
@@ -38,7 +39,7 @@
   ];
 
   var VIEW_TABS = [
-    { id: "solar",  lbl: "Tata Surya 13",      hint: "Sistem tata surya 13 planet agent (termasuk PD Zone Fib 0/0.5/1 P/D + EQL/EQH)" },
+    { id: "solar",  lbl: "Tata Surya 14",      hint: "Sistem tata surya 14 planet agent (termasuk PD Zone Fib 0/0.5/1 P/D + EQL/EQH)" },
     { id: "debat",  lbl: "Banteng vs Beruang", hint: "Pertarungan taktis Banteng (Bull) vs Beruang (Bear)" },
     { id: "shield", lbl: "Shield SL / TP",     hint: "Radar harga live, Force-Field TP & Perisai Trailing SL" }
   ];
@@ -54,7 +55,7 @@
     { id: "hold",     cls: "m-hold",     lbl: "🟢 Hold",      hint: "Pratinjau animasi saat posisi LIVE dikawal POSISI AI + Exit Lock" }
   ];
 
-  var ANALYST_IDS = ["technical", "microstructure", "structure", "pd_zone", "regime", "memory", "fade"];
+  var ANALYST_IDS = ["technical", "microstructure", "structure", "pd_zone", "regime", "memory", "fade", "orderflow"];
 
   var C = {
     bg0:    "#050908",
@@ -524,7 +525,13 @@
     /* Per-agent statuses */
     AGENTS.forEach(function (ag) {
       var id = ag.id, s = "idle", det = ag.peran;
-      if (activeAnalysts[id]) {
+      if (id === "orderflow") {
+        var flow = ((debK || {}).panel || {}).orderflow;
+        if (flow) {
+          s = flow.status === "VALID BULLISH" ? "up" : flow.status === "VALID BEARISH" ? "dn" : "warn";
+          det = debSym + " · " + flow.status + " · " + (flow.reason || "Bayangan");
+        }
+      } else if (activeAnalysts[id]) {
         var cl = activeAnalysts[id];
         var ar = String(cl.arah || "").toLowerCase();
         s = (ar === "long" || ar === "dukung" || ar === "setuju") ? "up"
@@ -696,7 +703,7 @@
     } else if (st.focusAktif && (st.focusTahap === "analisa" || st.focusTahap === "menimbang" || st.focusTahap === "memutus" || st.focusTahap === "siklus")) {
       decPhase = "analisa";
       decSym = decSym || (debK ? String(debK.sym || "").replace("USDT", "") : "") || (coins[0] ? coins[0].sym : "ETH");
-      decReason = st.focusNote || ("7 analis + ENTRY AI sedang memindai setup $" + decSym);
+      decReason = st.focusNote || ("7 analis + Orderflow bayangan + ENTRY AI sedang memindai setup $" + decSym);
     } else if (isRealExec && debK) {
       decPhase = "eksekusi";
       decSym = String(debK.sym || "").replace("USDT", "") || decSym || "ETH";
@@ -799,7 +806,7 @@
       var s5 = buildSwarmList(chosenSym, 5);
       return {
         phase: "analisa", sym: s5[0], syms: s5, workers: 5, cluster: false, dir: "short", live: false,
-        reason: "PRATINJAU 5× PARALEL · 7 analis + ENTRY AI memindai 5 koin serentak: " + s5.map(function (x) { return "$" + x; }).join(", "),
+        reason: "PRATINJAU 5× PARALEL · 7 analis + Orderflow bayangan + ENTRY AI memindai 5 koin serentak: " + s5.map(function (x) { return "$" + x; }).join(", "),
         approvers: { technical: 1, structure: 1, pd_zone: 1 },
         rejectors: {}
       };
@@ -861,6 +868,7 @@
 
   function planetRoleFor(id, dec, aSt) {
     var ph = dec.phase;
+    if (id === "orderflow") return aSt === "idle" ? "idle" : "scan";
     var isAnalyst = ANALYST_IDS.indexOf(id) >= 0;
     if (ph === "burst") {
       if (id === "trader" || id === "broker") return "exec";
@@ -1383,11 +1391,11 @@
 
     var stage = el("div", "a3d-stage");
     stage.setAttribute("role", "img");
-    stage.setAttribute("aria-label", "Visualisasi interaktif Tata Surya 13 Agent, Debat Banteng vs Beruang, dan Shield SL/TP");
+    stage.setAttribute("aria-label", "Visualisasi interaktif Tata Surya 14 Agent, Debat Banteng vs Beruang, dan Shield SL/TP");
     var canvas = el("canvas", "a3d-canvas");
     stage.appendChild(canvas);
 
-    var hudTL = el("div", "a3d-hud tl", "TATA SURYA 13 · HOVER / KLIK PLANET AGENT");
+    var hudTL = el("div", "a3d-hud tl", "TATA SURYA 14 · HOVER / KLIK PLANET AGENT");
     hudTL.id = "a3d-hud-tl";
     stage.appendChild(hudTL);
 
@@ -1405,7 +1413,7 @@
     S.subBar = el("div", "a3d-chips");
     host.appendChild(S.subBar);
 
-    S.footer = el("div", "a3d-foot", "Memuat telemetri 13 planet agent harness…");
+    S.footer = el("div", "a3d-foot", "Memuat telemetri 14 planet agent harness…");
     host.appendChild(S.footer);
 
     bindPointer(stage);
@@ -1594,7 +1602,7 @@
   }
 
   /* ═══════════════════════════════════════════════════════════════════════════
-     VIEW 1: TATA SURYA 12 AGENT (Complex Deep-Space Orrery & Live Telemetry)
+     VIEW 1: TATA SURYA 14 AGENT (Complex Deep-Space Orrery & Live Telemetry)
      ═══════════════════════════════════════════════════════════════════════════ */
   function drawCosmicBackdrop(ctx, w, h, t, regimeSkor) {
     /* Deep space obsidian-emerald radial base */
@@ -2738,14 +2746,14 @@
 
     drawCosmicBackdrop(ctx, w, h, t, st.regimeSkor);
 
-    /* Subtle zone legend top-left / top-right (updated for 13 planets: 7 Analysts + 6 Execution) */
+    /* Subtle zone legend top-left / top-right (updated for 14 planets: 8 Analysts + 6 Execution) */
     ctx.font = "600 9px " + FONT_MONO;
     ctx.textBaseline = "middle";
     ctx.fillStyle = phaseRgba(ph, 0.58);
     ctx.textAlign = "left";
-    ctx.fillText("ORBIT 1–7 · 7 PLANET ANALIS", 18, 44);
+    ctx.fillText("ORBIT 1–8 · 8 PLANET ANALIS", 18, 44);
     ctx.textAlign = "right";
-    ctx.fillText("SABUK ASTEROID · ORBIT 8–13 EKSEKUSI", w - 18, 44);
+    ctx.fillText("SABUK ASTEROID · ORBIT 9–14 EKSEKUSI", w - 18, 44);
 
     /* Top-center compact Decision Stage Telemetry Pill (shows 5× / 8× simultaneous swarm count!) */
     if (!mobile) {
@@ -2804,7 +2812,7 @@
           : role === "scan" ? "rgba(103,232,249,0.22)"
           : role === "queue" ? "rgba(245,196,92,0.34)"
           : role === "guard" ? "rgba(110,231,183,0.32)"
-          : (i >= 7 ? "rgba(110,231,183,0.15)" : "rgba(110,231,183,0.11)"));
+          : (i >= 8 ? "rgba(110,231,183,0.15)" : "rgba(110,231,183,0.11)"));
       ctx.strokeStyle = orbStroke;
       ctx.lineWidth = isSpot ? 1.8 : (role === "exec" || role === "veto" || role === "queue" ? 1.25 : 0.9);
       if (i === 6 || i === 12) ctx.setLineDash([4, 6]);

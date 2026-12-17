@@ -1183,6 +1183,24 @@
     regCard.appendChild(regRows);
     sideStack.appendChild(regCard);
 
+    var flow = r.orderflow || {};
+    var flowCard = el("div", "bta-tel-card");
+    flowCard.appendChild(el("div", "bta-tel-h", "14 · Orderflow 5m · Bayangan"));
+    var flowRows = el("div", "bta-tel-rows");
+    addKvRow(flowRows, "Setup", flow.status || "WAIT");
+    addKvRow(flowRows, "Sesi NY / AMDX", (flow.session || "—") + " / " + (flow.phase || "—"));
+    ["TSO", "TDO", "TWO", "TMO", "TYO"].forEach(function (key) {
+      var level = (flow.opens || {})[key];
+      addKvRow(flowRows, key + (key === flow.nearest ? " · terdekat" : ""), level ? level + " · " + ((flow.relative || {})[key] || "") : "—");
+    });
+    if (flow.vwap != null) {
+      addKvRow(flowRows, "VWAP / Z", Number(Number(flow.vwap).toPrecision(7)) + " / " + flow.z + "σ");
+      addKvRow(flowRows, "CVD", flow.divergence || "—");
+    }
+    flowRows.appendChild(el("div", "bta-tel-note", (flow.reason || "Data belum tersedia.") + " " + (flow.action || "Tanpa suara eksekusi.")));
+    flowCard.appendChild(flowRows);
+    sideStack.appendChild(flowCard);
+
     // 2. Signal Composition & Optimal Hours
     var compCard = el("div", "bta-tel-card");
     compCard.appendChild(el("div", "bta-tel-h", "Signal Composition & Optimal Hours"));
@@ -2558,6 +2576,24 @@
       "Bot " + sgn(bj.net_r, 2) + "R (n" + (bj.n || 0) + ") · " + daysTracked + " hari"
     );
     sec.appendChild(grid);
+
+    var paper = (ba && ba.orderflow_shadow) || {};
+    var info = el("div", "bta-tel-card");
+    info.appendChild(el("div", "bta-tel-h", "Agent 14 · Uji bayangan 24 jam"));
+    info.appendChild(el("div", "bta-tel-note", "Tuning LIVE memilih dan menilai kombinasi pada periode yang sama. PASS membandingkan harga sekarang dengan entry. Keduanya berbeda dari P&L bot."));
+    var scenarios = paper.all || {};
+    if (scenarios.base && scenarios.base.n) {
+      var results = el("div", "bta-tel-rows");
+      [["base", "Dasar"], ["veto", "Abaikan lawan valid"], ["strict", "Hanya searah valid"], ["exit", "Tutup saat reversal"], ["green", "Reversal saat hijau"], ["flip", "Tutup + balik"], ["lock", "Kunci 0,15R"]].forEach(function (pair) {
+        var m = scenarios[pair[0]];
+        if (m && m.n) addKvRow(results, pair[1], "n" + m.n + " · " + fmtFixed(m.wr, 1, "%") + " · " + sgn(m.net, 2) + "R");
+      });
+      info.appendChild(results);
+      info.appendChild(el("div", "bta-tel-note", "Candle 5m lengkap " + scenarios.base.n + "/" + paper.eligible + " · biaya 0,20% per posisi · hasil gabungan per sinyal · tanpa pengaruh ke order."));
+    } else {
+      info.appendChild(el("div", "bta-tel-note", "Menunggu evaluasi harian dengan data 5m lengkap."));
+    }
+    sec.appendChild(info);
 
     // Daily Tuning Progression Strip
     var hist = Array.isArray(tl.history) ? tl.history.slice(-10) : [];
