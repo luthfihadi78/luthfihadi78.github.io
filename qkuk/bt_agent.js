@@ -1195,6 +1195,8 @@
     });
     if (flow.vwap != null) {
       addKvRow(flowRows, "VWAP / Z", Number(Number(flow.vwap).toPrecision(7)) + " / " + flow.z + "σ");
+      addKvRow(flowRows, "Manipulasi vs TSO", flow.manipulation || "—");
+      addKvRow(flowRows, "Zona / reaksi", (flow.location || "—") + " · " + (flow.zone || "—"));
       addKvRow(flowRows, "CVD", flow.divergence || "—");
     }
     flowRows.appendChild(el("div", "bta-tel-note", (flow.reason || "Data belum tersedia.") + " " + (flow.action || "Tanpa suara eksekusi.")));
@@ -1326,7 +1328,7 @@
     var h2 = el("h2");
     h2.innerHTML = "<i>&gt;</i> Enriched Signals &amp; Watchlists";
     sh.appendChild(h2);
-    sh.appendChild(el("span", "hint", "12 engine · klik baris untuk inspector, PASS/FAIL & live chart"));
+    sh.appendChild(el("span", "hint", allEngineKeys(data).length + " kanal · klik baris untuk inspector, PASS/FAIL & live chart"));
     sec.appendChild(sh);
 
     // Filter Toolbar
@@ -2588,6 +2590,11 @@
         var m = scenarios[pair[0]];
         if (m && m.n) addKvRow(results, pair[1], "n" + m.n + " · " + fmtFixed(m.wr, 1, "%") + " · " + sgn(m.net, 2) + "R");
       });
+      Object.keys(paper.trials || {}).forEach(function (label) {
+        var trial = paper.trials[label];
+        if (!trial || !trial.base || !trial.green) return;
+        addKvRow(results, label + " · uji saat hijau", "n" + trial.base.n + " · " + fmtFixed(trial.base.wr, 1, "%") + " → " + fmtFixed(trial.green.wr, 1, "%") + " · " + sgn(trial.base.net, 2) + " → " + sgn(trial.green.net, 2) + "R");
+      });
       info.appendChild(results);
       info.appendChild(el("div", "bta-tel-note", "Candle 5m lengkap " + scenarios.base.n + "/" + paper.eligible + " · biaya 0,20% per posisi · hasil gabungan per sinyal · tanpa pengaruh ke order."));
     } else {
@@ -2668,6 +2675,250 @@
     host.appendChild(sec);
   }
 
+  // State survives incoming snapshots. Only mount the visible tab and current page.
+  var forwardState = {tab: "direction", query: "", gate: "", side: "", label: "", hour: "4", page: 0};
+  function renderForward(host, ba) {
+    var doc = ba.forward_review || {}, prefs = forwardState;
+    var sec = el("section", "r5-review");
+    sec.id = "bta-sec-forward";
+    host.appendChild(sec);
+    var heading = el("div", "r5-heading"), title = el("div");
+    title.appendChild(el("span", "r5-kicker", "R5  /  UJI MAJU"));
+    title.appendChild(el("h3", null, "Arah setelah sinyal"));
+    heading.appendChild(title);
+    sec.appendChild(heading);
+    if (!doc.asof) {
+      sec.appendChild(el("p", "r5-empty", "Belum ada evaluasi yang lengkap."));
+      return;
+    }
+    var hours = [1, 4, 12, 24], missed = doc.missed || {};
+    function when(t) {
+      return t ? new Date(t).toLocaleString("id-ID", {timeZone: "Asia/Jakarta",
+        day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"}) : "—";
+    }
+    heading.appendChild(el("time", "r5-fresh", when(doc.asof) + " WIB · " + doc.total + " masukan"));
+    var nav = el("div", "r5-nav"), pane = el("div", "r5-pane");
+    sec.appendChild(nav);
+    sec.appendChild(pane);
+    function note(s) {pane.appendChild(el("p", "r5-help", s));}
+    function sub(s) {pane.appendChild(el("h4", null, s));}
+    function pct(v) {return fmtFixed(v, 1, "%");}
+    function colored(v, prefix, inverse) {
+      return el("span", v == null || !v ? "" : (inverse ? -v : v) > 0 ? "pos" : "neg", prefix);
+    }
+    function r(v) {return colored(v, v == null ? "—" : sgn(v, 2) + "R");}
+    function dataTable(parent, title, columns, rows) {
+      if (!rows.length) {
+        parent.appendChild(el("p", "r5-empty", "Belum ada data yang cocok."));
+        return;
+      }
+      var wrap = el("div", "r5-scroll"), table = el("table"), head = el("thead"), body = el("tbody");
+      wrap.tabIndex = 0;
+      wrap.setAttribute("role", "region");
+      wrap.setAttribute("aria-label", title);
+      table.setAttribute("aria-label", title);
+      var header = el("tr");
+      columns.forEach(function(c) {
+        var th = el("th", null, c);
+        th.scope = "col";
+        header.appendChild(th);
+      });
+      head.appendChild(header);
+      rows.forEach(function(xs) {
+        var row = el("tr");
+        xs.forEach(function(x) {
+          var td = el("td");
+          if (x && x.nodeType) td.appendChild(x);
+          else td.textContent = x == null ? "—" : x;
+          row.appendChild(td);
+        });
+        body.appendChild(row);
+      });
+      table.appendChild(head);
+      table.appendChild(body);
+      wrap.appendChild(table);
+      parent.appendChild(wrap);
+    }
+    function stats(label, q) {
+      q = q || {};
+      return [label, q.n || 0, q.days, pct(q.hit), pct(q.reverse), q.flat,
+        r(q.n ? q.net : null), pct(q.stop_wr), r(q.stopped), r(q.stop_stress)];
+    }
+    function metrics(title, rows) {
+      dataTable(pane, title, ["Kelompok", "N", "Hari", "Searah", "Terbalik", "Datar",
+        "Net akhir", "WR + SL", "Net + SL", "SL · biaya 0,30%"], rows);
+    }
+    function direction() {
+      note("Simulasi sinyal dan watchlist dengan 24 jam data lengkap. Entry di pembukaan 5 menit berikutnya. " +
+        "Gerak searah di atas 0,20% dihitung benar, gerak berlawanan di atas 0,20% dihitung terbalik. Sisanya datar.");
+      var rows = [];
+      hours.forEach(function(h) {
+        rows.push(stats(h + "j · Baseline", (doc.original || {})[h]));
+        rows.push(stats(h + "j · R5 Select", (doc.select || {})[h]));
+        rows.push(stats(h + "j · Lolos validasi kedua", (doc.route || {})[h]));
+      });
+      metrics("Arah menurut horizon", rows);
+      note("Net akhir memakai harga penutupan di horizon. Kolom SL memakai stop dan trailing simulasi. " +
+        "Setiap trade memakai risiko awal 3–4% dengan biaya pulang pergi 0,20%, kecuali kolom uji 0,30%. " +
+        "Semua hasil dalam R bersifat hipotetis. Sinyal yang tumpang tindih bisa memakai modal yang sama.");
+      sub("Per engine · 4 jam");
+      var engines = doc.engines || {};
+      dataTable(pane, "Perbandingan per engine", ["Engine", "N awal", "Searah", "Terbalik", "Net awal", "N R5",
+        "Searah R5", "Net R5", "Net + SL awal", "Net + SL R5"], Object.keys(engines).sort().map(function(k) {
+        var a = engines[k].original, b = engines[k].select;
+        return [k.toUpperCase(), a.n, pct(a.hit), pct(a.reverse), r(a.n ? a.net : null),
+          b.n, pct(b.hit), r(b.n ? b.net : null), r(a.stopped), r(b.stopped)];
+      }));
+      sub("Spesialis rezim · validasi 4 jam");
+      note("R5 Select memilih komposisi dari data terdahulu. Hanya komposisi yang lulus validasi kedua " +
+        "yang memberi konteks ke agent. Syarat pembukaan posisi tetap berlaku.");
+      dataTable(pane, "Kelayakan spesialis", ["Komposisi", "Latih", "Uji", "Searah", "Net uji",
+        "WR + SL", "Net + SL", "Konteks agent"], (doc.specialists || []).map(function(a) {
+        var b = a.validation;
+        return [[a.channel.toUpperCase(), a.side, a.regime].join(" · "), a.train.n, b.n, pct(b.hit),
+          r(b.n ? b.net : null), pct(b.stop_wr), r(b.stopped), a.live ? "Aktif" : "Belum lolos"];
+      }));
+      sub("Kandidat riset · 4 jam");
+      note("Kelompok riset ini memakai periode uji lebih panjang dengan masa awal 7 hari. Bandingkan dengan baseline di tabel ini.");
+      metrics("Kandidat riset", [stats("Baseline", (doc.baseline || {})[4]), stats("TIDAL", (doc.tidal || {})[4]),
+        stats("PULSE", (doc.pulse || {})[4]), stats("Long Recovery", doc.recovery)]);
+    }
+    function opportunities() {
+      var source = missed.rows || [], perPage = 15;
+      note("Penolakan pertama per jam untuk kombinasi pair, arah, dan kanal. " +
+        "Angka positif berarti harga bergerak searah usulan. Nilai kosong berarti horizon belum selesai atau candle tidak lengkap.");
+      metrics("Semua penolakan", hours.map(function(h){return stats(h + " jam", (missed.horizons || {})[h]);}));
+      sub("Telusuri " + source.length + " keputusan");
+      var controls = el("div", "r5-filters"), search = el("input");
+      search.type = "search";
+      search.placeholder = "Cari pair atau kanal";
+      search.setAttribute("aria-label", search.placeholder);
+      search.value = prefs.query;
+      controls.appendChild(search);
+      var list = el("div"), pager = el("div", "r5-pager");
+      function set(key, value) {
+        prefs[key] = value;
+        prefs.page = 0;
+        draw();
+      }
+      search.oninput = function(){set("query", search.value);};
+      function select(key, title, options) {
+        var sel = el("select");
+        sel.setAttribute("aria-label", title);
+        options.forEach(function(o) {
+          var opt = el("option", null, o[1]);
+          opt.value = o[0];
+          sel.appendChild(opt);
+        });
+        sel.value = prefs[key];
+        if (sel.selectedIndex < 0) {sel.selectedIndex = 0; prefs[key] = sel.value;}
+        sel.onchange = function(){set(key, sel.value);};
+        controls.appendChild(sel);
+      }
+      var gates = Array.from(new Set(source.map(function(q){return q[4];}))).sort();
+      select("gate", "Alasan penolakan", [["", "Semua alasan"]].concat(gates.map(function(k){return [k,k];})));
+      select("side", "Arah usulan", [["", "Kedua arah"], ["long", "Long"], ["short", "Short"]]);
+      select("hour", "Horizon untuk filter hasil", hours.map(function(h){return [String(h), h + " jam"];}));
+      select("label", "Hasil di horizon", [["", "Semua hasil"], ["hit", "Searah"], ["opposite", "Terbalik"],
+        ["flat", "Datar"], ["gap", "Belum lengkap"]]);
+      pane.appendChild(controls);
+      pane.appendChild(list);
+      pane.appendChild(pager);
+      function label(v) {
+        return v == null ? "gap" : v > .002 ? "hit" : v < -.002 ? "opposite" : "flat";
+      }
+      function draw() {
+        var q = prefs.query.trim().toUpperCase(), index = 6 + hours.indexOf(Number(prefs.hour));
+        var view = source.filter(function(a) {
+          return (!q || (a[1] + " " + a[3]).toUpperCase().indexOf(q) !== -1)
+            && (!prefs.gate || a[4] === prefs.gate) && (!prefs.side || a[2] === prefs.side)
+            && (!prefs.label || label(a[index]) === prefs.label);
+        });
+        var pages = Math.max(1, Math.ceil(view.length / perPage));
+        prefs.page = Math.min(pages - 1, prefs.page);
+        var start = prefs.page * perPage;
+        list.textContent = "";
+        pager.textContent = "";
+        dataTable(list, "Gerak harga terhadap arah usulan", ["Pair", "WIB", "Arah", "Kanal", "Alasan", "Open",
+          "1j", "4j", "12j", "24j"], view.slice(start, start + perPage).map(function(a) {
+          return [a[1], when(a[0]), a[2], a[3], a[4], fp(a[5])].concat(a.slice(6).map(function(v) {
+            return v == null ? "—" : colored(label(v) === "flat" ? 0 : v, sgn(v * 100, 2) + "%");
+          }));
+        }));
+        function pageButton(text, delta, disabled) {
+          var b = el("button", "r5-link", text);
+          b.type = "button";
+          b.disabled = disabled;
+          b.onclick = function(){prefs.page += delta; draw();};
+          return b;
+        }
+        pager.appendChild(pageButton("← Sebelumnya", -1, prefs.page === 0));
+        pager.appendChild(el("span", null, view.length + " hasil · " + (prefs.page + 1) + " / " + pages));
+        pager.appendChild(pageButton("Berikutnya →", 1, prefs.page + 1 === pages));
+      }
+      draw();
+      sub("Alasan tersering · 4 jam");
+      metrics("Penolakan menurut alasan", Object.keys(missed.groups || {}).map(function(k) {
+        return stats(k, missed.groups[k]);
+      }));
+      note("Tabel per keputusan menunjukkan gerak bruto dari pembukaan 5 menit berikutnya. " +
+        "Rekap memakai biaya model 0,20%. Filter berlaku pada daftar keputusan.");
+    }
+    function execution() {
+      var q = doc.quality || {};
+      sub("Kualitas eksekusi · " + (doc.execution || []).length + " posisi terakhir");
+      note("Selisih positif dalam basis poin (bp) berarti harga kurang menguntungkan. 100 bp = 1%. " +
+        "Harga sinyal dan harga entry bisa berbeda karena waktu tunggu. SL jurnal belum tentu sama dengan trigger terakhir di bursa.");
+      note((q.moves || 0) + " perubahan stop · " + (q.timed || 0) + " terukur · p95 " + fmtFixed(q.p95_ms, 0, " ms") +
+        " · gagal konfirmasi " + (q.failed || 0) + " · gagal cadangan " + (q.fallback_failed || 0) + " · gagal simpan " + (q.state_failed || 0));
+      dataTable(pane, "Audit posisi", ["Pair", "Tutup WIB", "Arah", "Sinyal", "Entry", "Δ bp", "Trigger SL",
+        "Exit", "Δ SL bp", "Sumber SL", "Respons entry", "Respons SL", "Jeda jurnal"], (doc.execution || []).slice().reverse().map(function(a) {
+        return [a.sym, when(a.exit_ms || a.t), a.side, fp(a.signal), fp(a.entry), colored(a.entry_bps, sgn(a.entry_bps), true),
+          fp(a.trigger), fp(a.exit), colored(a.stop_bps, sgn(a.stop_bps), true),
+          a.trigger_source === "ack" ? "Konfirmasi" : a.trigger_source === "journal" ? "Jurnal" : "—",
+          fmtFixed(a.entry_ms, 0, " ms"), fmtFixed(a.ms, 0, " ms"), a.sync_ms == null ? "—" : fmtFixed(a.sync_ms / 1000, 1, " dtk")];
+      }));
+      note("Respons mengukur waktu permintaan sampai jawaban broker. Jeda jurnal dihitung sejak waktu exit bursa " +
+        "hingga pencatatan lokal. Riwayat lama bisa tidak memiliki waktu respons.");
+    }
+    function calibration() {
+      note("Time Machine memprediksi peluang hasil positif dalam 12 jam dengan trailing. " +
+        "Hasil observasi memakai simulasi harga 5 menit dengan SL awal per sinyal. Skor Brier makin kecil makin baik.");
+      function bins(title, values) {
+        sub(title);
+        if (!values || !values.length) {
+          note("Menunggu 12 jam candle lengkap untuk evaluasi pertama.");
+          return;
+        }
+        dataTable(pane, title, ["Probabilitas", "N", "Hari", "Prediksi", "Observasi", "Selisih", "Brier"],
+          values.map(function(a) {
+            return [a.bucket + "–" + (a.bucket + 10) + "%", a.n, a.days, pct(a.expected), pct(a.actual),
+              sgn(a.actual - a.expected, 1) + " pp", fmtFixed(a.brier, 3)];
+          }));
+      }
+      bins("Prediksi tersimpan · " + (doc.forecast_count || 0) + " dalam 30 hari", doc.calibration);
+      bins("Prediksi saat posisi dibuka · 30 hari", doc.open_calibration);
+      note("Posisi yang sudah lolos seleksi bisa memiliki distribusi berbeda dari seluruh kandidat. " +
+        "Periksa jumlah observasi sebelum menafsirkan selisih.");
+    }
+    function render() {
+      pane.textContent = "";
+      Array.prototype.forEach.call(nav.children, function(b) {
+        b.setAttribute("aria-pressed", String(b.dataset.view === prefs.tab));
+      });
+      ({direction: direction, missed: opportunities, execution: execution, calibration: calibration})[prefs.tab]();
+    }
+    [["direction", "Perbandingan"], ["missed", "Peluang terlewat · " + (missed.count || 0)],
+      ["execution", "Audit fill & SL"], ["calibration", "Kalibrasi Time Machine"]].forEach(function(item) {
+      var b = el("button", null, item[1]);
+      b.type = "button";
+      b.dataset.view = item[0];
+      b.onclick = function(){prefs.tab = item[0]; render();};
+      nav.appendChild(b);
+    });
+    render();
+  }
+
   /* ── Top-level Mount ── */
   function mount(data) {
     var host = document.getElementById("bt-agent");
@@ -2689,7 +2940,7 @@
     // Header
     var topHead = el("div", "sec-h");
     var h2 = el("h2");
-    h2.innerHTML = '<i>&gt;</i> Backtest / Tuning Agent <span class="mode-badge live">R4 · ADMIN QKUK · 12 ENGINES</span>';
+    h2.innerHTML = '<i>&gt;</i> Backtest / Tuning Agent <span class="mode-badge live">R5 · ADMIN QKUK · ' + allEngineKeys(D).length + ' KANAL</span>';
     topHead.appendChild(h2);
     topHead.appendChild(el("span", "hint",
       "winrate tuning live · PASS/FAIL live vs entry · inspector candlestick + overlay · evaluasi harian · CLI backtest log"
@@ -2700,6 +2951,7 @@
     var jump = el("div", "bot-jump bta-jump");
     [
       ["#bta-sec-tuning-live", "winrate tuning live"],
+      ["#bta-sec-forward", "uji maju & peluang terlewat"],
       ["#bta-sec-signals", "signals & inspector"],
       ["#bta-sec-engines", "engine & watchlist"],
       ["#bta-sec-daily", "daily review"],
@@ -2736,7 +2988,7 @@
         num(sj.net_r) > 0 ? "pos" : num(sj.net_r) < 0 ? "neg" : ""],
       ["BOT LIVE 14D", (num(bj.wr) != null ? fmtFixed(bj.wr, 1, "%") + " · " + sgn(bj.net_r, 2) + "R" : "—"),
         num(bj.net_r) > 0 ? "pos" : num(bj.net_r) < 0 ? "neg" : ""],
-      ["FEED 12 ENGINE", allRows.length + " baris", ""],
+      ["FEED " + allEngineKeys(D).length + " KANAL", allRows.length + " baris", ""],
       ["CLI RUNS", String((ba.backtest_runs || []).length) + " runs", ""],
       ["ENGINE AMD", String(ba.amd_mode || "collect").toUpperCase() + " · " + ((ba.amd_ranked || []).length) + " ranked", "warn"]
     ].forEach(function (k) {
@@ -2747,6 +2999,7 @@
     });
     shell.appendChild(kpiBar);
 
+    renderForward(shell, ba);
     var sigCtrl = renderSignalsSection(shell, D, ba);
     deferredPickKanal = function (kanal) {
       if (sigCtrl && sigCtrl.filterByKanal) sigCtrl.filterByKanal(kanal);

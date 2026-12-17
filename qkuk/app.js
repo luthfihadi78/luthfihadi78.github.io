@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-bot-20261214a";
+  var BUILD = "qkuk-r5-20261217a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -4636,19 +4636,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     }
   }
 
-  /* 19 Nov (permintaan user) — RADAR AGENT versi KARTU (bento).
-     Menggantikan radar SVG yang terlalu ramai. Koin yang sedang dibaca tampil
-     sebagai kartu fokus besar, koin lain sebagai kartu kecil. Semua perpindahan
-     dianimasikan: kartu bergeser halus (FLIP), kartu baru muncul berurutan,
-     kartu yang ditinggal berkedip, dan angka yang berubah menyala sebentar. */
-  var _rkFokusLalu = null, _rkAngkaLalu = {}, _rkStatLalu = {}, _rkManualSym = null, _rkLastB = null, _rkType = null, _rkPop = null;
-  /* 19 Nov + 30 Nov — RADAR AGENT v4: Multi-Lane Parallel 5× / Cluster Burst 8× */
+  /* R5 · only show activities explicitly present in the current snapshot. */
+  var _rkManualSym=null, _rkPop=null;
   var RK_TAHAP = { siklus: "siklus", analisa: "memindai", menimbang: "menimbang",
                    memutus: "berpikir", eksekusi: "eksekusi", istirahat: "istirahat" };
-  var RK_PRI = { "Open Posisi": 0, "Menunggu": 1, "Ditolak": 2 };
-  var RK_STAGE = ["pindai", "regime", "likuiditas", "time machine", "gate", "keputusan"];
-  var RK_STAGE_IDX = { siklus: 0, analisa: 0, menimbang: 3, memutus: 4, eksekusi: 5 };
-
   function _rkNum(v) {
     var n = num(v);
     if (n == null) return "\u2014";
@@ -4663,49 +4654,17 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           : (s || "pantau").toLowerCase();
     return { t: t, cls: cls };
   }
-  /* #4 Mini Multi-Sweep Radar Scope (32×32px murni CSS — 1/2/3 jarum + blip koin) */
-  function _rkScope(aktif, isParalel, isBurst, nBlips) {
-    var sc = el("span", "rk-scope" + (isBurst ? " burst" : isParalel ? " paralel" : ""));
-    sc.setAttribute("aria-hidden", "true");
-    sc.appendChild(el("i", "rk-scope-arm"));
-    var cnt = aktif ? Math.max(1, Math.min(8, nBlips || 1)) : 0;
-    for (var i = 0; i < cnt; i++) {
-      var ang = (i / cnt) * Math.PI * 2 - 0.5;
-      var rad = 24 + (i % 2) * 14;
-      var bx = 50 + Math.cos(ang) * rad;
-      var by = 50 + Math.sin(ang) * rad;
-      var bl = el("i", "rk-blip");
-      bl.style.left = bx.toFixed(1) + "%";
-      bl.style.top = by.toFixed(1) + "%";
-      bl.style.animationDelay = (i * 190) + "ms";
-      sc.appendChild(bl);
-    }
-    return sc;
-  }
-  /* Id pendek deterministik untuk footer kartu. Sumbernya field yang MEMANG
-     ada (sym+kanal+arah+sejak) — bukan hash on-chain karangan. */
   function _rkHex(s) {
     var h = 0, t = String(s || "");
     for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
     return ("000000" + (h >>> 0).toString(16).toUpperCase()).slice(-6);
   }
-  /* Glyph rantai tipis — bahasa visual web3 tanpa mengarang data on-chain. */
-  function _rkChain() {
-    var svg = _rkSvg("svg", { "class": "rk-chain", viewBox: "0 0 24 24",
-      fill: "none", stroke: "currentColor", "stroke-width": "1.6",
-      "stroke-linecap": "round", "aria-hidden": "true" });
-    svg.appendChild(_rkSvg("path", { d: "M10 14a4 4 0 0 0 5.66 0l2.83-2.83a4 4 0 0 0-5.66-5.66L11 7" }));
-    svg.appendChild(_rkSvg("path", { d: "M14 10a4 4 0 0 0-5.66 0L5.5 12.83a4 4 0 0 0 5.66 5.66L13 17" }));
-    return svg;
-  }
-
   function _rkSvg(tag, at) {
     var n = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (var k in at) if (at.hasOwnProperty(k)) n.setAttribute(k, at[k]);
     return n;
   }
-  /* Sparkline 15m dari deret close yang dikirim dashboard_data (dari SQLite,
-     bukan jaringan). Digambar dengan animasi garis saat kartu muncul. */
+  /* Sparkline 15m dari harga penutupan yang dikirim dashboard_data. */
   function _rkSpark(deret, w, h) {
     if (!deret || deret.length < 4) return null;
     var mn = Math.min.apply(null, deret), mx = Math.max.apply(null, deret);
@@ -4722,77 +4681,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     svg.appendChild(_rkSvg("path", { d: d }));
     return svg;
   }
-  /* Busur skor + tick ambang. Ambang = skor terendah yang hari ini benar-benar
-     lolos (dihitung server); kalau belum ada yang lolos, tick tidak digambar. */
-  function _rkArc(skor, ambang) {
-    var R = 24, C = 2 * Math.PI * R, v = Math.max(0, Math.min(100, num(skor) || 0)) / 100;
-    var box = el("div", "rk-arc");
-    var svg = _rkSvg("svg", { viewBox: "0 0 60 60", "class": "rk-arc-svg", "aria-hidden": "true" });
-    svg.appendChild(_rkSvg("circle", { cx: 30, cy: 30, r: R, "class": "rk-arc-bg" }));
-    var val = _rkSvg("circle", { cx: 30, cy: 30, r: R, "class": "rk-arc-val",
-      transform: "rotate(-90 30 30)",
-      "stroke-dasharray": C.toFixed(1),
-      "stroke-dashoffset": (C * (1 - v)).toFixed(1) });
-    svg.appendChild(val);
-    if (ambang != null) {
-      var a = (-90 + (Math.max(0, Math.min(100, ambang)) / 100) * 360) * Math.PI / 180;
-      var x1 = 30 + Math.cos(a) * (R - 3), y1 = 30 + Math.sin(a) * (R - 3);
-      var x2 = 30 + Math.cos(a) * (R + 5), y2 = 30 + Math.sin(a) * (R + 5);
-      svg.appendChild(_rkSvg("line", { x1: x1.toFixed(1), y1: y1.toFixed(1),
-        x2: x2.toFixed(1), y2: y2.toFixed(1), "class": "rk-arc-tick" }));
-    }
-    box.appendChild(svg);
-    box.appendChild(el("b", "rk-arc-n", skor == null ? "—" : Math.round(num(skor))));
-    return box;
-  }
-  /* #2 Multi-Packet Pipeline Accelerator (1 titik normal · 5 cyan paralel · 8 emas-emerald burst) */
-  function _rkPipe(idx, hidup, redup, workers, isBurst) {
-    var nDot = hidup ? (isBurst ? 8 : (workers > 1 ? Math.min(5, workers) : 1)) : 0;
-    var modeCls = hidup ? (isBurst ? " burst" : (nDot > 1 ? " paralel" : "")) : "";
-    var wrap = el("div", "rk-pipe" + (hidup ? " on" : "") + (redup ? " redup" : "") + modeCls);
-    var line = el("div", "rk-pipe-line");
-    var dur = isBurst ? 1.55 : (nDot > 1 ? 2.3 : 5.6);
-    for (var d = 0; d < nDot; d++) {
-      var dot = el("i", "rk-pipe-dot");
-      if (nDot > 1) dot.style.animationDelay = (-(d / nDot) * dur).toFixed(2) + "s";
-      line.appendChild(dot);
-    }
-    wrap.appendChild(line);
-    RK_STAGE.forEach(function (nm, i) {
-      var st = !hidup ? (redup && idx >= 0 ? (i < idx ? "lewat" : i === idx ? "kini" : "nanti") : "")
-                      : i < idx ? "lewat" : i === idx ? "kini" : "nanti";
-      var c = el("span", "rk-stage " + st);
-      c.appendChild(el("i", "rk-stage-i"));
-      c.appendChild(el("span", null, nm));
-      wrap.appendChild(c);
-    });
-    return wrap;
-  }
-  /* Reasoning ticker: satu baris mono, diketik, caret berkedip. */
-  function _rkThink(teks, hidup) {
-    var box = el("div", "rk-think" + (hidup ? " on" : ""));
-    box.appendChild(el("span", "rk-think-lbl", hidup ? "berpikir" : "catatan"));
-    var txt = el("span", "rk-think-txt");
-    box.appendChild(txt);
-    box.appendChild(el("i", "rk-caret"));
-    if (_rkType) { clearInterval(_rkType); _rkType = null; }
-    var penuh = String(teks || "").slice(0, 170), i = 0;
-    if (!penuh) { txt.textContent = "menunggu kandidat berikutnya"; return box; }
-    txt.textContent = "";
-    _rkType = setInterval(function () {
-      i += 2;
-      txt.textContent = penuh.slice(0, i);
-      if (i >= penuh.length) { clearInterval(_rkType); _rkType = null; }
-    }, 22);
-    return box;
-  }
-  /* Hitung mundur: sisa waktu sampai bot meninjau koin ini lagi. Nilainya
-     dihitung ulang tiap detik oleh _rkTick (dipanggil dari clock()). */
   function _rkCd(sisaUntil) {
     var u = num(sisaUntil);
     if (u == null) return null;
     var box = el("div", "rk-cd");
-    box.appendChild(el("span", "rk-cd-lbl", "tinjau lagi"));
+    box.appendChild(el("span", "rk-cd-lbl", "sisa antrean"));
     var t = el("b", "rk-cd-t", "--:--");
     t.setAttribute("data-until", String(u));
     box.appendChild(t);
@@ -4812,7 +4705,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var until = parseFloat(n.getAttribute("data-until"));
       if (isNaN(until)) return;
       var sisa = Math.max(0, until - kini);
-      if (n.classList.contains("habis")) return;   // biarkan label "meninjau…"
+      if (n.classList.contains("habis")) return;
       var mm = Math.floor(sisa / 60), ss = Math.floor(sisa % 60);
       n.textContent = (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
       var bar = n.parentNode && n.parentNode.querySelector(".rk-cd-bar i");
@@ -4823,7 +4716,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       }
       if (sisa <= 0 && !n.classList.contains("habis")) {
         n.classList.add("habis");
-        n.textContent = "meninjau…";
+        n.textContent = "jatuh tempo";
         var cd = n.parentNode;
         if (cd) { cd.classList.add("habis"); }
       }
@@ -4832,7 +4725,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function _rkTutupPop() {
     if (_rkPop) _rkPop.hidden = true;
   }
-  /* Klik kartu = "kenapa": semua alasan yang memang dikirim server. */
+  /* Rincian alasan dari snapshot bot. */
   function _rkBukaPop(anchor, r, ambang) {
     if (!_rkPop) {
       _rkPop = el("div", "rk-pop");
@@ -4886,430 +4779,290 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     _rkPop.style.left = left + "px";
     _rkPop.style.top = top + "px";
   }
-  /* Harga berdenyut saat berubah: hijau naik, merah turun. */
-  function _rkPulse(sym, nilai) {
-    var lalu = _rkAngkaLalu[sym];
-    _rkAngkaLalu[sym] = nilai;
-    if (lalu == null || nilai == null || lalu === nilai) return "";
-    return nilai > lalu ? "naik" : "turun";
+  function _r5Symbol(s) { return String(s || "").replace(/USDT$/, ""); }
+  function _r5Side(r) {
+    var d = String(r.dir || r.dir_antre || "").toLowerCase();
+    return d === "long" ? "long" : d === "short" ? "short" : "neutral";
+  }
+  function _r5Price(r) {
+    var a = num((r.candle || {}).harga);
+    return a == null ? num((r.arah_pantau || {}).harga) : a;
+  }
+  function _r5Score(r) {
+    var a = num(r.skor);
+    return a == null ? "—" : String(+a.toFixed(1));
+  }
+  function _r5PairRows(B) {
+    var a = (B && B.antrean) || {}, byKey = Object.create(null);
+    (a.baris || []).forEach(function (r) {
+      var key = [r.sym, r.dir, r.kanal].join("|");
+      if (!byKey[key]) byKey[key] = r;
+    });
+    return (a.baris_aktif || []).map(function (r) {
+      var prior = byKey[[r.sym, r.dir, r.kanal].join("|")];
+      var copy = Object.assign({}, prior || {}, r);
+      // Only the actual queue record knows its expiry. Older builds rounded minutes.
+      copy.sisa_until = r.sisa_until;
+      if (prior && String(prior.sejak) !== String(r.sejak)) {
+        copy.candle = r.candle || (prior.candle && {harga: prior.candle.harga});
+      }
+      return copy;
+    });
+  }
+  function _r5Dial(rows, onSelect, active, history) {
+    var svg = _rkSvg("svg", {"class":"r5-dial",viewBox:"0 0 416 340",role:"group","aria-label":"Radar skor kandidat. Skor lebih tinggi berada lebih dekat ke pusat."});
+    function draw(tag, attrs, parent, text) {
+      var node = _rkSvg(tag, attrs);
+      if (text != null) node.textContent = text;
+      (parent || svg).appendChild(node);
+      return node;
+    }
+    var cx=208, cy=170;
+    var defs=draw("defs",{});
+    var gradient=draw("radialGradient",{id:"r5-depth"},defs);
+    draw("stop",{offset:0,"stop-color":"#22554c","stop-opacity":.44},gradient);
+    draw("stop",{offset:1,"stop-color":"#081b1b","stop-opacity":.15},gradient);
+    draw("circle",{cx:cx,cy:cy,r:133,fill:"url(#r5-depth)"});
+    [42,70,98,126,133].forEach(function (radius,i) {
+      draw("circle",{cx:cx,cy:cy,r:radius,fill:"none",stroke:i===3?"#3d6962":"#23423d","stroke-dasharray":i===2?"2 5":"none"});
+    });
+    var ticks="",majors="";
+    for (var i=0;i<96;i++) {
+      var angle = Math.PI*i/48, x=Math.cos(angle), y=Math.sin(angle);
+      var from=i%12===0?43:i%4===0?118:123;
+      var path="M"+(cx+from*x).toFixed(1)+" "+(cy+from*y).toFixed(1)+"L"+(cx+130*x).toFixed(1)+" "+(cy+130*y).toFixed(1);
+      if(i%4===0)majors+=path;else ticks+=path;
+    }
+    draw("path",{d:ticks,stroke:"#39655e",fill:"none"});
+    draw("path",{d:majors,stroke:"#4a8379","stroke-opacity":.5,fill:"none"});
+    if(active) {
+      var sweep=draw("g",{"class":"r5-sweep","aria-hidden":"true"});
+      for(var j=0;j<16;j++) {
+        draw("path",{d:"M208 170L208 44A126 126 0 0 0 201.4 44.17Z",transform:"rotate("+(-j*3)+" 208 170)",fill:"#64f4cd","fill-opacity":(16-j)*.009},sweep);
+      }
+      draw("path",{d:"M208 170V44",stroke:"#77ffe0","stroke-opacity":.65},sweep);
+    }
+    draw("circle",{cx:cx,cy:cy,r:39,fill:"#0a1a18",stroke:"#2d5d52"});
+    draw("text",{x:cx,y:cy-4,"text-anchor":"middle","class":"r5-tally"},null,String(rows.length).padStart(2,"0"));
+    draw("text",{x:cx,y:cy+14,"text-anchor":"middle","class":"r5-kind"},null,active?"DIPINDAI":history?"RIWAYAT":"PANTAU");
+    rows.forEach(function (r,i) {
+      var a=(2*Math.PI*i/rows.length)-Math.PI/2, c=Math.cos(a),s=Math.sin(a);
+      var score=num(r.skor);
+      var ratio=score==null?0:Math.max(0,Math.min(100,score))/100;
+      var radius=score==null?126:122-67*ratio;
+      var x=cx+radius*c,y=cy+radius*s,tx=cx+145*c,ty=cy+148*s;
+      var g=draw("g",{"class":"r5-target "+_r5Side(r),tabindex:0,role:"button","data-pick":i,"aria-label":r.sym+" · "+_r5Score(r)});
+      draw("title",{},g,r.sym+" · "+_r5Side(r)+" · skor "+_r5Score(r));
+      draw("path",{d:"M"+x+" "+y+"L"+(cx+137*c)+" "+(cy+137*s),stroke:"currentColor","stroke-width":1,"stroke-opacity":.43},g);
+      draw("circle",{cx:x,cy:y,r:17,fill:"transparent"},g);
+      draw("circle",{cx:x,cy:y,r:10,fill:"none",stroke:"currentColor","class":"r5-aim"},g);
+      draw("circle",{cx:x,cy:y,r:5,fill:score==null?"#0a1918":"currentColor",stroke:"currentColor"},g);
+      var label=_r5Symbol(r.sym);
+      draw("text",{x:tx,y:ty+4,"text-anchor":Math.abs(c)<.15?"middle":c>0?"start":"end"},g,label.length>7?label.slice(0,6)+"…":label);
+      g.addEventListener("click",function(){onSelect(i);});
+      g.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect(i);}});
+    });
+    return svg;
   }
 
   function botRadar(B) {
     var host = $("#bot-radar");
     if (!host) return;
-    _rkLastB = B;
-    var F = ((B && B.ai) || {}).fokus || {};
-    var rows = ((B && B.antrean) || {}).baris || [];
-    var ambang = ((B && B.antrean) || {}).gate || {};
-    ambang = num(ambang.ambang);
-    if (!rows.length && !F.sym) { host.innerHTML = ""; return; }
-    var tahap = String(F.tahap || "").toLowerCase();
-    var aktif = !!F.aktif && (!!F.sym || (Array.isArray(F.syms) && F.syms.length > 0)) && tahap !== "istirahat";
-    var lbl = RK_TAHAP[tahap] || (F.sym ? "memindai" : "idle");
-    var idx = RK_STAGE_IDX[tahap];
-    if (idx == null) idx = aktif ? 4 : -1;
-    var idxIdle = -1;
-    if (!aktif) {
-      var sudahVonis = rows.some(function (r) {
-        return r.status_antre && r.status_antre !== "Menunggu";
-      });
-      if (sudahVonis) idxIdle = 5;
-      else if (rows.length) idxIdle = 4;
-    }
-    var tinjau = null;
-    rows.forEach(function (r) {
-      var u = num(r.sisa_until);
-      if (u == null || u <= Date.now() / 1000) return;
-      if (tinjau == null || u < tinjau) tinjau = u;
+    var F=((B && B.ai)||{}).fokus||{}, A=(B&&B.antrean)||{};
+    var rows=A.baris||[], pending=_r5PairRows(B);
+    var stage=String(F.tahap||"").toLowerCase(), epoch = typeof DATA==="object" && DATA ? num(DATA.epoch) : null;
+    var stale=!epoch || Date.now()/1000-epoch>240;
+    var active=!!F.aktif && (num(F.umur_s)||0)<=240 && stage!=="istirahat" && !stale;
+    var listed=[], bySym=Object.create(null), all=[];
+    pending.concat(rows).forEach(function(r){
+      if(!r.sym || bySym[r.sym])return;
+      bySym[r.sym]=r;
+      all.push(r);
     });
-    var koin = [], lihat = {}, rowBySym = {};
-    rows.forEach(function (r) {
-      var s = String(r.sym || "").toUpperCase();
-      if (!s || lihat[s]) return;
-      lihat[s] = 1; koin.push(r); rowBySym[s] = r;
-    });
-
-    /* 30 Nov — Kumpulkan daftar koin batch paralel (5× normal / 8× Cluster Burst) */
-    var batchSyms = [], batchSet = {};
-    var rawSyms = Array.isArray(F.syms) ? F.syms : [];
-    rawSyms.forEach(function (x) {
-      var u = String(x || "").toUpperCase();
-      if (u && !batchSet[u]) { batchSet[u] = 1; batchSyms.push(u); }
-    });
-    if (F.sym) {
-      var fu = String(F.sym).toUpperCase();
-      if (!batchSet[fu]) { batchSet[fu] = 1; batchSyms.unshift(fu); }
-    }
-    /* Jika fokus.syms baru punya 1 item tapi sedang scan paralel & antrean punya kandidat Menunggu, tampilkan hingga 5 slot aktif */
-    if (aktif && batchSyms.length <= 1) {
-      koin.forEach(function (r) {
-        if (batchSyms.length >= 5) return;
-        if (r.status_antre === "Open Posisi") return;
-        var u = String(r.sym || "").toUpperCase();
-        if (u && !batchSet[u]) { batchSet[u] = 1; batchSyms.push(u); }
+    if(active) {
+      [F.sym].concat(Array.isArray(F.syms)?F.syms:[]).forEach(function(s){
+        if(!s || listed.some(function(q){return q.sym===s;}))return;
+        var r=bySym[s]||{sym:s};
+        if (s===F.sym && (F.kanal || F.dir)) {
+          r=pending.concat(rows).find(function(q){return q.sym===s && (!F.kanal||q.kanal===F.kanal) && (!F.dir||q.dir===F.dir);}) || {sym:s,kanal:F.kanal,dir:F.dir};
+        }
+        listed.push(r);
       });
     }
-    var nWorkers = Number(F.workers || 0) || (batchSyms.length > 1 ? Math.min(8, batchSyms.length) : 1);
-    var isBurst = !!F.cluster || (aktif && batchSyms.length >= 6);
-    var isParalel = aktif && (batchSyms.length > 1 || nWorkers > 1);
-    if (isBurst && nWorkers < 6) nWorkers = Math.min(8, Math.max(6, batchSyms.length));
-    batchSyms = batchSyms.slice(0, isBurst ? 8 : 5);
-    batchSet = {};
-    batchSyms.forEach(function (s) { batchSet[s] = 1; });
-
-    /* Koin yang dipilih untuk kartu fokus detail (klik kartu lane bisa ganti fokus!) */
-    var focusSym = (_rkManualSym && (rowBySym[_rkManualSym] || batchSet[_rkManualSym]))
-      ? _rkManualSym : (F.sym ? String(F.sym).toUpperCase() : (batchSyms[0] || null));
-
-    koin.sort(function (a, b) {
-      if (a.sym === focusSym) return -1;
-      if (b.sym === focusSym) return 1;
-      var ba = batchSet[a.sym] ? 0 : 1, bb = batchSet[b.sym] ? 0 : 1;
-      if (ba !== bb) return ba - bb;
-      var pa = RK_PRI[a.status_antre] == null ? 3 : RK_PRI[a.status_antre];
-      var pb = RK_PRI[b.status_antre] == null ? 3 : RK_PRI[b.status_antre];
-      if (pa !== pb) return pa - pb;
-      return (num(a.umur) || 0) - (num(b.umur) || 0);
-    });
-    var _rect = {};
-    Array.prototype.forEach.call(host.querySelectorAll("[data-rk]"), function (c) {
-      _rect[c.getAttribute("data-rk")] = c.getBoundingClientRect();
-    });
-    var ganti = _rkFokusLalu !== (focusSym || null);
-    host.className = "radar-kartu";
-    host.innerHTML = "";
-
-    var ep = (typeof DATA === "object" && DATA) ? num(DATA.epoch) : null;
-    var jamSiklus = "";
-    if (ep) {
-      var dEp = new Date(ep * 1000);
-      var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
-      jamSiklus = p2(dEp.getHours()) + ":" + p2(dEp.getMinutes());
-    }
-
-    var head = el("div", "rk-head");
-    var judul = el("span", null, "radar agent \u00b7 apa yang sedang dikerjakan");
-    judul.insertBefore(_rkScope(aktif, isParalel, isBurst, batchSyms.length), judul.firstChild);
-    head.appendChild(judul);
-    var kananHead = el("div", "rk-head-kanan");
-    if (jamSiklus) {
-      kananHead.appendChild(el("span", "rk-epoch", "siklus " + jamSiklus));
-    }
-    var bdgCls = "rk-badge" + (aktif ? (isBurst ? " on burst" : isParalel ? " on paralel" : " on") : "");
-    var bdgTxt = !aktif ? "idle"
-      : isBurst ? ("\u2604\ufe0f burst " + nWorkers + "\u00d7 \u00b7 " + batchSyms.length + " koin")
-      : isParalel ? ("\u26a1 " + nWorkers + "\u00d7 paralel \u00b7 " + batchSyms.length + " koin")
-      : (focusSym ? lbl + " \u00b7 " + focusSym.replace("USDT", "") : "aktif");
-    var bdg = el("b", bdgCls, bdgTxt);
-    bdg.title = batchSyms.length
-      ? "batch: " + batchSyms.map(function (s) { return s.replace("USDT", ""); }).join(", ")
-        + (F.sejak ? "\nsinkron " + F.sejak : "") + (F.catatan ? "\n" + F.catatan : "")
-      : "agent tidak sedang memegang koin";
-    kananHead.appendChild(bdg);
-    head.appendChild(kananHead);
-    host.appendChild(head);
-
-    /* ── 1. #2 Multi-Packet Pipeline Accelerator ────────────────────── */
-    host.appendChild(_rkPipe(aktif ? idx : idxIdle, aktif, !aktif, nWorkers, isBurst));
-
-    /* ── 2. reasoning ticker ────────────────────────────────────────── */
-    var fRow = focusSym ? (rowBySym[focusSym] || null) : null;
-    var pikir = F.catatan
-      || (fRow && fRow.alasan)
-      || (isBurst ? "CLUSTER QUALITY BOOST: memindai " + batchSyms.length + " koin serentak searah BTC + F-Pro (cap SL \u2264$2)"
-          : isParalel ? "scan paralel " + nWorkers + "\u00d7 memindai " + batchSyms.map(function (s) { return s.replace("USDT", ""); }).join(", ")
-          : aktif && focusSym ? "membaca " + focusSym.replace("USDT", "")
-          : rows.length
-            ? "antrean " + rows.length + " kandidat belum lolos gate " + (ambang == null ? "" : ambang)
-              + (tinjau == null ? "" : " \u00b7 tinjauan berikutnya " + _rkHms(tinjau))
-            : "menunggu kandidat berikutnya");
-    host.appendChild(_rkThink(pikir, aktif));
-
-    /* ── 2b. #1 Multi-Lane Parallel Scanner Deck (5× / 8× Live Worker Slots) ── */
-    if (aktif && batchSyms.length > 1) {
-      var lw = el("div", "rk-lanes-wrap" + (isBurst ? " burst" : ""));
-      var lh = el("div", "rk-lanes-h");
-      lh.appendChild(el("span", "rk-lanes-t",
-        isBurst ? ("\u2604\ufe0f cluster burst " + nWorkers + "\u00d7 \u00b7 " + batchSyms.length + " koin serentak")
-                : ("\u26a1 scan paralel " + nWorkers + "\u00d7 \u00b7 " + batchSyms.length + " slot aktif")));
-      lh.appendChild(el("span", "rk-lanes-sub", "klik kartu untuk inspeksi detail" + (jamSiklus ? " \u00b7 siklus " + jamSiklus : "")));
-      lw.appendChild(lh);
-      var lgrid = el("div", "rk-lanes");
-      batchSyms.forEach(function (symU, li) {
-        var rL = rowBySym[symU] || null;
-        var sel = symU === focusSym;
-        var lane = el("button", "rk-lane" + (sel ? " sel" : ""));
-        lane.type = "button";
-        var sl = el("i", "rk-lane-scan");
-        sl.style.animationDelay = (li * 240) + "ms";
-        lane.appendChild(sl);
-        var lt = el("div", "rk-lane-top");
-        lt.appendChild(el("span", "rk-lane-sym", symU.replace("USDT", "")));
-        lt.appendChild(el("span", "rk-lane-tag", isBurst ? "8\u00d7" : "W" + (li + 1)));
-        lane.appendChild(lt);
-        var lm = el("div", "rk-lane-mid");
-        var dL = String((rL && rL.dir) || F.dir || "").toLowerCase();
-        var knL = String((rL && rL.kanal) || F.kanal || "SCAN").toUpperCase();
-        var skL = rL && rL.skor != null ? Math.round(num(rL.skor)) + "/100" : (isBurst ? "CLUSTER" : "SCAN");
-        lm.appendChild(el("span", dL === "long" ? "pos" : dL === "short" ? "neg" : "mut",
-          (dL ? dL.toUpperCase() + " \u00b7 " : "") + knL));
-        lm.appendChild(el("span", null, skL));
-        lane.appendChild(lm);
-        var lb = el("div", "rk-lane-bar");
-        var lbi = el("i");
-        lbi.style.animationDelay = (li * 210) + "ms";
-        lb.appendChild(lbi);
-        lane.appendChild(lb);
-        lane.addEventListener("click", function () {
-          _rkManualSym = symU;
-          if (_rkLastB) botRadar(_rkLastB);
-        });
-        lgrid.appendChild(lane);
+    active=active && listed.length>0;
+    var pendingSymbols=new Set(pending.map(function(q){return q.sym;}));
+    var pool=active?listed:pending.length?all.filter(function(q){return pendingSymbols.has(q.sym);}):all;
+    var visible=pool.slice(0,8), extra=all.filter(function(q){return !visible.some(function(x){return x.sym===q.sym;});});
+    if (listed.length>8)extra=listed.slice(8).concat(extra.filter(function(q){return !listed.some(function(x){return x.sym===q.sym;});}));
+    var index=visible.findIndex(function(q){return q.sym===_rkManualSym;});
+    if(index<0){index=0;_rkManualSym=null;}
+    var previous=host.querySelector(".r5-extras[open]");
+    _rkTutupPop();
+    host.textContent="";
+    host.className="r5-radar";
+    var head=el("div","r5-heading");
+    var title=el("div");
+    title.appendChild(el("span","r5-kicker","RADAR AGENT"));
+    title.appendChild(el("h3",null,active?(RK_TAHAP[stage]||"Meninjau")+" "+listed.length+" pair":stale?"Snapshot terakhir":"Menunggu siklus berikutnya"));
+    head.appendChild(title);
+    var detail=el("div","r5-meta");
+    var mark=el("span",active?"is-live":"",active?"AKTIF":stale?"DATA LAMA":"SIAGA");
+    detail.appendChild(mark);
+    if (active && num(F.workers)>0)detail.appendChild(el("span",null,F.workers+" pekerja"+(F.cluster?" · cluster":"")));
+    if(epoch)detail.appendChild(el("time",null,new Date(epoch*1000).toLocaleTimeString("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit"})+" WIB"));
+    head.appendChild(detail);host.appendChild(head);
+    var body=el("div","r5-body"), tracks=el("div","r5-tracks"), focus=el("section","r5-focus");
+    focus.setAttribute("aria-live","polite");
+    var action = active ? (F.catatan||("Tahap "+(RK_TAHAP[stage]||"analisis"))) : pending.length ? "Menunggu konfirmasi dari "+pending.length+" setup" : "Belum ada pantauan aktif";
+    var ambang=num((A.gate||{}).ambang);
+    function choose(i,automatic) {
+      var q=visible[i];
+      if(!q)return;
+      if(!automatic)_rkManualSym=q.sym;
+      Array.prototype.forEach.call(body.querySelectorAll("[data-pick]"),function(n){
+        var selected=Number(n.dataset.pick)===i;
+        n.classList.toggle("selected",selected);n.setAttribute("aria-pressed",String(selected));
       });
-      lw.appendChild(lgrid);
-      host.appendChild(lw);
+      focus.textContent="";
+      var side=_r5Side(q), c=q.candle||{}, price=_r5Price(q);
+      var kicker=active?(F.sym===q.sym?"Fokus agent":"Dalam kelompok aktif"):pending.length?"Dalam antrean":"Riwayat terakhir";
+      focus.appendChild(el("span","r5-kicker",kicker));
+      var name=el("div","r5-name "+side);
+      name.appendChild(el("strong",null,_r5Symbol(q.sym)));
+      name.appendChild(el("span",null,side==="neutral"?"":side.toUpperCase()));
+      focus.appendChild(name);
+      focus.appendChild(el("p","r5-engine",namaEngine(q.kanal)||"Kanal belum dilaporkan"));
+      var spark=_rkSpark(q.spark,260,48);
+      var priceRow=el("div","r5-price");
+      priceRow.appendChild(el("b",null,price==null?"—":_rkNum(price)));
+      var pct=num(c.chg_pct);
+      if(pct!=null)priceRow.appendChild(el("span",pct<0?"neg":"pos",(pct>0?"+":"")+pct.toFixed(2)+"%"));
+      focus.appendChild(priceRow);
+      if(spark)focus.appendChild(spark);
+      var nums=el("dl","r5-values");
+      [["Skor",_r5Score(q)],["Entry",_rkNum(q.entry)],["SL",_rkNum(q.sl)],["TP",_rkNum(q.tp)]].forEach(function(p){var v=el("div");v.appendChild(el("dt",null,p[0]));v.appendChild(el("dd",null,p[1]));nums.appendChild(v);});
+      focus.appendChild(nums);
+      var note=el("p","r5-note",q.alasan||action);
+      note.title=note.textContent;focus.appendChild(note);
+      var see=el("button","r5-link","Lihat rincian ↗");
+      see.type="button";see.setAttribute("data-rk",q.sym);
+      see.onclick=function(){_rkBukaPop(see,q,ambang);};focus.appendChild(see);
+      if(num(q.sisa_until)>0)focus.appendChild(_rkCd(q.sisa_until));
+      _rkTick();
     }
-
-    /* ── kartu fokus detail (label bersih: ⚡ 5× paralel · 5 koin · siklus HH:MM) ── */
-    var fk = el("div", "rk-fokus" + (aktif ? " aktif" : " idle")
-                + (ganti && aktif ? " ganti" : ""));
-    var fh = el("div", "rk-f-head");
-    fh.appendChild(el("span", "rk-f-lbl",
-      aktif ? (isParalel ? "inspeksi slot aktif" : "sedang dibaca") : "agent"));
-    var tahapTxt = !aktif
-      ? (focusSym ? "terakhir " + focusSym.replace("USDT", "") : "istirahat")
-      : isBurst
-        ? ("\u2604\ufe0f burst " + nWorkers + "\u00d7 \u00b7 " + batchSyms.length + " koin" + (jamSiklus ? " \u00b7 siklus " + jamSiklus : ""))
-      : isParalel
-        ? ("\u26a1 " + nWorkers + "\u00d7 paralel \u00b7 " + batchSyms.length + " koin" + (jamSiklus ? " \u00b7 siklus " + jamSiklus : ""))
-      : (lbl + (jamSiklus ? " \u00b7 siklus " + jamSiklus : ""));
-    fh.appendChild(el("b", "rk-f-tahap" + (aktif ? " on" : ""), tahapTxt));
-    fk.appendChild(fh);
-    if (aktif && focusSym) {
-      var fm = el("div", "rk-f-main");
-      var kiri = el("div", "rk-f-kiri");
-      var symTxt = el("div", "rk-f-sym", focusSym.replace("USDT", ""));
-      kiri.appendChild(symTxt);
-      var meta = el("div", "rk-f-meta");
-      var kKanal = (fRow && fRow.kanal) || F.kanal;
-      var kDir = (fRow && fRow.dir) || F.dir;
-      if (kKanal) meta.appendChild(el("span", "rk-hex", String(kKanal).toUpperCase()));
-      if (kDir) meta.appendChild(el("span", "rk-dir " + (String(kDir).toLowerCase() === "long" ? "pos" : "neg"),
-        String(kDir).toUpperCase()));
-      kiri.appendChild(meta);
-      fm.appendChild(kiri);
-      var kanan = el("div", "rk-f-kanan");
-      var c = (fRow && fRow.candle) || {};
-      var chg = num(c.chg_pct);
-      var hrgNilai = num(c.harga != null ? c.harga : (fRow && fRow.entry));
-      var hrg = el("div", "rk-f-hrg" + (chg == null ? "" : chg > 0 ? " pos" : chg < 0 ? " neg" : ""));
-      hrg.appendChild(el("span", "rk-f-px", _rkNum(hrgNilai)));
-      if (chg != null) {
-        hrg.appendChild(el("span", "rk-f-chg", (chg > 0 ? "+" : "") + chg.toFixed(2) + "%"));
-      }
-      kanan.appendChild(hrg);
-      var rinci = [];
-      if (fRow && fRow.entry != null) rinci.push("entry " + _rkNum(fRow.entry));
-      if (num(c.ke_sl_pct) != null) rinci.push("SL " + num(c.ke_sl_pct).toFixed(2) + "%");
-      if (num(c.ke_tp_pct) != null) rinci.push("TP " + num(c.ke_tp_pct).toFixed(2) + "%");
-      kanan.appendChild(el("div", "rk-f-rinci", rinci.join(" \u00b7 ") || "\u2014"));
-      if (fRow) {
-        var fsp = _rkSpark(fRow.spark, 120, 26);
-        if (fsp) kanan.appendChild(fsp);
-      }
-      fm.appendChild(kanan);
-      var pul = _rkPulse(focusSym, hrgNilai);
-      if (pul) {
-        hrg.className += " " + pul;
-        setTimeout(function () { hrg.classList.remove(pul); }, 450);
-      }
-      if (fRow && num(fRow.umur) != null && num(fRow.umur) <= 2) fk.className += " baru";
-      fk.appendChild(fm);
-
-      /* ── 3. skor vs ambang + vonis ─────────────────────────────── */
-      var skor = fRow ? num(fRow.skor) : null;
-      var vonis = !fRow ? { t: "—", cls: "mut" }
-        : fRow.status_antre === "Open Posisi" ? { t: "SETUJU", cls: "pos" }
-        : (fRow.status_antre === "Ditolak" || fRow.status_antre === "Dibatalkan")
-          ? { t: "TOLAK", cls: "neg" } : { t: "TAHAN", cls: "warn" };
-      var fsc = el("div", "rk-f-score");
-      if (skor != null) {
-        var farc = _rkArc(skor, ambang);
-        if (farc) fsc.appendChild(farc);
-      }
-      var scKanan = el("div", "rk-f-score-k");
-      scKanan.appendChild(el("div", "rk-f-score-t", "skor kandidat"));
-      scKanan.appendChild(el("div", "rk-f-score-s",
-        skor == null ? "\u2014" : Math.round(skor) + "/100"
-        + (ambang == null ? "" : " \u00b7 ambang hari ini " + ambang)));
-      scKanan.appendChild(el("span", "rk-vonis " + vonis.cls, vonis.t));
-      fsc.appendChild(scKanan);
-      fk.appendChild(fsc);
-
-      /* ── 8. hitung mundur + 6/9. identitas ─────────────────────── */
-      var kaki = el("div", "rk-f-kaki");
-      if (fRow) {
-        var cd = _rkCd(fRow.sisa_until);
-        if (cd) kaki.appendChild(cd);
-        var idTxt = el("span", "rk-id",
-          "#" + _rkHex([fRow.sym, fRow.kanal, fRow.dir, fRow.sejak].join("|")));
-        idTxt.title = "id turunan dari simbol · kanal · arah · waktu muncul";
-        kaki.appendChild(idTxt);
-      }
-      fk.appendChild(kaki);
-
-      /* bar waktu: makin penuh = makin lama agent menahan fokus di koin ini */
-      var sisa = num(fRow && fRow.sisa), umur = num(F.umur_s);
-      var pct = 12;
-      if (sisa != null && umur != null) pct = Math.max(4, Math.min(100, umur / (umur + sisa) * 100));
-      else if (umur != null) pct = Math.max(4, Math.min(100, umur / 60 * 100));
-      var bar = el("div", "rk-bar");
-      var isi = el("i");
-      isi.style.width = pct.toFixed(1) + "%";
-      bar.appendChild(isi);
-      fk.appendChild(bar);
-    } else {
-      /* ── 10. idle yang tetap hidup ─────────────────────────────── */
-      var fid = el("div", "rk-f-idle live");
-      var orbit = el("i", "rk-orbit");
-      orbit.appendChild(el("b"));
-      orbit.appendChild(el("b"));
-      orbit.appendChild(el("b"));
-      fid.appendChild(orbit);
-      var tIdle = F.sym
-        ? "penanda fokus terakhir " + String(F.sym).replace("USDT", "")
-          + " \u2014 agent sudah selesai" + (F.sejak ? " (" + F.sejak + ")" : "")
-        : "agent tidak memegang koin; radar menyala lagi saat ada kandidat dibaca";
-      fid.appendChild(el("span", null, tIdle));
-      /* countdown tetap hidup saat idle: menunjuk tinjauan kandidat berikutnya */
-      var kd = tinjau == null ? null : _rkCd(tinjau);
-      if (kd) fid.appendChild(kd);
-      var led = el("span", "rk-led");
-      led.title = "sinkron dengan siklus build";
-      fid.appendChild(led);
-      fk.appendChild(fid);
-    }
-    host.appendChild(fk);
-
-    /* ── #3 grid kartu koin lain (Holographic Scan-Wave + Open-Skip + Vonis Flash) ── */
-    var lain = koin.filter(function (r) { return r.sym !== focusSym; });
-    var MAKS = 8, sisaKoin = Math.max(0, lain.length - MAKS);
-    lain = lain.slice(0, MAKS);
-    if (lain.length) {
-      var wrapGrid = el("div", "rk-gridwrap" + (aktif ? " on" : ""));
-      /* ── 4. sapuan radar di belakang grid (twin cyan / triple gold-emerald) ── */
-      if (aktif) {
-        wrapGrid.appendChild(el("i", "rk-sweep" + (isBurst ? " burst" : isParalel ? " paralel" : "")));
-      }
-      var grid = el("div", "rk-grid");
-      lain.forEach(function (r, i) {
-        var st = _rkStat(r.status_antre);
-        var isOpenPos = r.status_antre === "Open Posisi";
-        var inBatch = aktif && !isOpenPos && !!batchSet[r.sym];
-        var c = r.candle || {};
-        var chg = num(c.chg_pct);
-        var d = String(r.dir || "").toLowerCase();
-        var kCls = "rk-card " + st.cls
-          + (isOpenPos ? " rk-open-skip" : inBatch ? (isBurst ? " rk-bursting" : " rk-scanning") : "");
-        /* Vonis transition flash (SETUJU / TOLAK / TAHAN) */
-        var stPrev = _rkStatLalu[r.sym];
-        _rkStatLalu[r.sym] = r.status_antre;
-        if (stPrev && stPrev !== r.status_antre) {
-          kCls += (r.status_antre === "Open Posisi" || r.status_antre === "Dieksekusi") ? " rk-flash-ok"
-            : (r.status_antre === "Ditolak" || r.status_antre === "Dibatalkan") ? " rk-flash-no"
-            : " rk-flash-wait";
-        }
-        var k = el("div", kCls);
-        k.setAttribute("data-rk", r.sym);
-        k.setAttribute("role", "button");
-        k.setAttribute("tabindex", "0");
-        k.title = isOpenPos ? "posisi terbuka — dilewati oleh scan antrean (klik untuk detail)" : "klik untuk alasan keputusan";
-        /* ── 5. kesegaran: makin lama tak tersentuh, makin pudar (kecuali batch aktif / open) ── */
-        var umurK = num(r.umur);
-        if (umurK != null && !inBatch && !isOpenPos) {
-          k.style.opacity = Math.max(0.55, 1 - Math.min(180, umurK) / 180 * 0.45).toFixed(2);
-        }
-        if (ganti && r.sym === _rkFokusLalu) k.className += " ditinggal";
-        var top = el("div", "rk-c-top");
-        top.appendChild(el("b", "rk-c-sym", String(r.sym || "").replace("USDT", "")));
-        var pillCls = isOpenPos ? "pos" : inBatch ? (isBurst ? "burst" : "scan") : st.cls;
-        var pillTxt = isOpenPos ? "\ud83d\udfe2 open \u00b7 skip"
-          : inBatch ? (isBurst ? "burst 8\u00d7" : "scan " + nWorkers + "\u00d7")
-          : st.t;
-        top.appendChild(el("span", "rk-pill " + pillCls, pillTxt));
-        k.appendChild(top);
-        var mid = el("div", "rk-c-mid");
-        mid.appendChild(el("span", "rk-hex", String(r.kanal || "?").toUpperCase()));
-        mid.appendChild(el("span", "rk-dir " + (d === "long" ? "pos" : d === "short" ? "neg" : "mut"),
-                           d ? d.toUpperCase() : "\u2014"));
-        if (chg != null) {
-          mid.appendChild(el("span", "rk-c-chg" + (chg > 0 ? " pos" : chg < 0 ? " neg" : " mut"),
-                             (chg > 0 ? "+" : "") + chg.toFixed(2) + "%"));
-        }
-        k.appendChild(mid);
-        /* sparkline mini + denyut harga */
-        var sp = _rkSpark(r.spark, 100, 20);
-        if (sp) k.appendChild(sp);
-        var hargaNilai = num(c.harga);
-        var pulK = _rkPulse(r.sym, hargaNilai);
-        if (pulK) {
-          k.className += " " + pulK;
-          var ar = el("span", "rk-arrow " + (pulK === "naik" ? "up" : "dn"),
-                      pulK === "naik" ? "\u25b2" : "\u25bc");
-          k.appendChild(ar);
-          setTimeout(function () {
-            k.classList.remove(pulK);
-            if (ar.parentNode) ar.parentNode.removeChild(ar);
-          }, 520);
-        }
-        if (umurK != null && umurK <= 2) k.className += " baru";
-        var kaki = [];
-        if (r.entry != null) kaki.push(_rkNum(r.entry));
-        if (num(c.ke_tp_pct) != null) kaki.push("TP " + num(c.ke_tp_pct).toFixed(1) + "%");
-        if (kaki.length) k.appendChild(el("div", "rk-c-kaki", kaki.join(" \u00b7 ")));
-        k.appendChild(el("div", "rk-c-id", "#" + _rkHex([r.sym, r.kanal, r.dir, r.sejak].join("|"))));
-        if (!_rect[r.sym]) {
-          k.className += " masuk";
-          k.style.animationDelay = (i * 40) + "ms";
-        }
-        k.addEventListener("click", function (ev) {
-          ev.stopPropagation();
-          _rkBukaPop(k, r, ambang);
-        });
-        k.addEventListener("keydown", function (ev) {
-          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); _rkBukaPop(k, r, ambang); }
-        });
-        grid.appendChild(k);
-      });
-      wrapGrid.appendChild(grid);
-      host.appendChild(wrapGrid);
-      if (sisaKoin) {
-        host.appendChild(el("p", "cap rk-lagi", "+" + sisaKoin + " koin lain di tabel antrean di bawah"));
-      }
-    } else if (!koin.length) {
-      host.appendChild(el("p", "cap", "belum ada sinyal hari ini \u2014 radar kosong sampai engine mengirim kandidat"));
-    }
-
-    /* ── FLIP: luncurkan kartu yang berpindah tempat ──────────────────── */
-    Array.prototype.forEach.call(host.querySelectorAll("[data-rk]"), function (k) {
-      var a = _rect[k.getAttribute("data-rk")];
-      if (!a) return;
-      var b = k.getBoundingClientRect();
-      var dx = a.left - b.left, dy = a.top - b.top;
-      if (!dx && !dy) return;
-      k.style.transition = "none";
-      k.style.transform = "translate(" + dx + "px," + dy + "px)";
-      requestAnimationFrame(function () {
-        requestAnimationFrame(function () {
-          k.style.transition = "transform .55s cubic-bezier(.4,0,.2,1)";
-          k.style.transform = "";
-          setTimeout(function () {
-            if (k.getAttribute("data-rk") !== (focusSym || "")) k.style.transition = "";
-          }, 600);
-        });
-      });
+    var plot=el("div","r5-plot");
+    plot.appendChild(_r5Dial(visible,choose,active,!pending.length));
+    plot.appendChild(el("p","r5-legend","Makin dekat pusat, makin tinggi skor. Lingkaran kosong berarti skor belum tersedia."));
+    body.appendChild(plot);body.appendChild(focus);
+    var banner=el("div","r5-batch");
+    banner.appendChild(el("span","r5-kicker",active?"Sedang diproses":pending.length?"Pantauan":"Riwayat"));
+    banner.appendChild(el("span",null,"SKOR"));
+    tracks.appendChild(banner);
+    visible.forEach(function(q,i){
+      var b=el("button","r5-track "+_r5Side(q));
+      b.type="button";b.dataset.pick=i;
+      b.appendChild(el("span","r5-rank",String(i+1).padStart(2,"0")));
+      b.appendChild(el("b",null,_r5Symbol(q.sym)));
+      b.appendChild(el("small",null,_r5Side(q)==="neutral"?"—":_r5Side(q).toUpperCase()));
+      b.appendChild(_rkSpark(q.spark,84,23)||el("span"));
+      b.appendChild(el("strong",null,_r5Score(q)));
+      b.onclick=function(){choose(i);};
+      tracks.appendChild(b);
     });
-    _rkFokusLalu = focusSym || null;
+    body.appendChild(tracks);
+    if (visible.length){host.appendChild(body);choose(index,true);}
+    else host.appendChild(el("p","r5-empty","Belum ada kandidat yang dilaporkan."));
+    var foot=el("div","r5-foot");
+    foot.appendChild(el("span",null,action));
+    if(ambang!=null)foot.appendChild(el("span",null,"Skor terendah lolos hari ini "+ambang));
+    host.appendChild(foot);
+    if(extra.length){
+      var more=el("details","r5-extras");
+      more.open=!!previous;
+      more.appendChild(el("summary",null,"Pair lain dalam pantauan dan riwayat · "+extra.length));
+      var list=el("div","r5-more-list");
+      extra.forEach(function(q){
+        var b=el("button","r5-link "+_r5Side(q),_r5Symbol(q.sym)+" · "+_rkStat(q.status_antre).t);
+        b.type="button";b.setAttribute("data-rk",q.sym);
+        b.onclick=function(){_rkBukaPop(b,q,ambang);};list.appendChild(b);
+      });
+      more.appendChild(list);host.appendChild(more);
+    }
+  }
+
+  function _r5Timeline(host, rows, hide, expanded, key) {
+    if (!rows.length) {
+      host.appendChild(el("p","r5-empty","Belum ada setup dalam antrean aktif."));
+      return;
+    }
+    var stream=el("div","r5-stream");
+    var heading=el("div","r5-stream-head");
+    ["Pair · kanal","Harga & jarak entry","Posisi harga","Alasan menunggu","Sisa waktu",""].forEach(function(s){heading.appendChild(el("span",null,s));});
+    stream.appendChild(heading);
+    rows.forEach(function(q){
+      var side=_r5Side(q), line=el("details","r5-line "+side);
+      line.dataset.row=key(q);
+      line.open=expanded.has(line.dataset.row);
+      var top=el("summary","r5-line-main");
+      var pair=el("div","r5-line-pair");
+      var ticker=el("div");
+      ticker.appendChild(el("b",null,_r5Symbol(q.sym)));
+      ticker.appendChild(el("span",null,side==="neutral"?"":side==="long"?" ↗ LONG":" ↘ SHORT"));
+      pair.appendChild(ticker);
+      pair.appendChild(el("small",null,namaEngine(q.kanal)||"—"));
+      top.appendChild(pair);
+      var price=_r5Price(q), entry=num(q.entry), sl=num(q.sl), tp=num(q.tp);
+      var priceNode=el("div","r5-line-price");
+      priceNode.appendChild(el("b",null,_rkNum(price)));
+      var move=entry && price!=null ? 100*(price/entry-1):null;
+      priceNode.appendChild(el("small",null,move==null?"Entry "+_rkNum(entry):(move>0?"+":"")+move.toFixed(2)+"% dari entry"));
+      top.appendChild(priceNode);
+      var spread=el("div","r5-line-rail");
+      if (sl!=null && tp!=null && sl!==tp && entry!=null) {
+        var rail=el("div","r5-rail");
+        function pin(name,x){
+          var pct=Math.max(0,Math.min(100,100*(x-sl)/(tp-sl)));
+          var p=el("i",name);
+          p.style.left=pct+"%";p.title=(name==="entry"?"Entry ":"Harga ")+_rkNum(x);
+          rail.appendChild(p);
+        }
+        pin("entry",entry);if(price!=null)pin("now",price);
+        rail.setAttribute("role","img");
+        rail.setAttribute("aria-label","SL "+_rkNum(sl)+", entry "+_rkNum(entry)+", harga "+_rkNum(price)+", target "+_rkNum(tp));
+        spread.appendChild(rail);
+        var ends=el("div","r5-ends");
+        ends.appendChild(el("span",null,"SL "+_rkNum(sl)));
+        ends.appendChild(el("span",null,"TP "+_rkNum(tp)));
+        spread.appendChild(ends);
+      }else spread.appendChild(_rkSpark(q.spark,140,24)||el("small",null,"Level belum lengkap"));
+      top.appendChild(spread);
+      var why=el("div","r5-line-reason");
+      why.appendChild(el("b",null,String(q.jenis||"pantau").replace(/_/g," ")+" · skor "+_r5Score(q)));
+      var note=q.alasan||(q.arah_pantau||{}).ringkas||"Menunggu penilaian berikutnya";
+      why.appendChild(el("small",null,note));why.title=note;top.appendChild(why);
+      var clock=el("div","r5-time"), until=num(q.sisa_until), remaining=num(q.sisa);
+      var timeEl=el("b",null,remaining==null?"—":Math.max(0,Math.round(remaining))+" mnt");
+      if(until!=null && until>0)timeEl.setAttribute("data-until",String(until));
+      clock.appendChild(timeEl);
+      clock.appendChild(el("small",null,"sejak "+(q.sejak||"—")));
+      top.appendChild(clock);top.appendChild(el("span","r5-chevron","⌄"));
+      line.appendChild(top);
+      var sub=el("div","r5-detail");
+      var text=el("div");
+      text.appendChild(el("p",null,note));
+      var pulse=(q.arah_pantau||{}).ringkas;
+      if(pulse && pulse!==note)text.appendChild(el("p",null,pulse));
+      text.appendChild(el("p",null,"Entry "+_rkNum(entry)+" · SL "+_rkNum(sl)+" · TP "+_rkNum(tp)+" · "+(q.umur==null?"umur belum tersedia":Math.round(q.umur)+" menit dipantau")));
+      sub.appendChild(text);
+      if(q.spark && q.spark.length>=4)sub.appendChild(_rkSpark(q.spark,124,28));
+      var hideButton=el("button","r5-link","Sembunyikan");
+      hideButton.type="button";hideButton.title="Hanya di browser ini selama 6 jam";
+      hideButton.onclick=function(){hide(q);};sub.appendChild(hideButton);
+      line.appendChild(sub);stream.appendChild(line);
+    });
+    host.appendChild(stream);
+    host.appendChild(el("p","r5-legend","Garis tegak menandai entry, titik menunjukkan harga terakhir. Buka baris untuk rincian."));
+    _rkTick();
   }
 
   /* 25 Nov — kartu operasional bergaya terminal: ringkas, tanpa warna berlebih. */
@@ -5425,16 +5178,18 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function botAntrean(A, B) {
     var host = $("#bot-antrean");
     if (!host) return;
+    var expanded = new Set(Array.prototype.map.call(host.querySelectorAll(".r5-line[open]"), function(n){return n.dataset.row;}));
+    var showing = Array.prototype.map.call(host.querySelectorAll(".antre-riwayat"), function(n){return n.open;});
     host.innerHTML = "";
     var rows = (A && A.baris) || [];
-    var aktif = (A && A.baris_aktif) || [];
+    var aktif = _r5PairRows({antrean:A});
     /* 17 Nov (permintaan user) — baris yang sudah tidak relevan bisa
        disembunyikan. Ini hanya tampilan di browser ini (situs statis tak bisa
        menulis ke bot); untuk benar-benar membatalkan pantauan jalankan
        `run.py antre-batal <SYM>` di mesin bot. */
     var LSKEY = "qkuk_antrean_sembunyi";
     var kunciBaris = function (r) {
-      return [r.sym, r.dir, r.kanal, r.jenis].join("|");
+      return [r.sym, r.dir, r.kanal, r.jenis, r.sejak].join("|");
     };
     /* 17 Nov — sembunyian KEDALUWARSA (6 jam), bukan selamanya. Dulu entri
        string disimpan permanen, jadi baris dengan kunci sama tak pernah muncul
@@ -5443,6 +5198,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var _sembunyi = [], _umurSembunyi = 6 * 3600 * 1000, _kini = Date.now();
     try { _sembunyi = JSON.parse(localStorage.getItem(LSKEY) || "[]") || []; }
     catch (e) { _sembunyi = []; }
+    if (!Array.isArray(_sembunyi)) _sembunyi = [];
     var _sudahSembunyi = {}, _simpanBaru = [];
     _sembunyi.forEach(function (e) {
       if (e && typeof e === "object" && e.k && (_kini - (e.ts || 0)) < _umurSembunyi) {
@@ -5450,7 +5206,14 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       }
     });
     try { localStorage.setItem(LSKEY, JSON.stringify(_simpanBaru)); } catch (e) { /* privat */ }
+    var totalAktif=aktif.length;
     rows = rows.filter(function (r) { return !_sudahSembunyi[kunciBaris(r)]; });
+    aktif = aktif.filter(function (r) { return !_sudahSembunyi[kunciBaris(r)]; });
+    function hideLocal(r) {
+      var saved=_simpanBaru.concat([{k:kunciBaris(r),ts:Date.now()}]);
+      try{localStorage.setItem(LSKEY,JSON.stringify(saved.slice(-300)));}catch(e){}
+      botAntrean(A,B);
+    }
     /* 17 Nov (permintaan user) — "antrean kosong" saja membingungkan: bisa
        berarti gate menolak semua kandidat (engine SEHAT, tak ada yang layak)
        atau engine tidak berputar sama sekali (data basi). Badge kini membedakan
@@ -5458,48 +5221,30 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
        yang sudah dikirim server. */
     var AI = (B && B.ai) || {}, HS = AI.harness || {}, SK = AI.siklus || {};
     var GH = ((B && B.pertahanan) || {}).gate_hari || {};
-    /* 19 Nov — ringkasan hari ini dari server: seluruh sinyal hari ini ikut
-       dihitung, bukan hanya yang masih menunggu. */
-    var RG = (A && A.ringkas) || {};
     var umurS = num(SK.umur_menit), nBlok = num(GH.blok) || 0, nKecil = num(GH.kecil) || 0;
-    var statusEng;                       // "hidup" | "macet" | "mati" | "tak jelas"
+    var statusEng;
     if (HS.status === "hidup" && (umurS == null || umurS <= 12)) statusEng = "hidup";
     else if (HS.status === "hidup" || HS.status === "macet") statusEng = "macet";
     else if (HS.status === "mati" || HS.status === "belum") statusEng = "mati";
     else if (!HS.status && umurS == null) statusEng = "tak jelas";
     else statusEng = (umurS != null && umurS > 12) ? "macet" : "hidup";
+    if (!DATA || !num(DATA.epoch) || Date.now()/1000-num(DATA.epoch)>240) statusEng = "data lama";
     var teksEng = statusEng === "hidup" ? "engine hidup"
       : statusEng === "macet" ? "engine macet"
-      : statusEng === "mati" ? "engine mati" : "status engine tak jelas";
+      : statusEng === "mati" ? "engine mati" : statusEng === "data lama" ? "data lama" : "status engine tak jelas";
     var alasanKosong;
-    if (statusEng === "mati") alasanKosong = "engine mati";
+    if (statusEng === "data lama") alasanKosong = "Menunggu pembaruan data antrean";
+    else if (statusEng === "mati") alasanKosong = "engine mati";
     else if (nBlok > 0) alasanKosong = "gate tolak " + nBlok + " hari ini";
     else if (statusEng === "macet") alasanKosong = "engine macet";
     else if (statusEng === "tak jelas") alasanKosong = "status engine tak jelas";
     else alasanKosong = "engine hidup, tak ada kandidat";
 
-    /* 17 Nov — panel berwarna, bukan tabel polos: warna per arah, per jenis
-       tunggu, dan per sisa waktu supaya antrean terbaca sekilas. */
-    host.className = "antrean";
+    host.className = "antrean r5-queue";
     var h = el("div", "antrean-h");
-    h.appendChild(el("span", null, "antrean aktif \u00b7 pending.json"));
-    var bcls, btxt;
-    if (statusEng === "mati") {
-      bcls = "antre-badge kosong-mati";
-      btxt = rows.length ? rows.length + " setup \u00b7 engine mati" : "kosong \u00b7 engine mati";
-    } else if (rows.length) {
-      bcls = "antre-badge";
-      btxt = aktif.length + " antrean aktif \u00b7 " + rows.length + " riwayat hari ini";
-    } else if (nBlok > 0) {
-      bcls = "antre-badge kosong-gate";
-      btxt = "kosong \u00b7 gate tolak " + nBlok;
-    } else if (statusEng === "hidup") {
-      bcls = "antre-badge kosong-sepi";
-      btxt = "kosong \u00b7 engine hidup";
-    } else {
-      bcls = "antre-badge kosong-macet";
-      btxt = "kosong \u00b7 " + teksEng;
-    }
+    h.appendChild(el("span", null, "Antrean aktif"));
+    var bcls = "antre-badge";
+    var btxt = (aktif.length<totalAktif ? aktif.length+" dari " : "")+totalAktif+" aktif · "+rows.length+" riwayat hari ini";
     var badge = el("b", bcls, btxt);
     badge.title = "Status diambil dari harness bot, bukan dari isi tabel: "
       + teksEng + (umurS == null ? " (siklus belum tercatat)"
@@ -5511,23 +5256,20 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     host.appendChild(h);
 
     /* baris status terpisah supaya sebabnya terbaca tanpa hover */
-    var barisStatus = el("div", "antre-status st-" + (statusEng === "tak jelas" ? "tidak" : statusEng));
+    var barisStatus = el("div", "antre-status st-" + (statusEng === "tak jelas" || statusEng === "data lama" ? "tidak" : statusEng));
     barisStatus.appendChild(el("i", "antre-dot"));
     barisStatus.appendChild(el("span", null,
       teksEng + (umurS == null ? " \u00b7 belum ada siklus" : " \u00b7 siklus " + umurS + " mnt lalu")
       + " \u00b7 gate hari ini " + nBlok + " blok / " + nKecil + " kecil"));
     host.appendChild(barisStatus);
-    if (!rows.length) {
-      var sebab = statusEng === "mati"
-        ? "Engine tidak berputar, jadi antrean ini bukan \u201ckosong karena gate\u201d "
-          + "\u2014 datanya memang tidak diperbarui. Cek proses bot/harness."
-        : nBlok > 0
-          ? "Engine hidup; " + nBlok + " entry diblok gate hari ini + "
-            + nKecil + " dikecilkan. Tidak ada setup yang sedang ditunggu \u2014 itu "
-            + "hasil keputusan gate, bukan engine mati."
-          : "Engine hidup dan tidak ada entry yang diblok gate hari ini: memang "
-            + "belum ada kandidat yang lolos. Antrean terisi otomatis saat ada setup.";
-      host.appendChild(el("p", "cap", sebab));
+    if (_simpanBaru.length) {
+      var reset=el("button","r5-link","Tampilkan kembali baris tersembunyi");
+      reset.type="button";
+      reset.onclick=function(){try{localStorage.removeItem(LSKEY);}catch(e){}botAntrean(A,B);};
+      host.appendChild(reset);
+    }
+    if(!rows.length && !aktif.length){
+      host.appendChild(el("p","r5-empty",totalAktif?"Baris aktif disembunyikan di browser ini.":alasanKosong));
       return;
     }
     if (statusEng !== "hidup") {
@@ -5535,6 +5277,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         "\u26a0 Baris di bawah bisa BASI: " + teksEng
         + (umurS == null ? "" : " (siklus terakhir " + umurS + " mnt lalu)") + "."));
     }
+    _r5Timeline(host,aktif,hideLocal,expanded,kunciBaris);
     /* 19 Nov (permintaan user) — FILTER STATUS: pilih "ditolak" untuk melihat
        semua sinyal yang tidak dieksekusi beserta sebabnya (kolom alasan).
        Pilihan disimpan di browser ini saja, tidak menulis apa pun ke bot. */
@@ -5558,7 +5301,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       return rows.filter(function (r) { return _cocok(r, f); }).length;
     };
     var fbar = el("div", "antre-filter");
-    fbar.appendChild(el("span", "antre-filter-lbl", "lihat"));
+    fbar.appendChild(el("span", "antre-filter-lbl", "Riwayat"));
     _defFilter.forEach(function (f) {
       var n = _nFilter(f.k);
       var b = el("button", "antre-filter-chip" + (_filter === f.k ? " on" : ""),
@@ -5577,8 +5320,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       rows = rows.filter(function (r) { return _cocok(r, _filter); });
       if (!rows.length) {
         host.appendChild(el("p", "cap", "Tidak ada sinyal berstatus "
-          + _filter.toLowerCase() + " hari ini. Pilih \u201csemua\u201d untuk melihat seluruh antrean."));
-        return;
+          + _filter.toLowerCase() + " hari ini. Pilih semua untuk melihat riwayat lain."));
       }
       if (_filter === "Ditolak") {
         /* sebab penolakan dikelompokkan supaya pola gate langsung terbaca */
@@ -5631,8 +5373,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (n < 60) return Math.round(n) + " mnt";
       return Math.floor(n / 60) + "j " + Math.round(n % 60) + "m";
     };
+    var full=el("details","antre-riwayat");
+    full.open = !!showing[0];
+    full.appendChild(el("summary",null,"Semua indikator antrean aktif · "+aktif.length+" baris"));
     var box = el("div", "tw");
-    host.appendChild(box);
+    full.appendChild(box);
+    host.appendChild(full);
     var cols = [
       { h: "jam masuk", c: function (r) {
           var td = el("td", "antre-jam");
@@ -5794,15 +5540,14 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (aktif[ti].status_antre === "Open Posisi") trs[ti].className = "ar-open";
     }
     var det = el("details", "antre-riwayat");
+    det.open = _filter !== "semua" || !!showing[1];
     det.appendChild(el("summary", null,
       "riwayat keputusan hari ini \u00b7 " + rows.length + " baris (klik untuk lihat)"));
     var box2 = el("div", "tw");
     det.appendChild(box2);
     table(box2, cols, rows, "Tidak ada riwayat.");
     host.appendChild(det);
-    host.appendChild(el("p", "cap",
-      "Baris atas = antrean yang benar-benar dipantau (pending.json). "
-      + "Riwayat keputusan dilipat di bawah dan otomatis dibuang setelah 120 menit."));
+    host.appendChild(el("p", "cap", "Menyembunyikan baris hanya mengubah tampilan di browser ini selama enam jam."));
   }
 
   /* 6 Des — PANEL ANTREAN KHUSUS JALUR 2 (Pasca-Pump Keras Durasi Panjang A1):
