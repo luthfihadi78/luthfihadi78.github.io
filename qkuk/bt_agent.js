@@ -2894,10 +2894,13 @@
       var fills=(ba.activity||{}).fill_gaps||[];
       sub("Hari ini · sejak entry");
       note("Selisih positif berarti fill lebih buruk dari harga sinyal. Termasuk pergerakan selama menunggu. Respons mencakup proses buka posisi di broker.");
-      if(fills.length)dataTable(pane,"Selisih harga sejak entry",["WIB","Engine","Sisi","Selisih sinyal ke fill","Respons buka"],fills.map(function(x){
-        return [when(x.t),x.engine.toUpperCase(),x.side,colored(x.gap_bp,sgn(x.gap_bp,2)+" bp",true),fmtFixed(x.response_ms,0," ms")];
+      if(fills.length)dataTable(pane,"Selisih harga sejak entry",["WIB","Engine","Sisi","Sinyal → fill","Respons buka","Close 5m WIB","Sinyal → close","Close → fill"],fills.map(function(x){
+        return [when(x.t),x.engine.toUpperCase(),x.side,colored(x.gap_bp,sgn(x.gap_bp,2)+" bp",true),fmtFixed(x.response_ms,0," ms"),
+          when(x.ref_ms),colored(x.signal_close_bp,fmtFixed(x.signal_close_bp,2," bp"),true),
+          colored(x.close_fill_bp,fmtFixed(x.close_fill_bp,2," bp"),true)];
       }));
       else note("Belum ada fill dengan harga pembanding hari ini.");
+      if(fills.length)note("Acuan memakai candle 5m terakhir yang tutup sebelum waktu jurnal dikurangi durasi buka. Selisih ke fill juga mencakup pergerakan pasar. Slippage bursa memerlukan harga bid/ask saat order.");
       var q = doc.quality || {};
       sub("Kualitas eksekusi · " + (doc.execution || []).length + " posisi terakhir");
       note("Selisih positif dalam basis poin (bp) berarti harga kurang menguntungkan. 100 bp = 1%. " +
