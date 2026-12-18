@@ -2683,7 +2683,7 @@
     sec.id = "bta-sec-forward";
     host.appendChild(sec);
     var heading = el("div", "r5-heading"), title = el("div");
-    title.appendChild(el("span", "r5-kicker", "R6  /  UJI MAJU"));
+    title.appendChild(el("span", "r5-kicker", "R7  /  UJI MAJU"));
     title.appendChild(el("h3", null, "Arah setelah sinyal"));
     heading.appendChild(title);
     sec.appendChild(heading);
@@ -2700,6 +2700,7 @@
     heading.appendChild(fresh);
     if (!doc.asof) prefs.tab = "activity";
     if (doc.asof && !ba.r6_study && prefs.tab==="reversal") prefs.tab="direction";
+    if (!ba.r7_study && prefs.tab==="longs") prefs.tab=doc.asof?"direction":"activity";
     var nav = el("div", "r5-nav"), pane = el("div", "r5-pane");
     sec.appendChild(nav);
     sec.appendChild(pane);
@@ -2890,7 +2891,50 @@
       }));
     }
 
+    function longs() {
+      var study=ba.r7_study||{}, q=ba.r7_queue||{};
+      function group(label, rows) {
+        metrics(label,(rows||[]).map(function(x){return stats(x.label,x);}));
+      }
+      sub("Pemulihan long · pantauan antrean");
+      note(q.at ? when(q.at)+" WIB · "+q.eligible+" pair long dalam 4 jam pertama · "+q.complete+" data lengkap · "+
+        q.trend+" ikut tren · "+q.strict+" breakout searah · "+q.recovery+" pulih setelah turun ≥3% · "+q.tile+" TILE saat BTC pulih." :
+        "Data antrean belum tersedia.");
+      note("Hanya pemantauan. Pemulihan memerlukan BTC dan mayoritas alt naik 30 menit, taker buy ≥52% dan close melewati tiga high terakhir. Penghitungan memakai candle 5 menit tertutup. Satu pair bisa memenuhi beberapa syarat.");
+      sub("Antrean · uji terpisah 5–15 Desember 2026");
+      note("Replay 4 jam di open berikutnya dengan biaya 0,20%. Searah dan terbalik memakai harga akhir. WR dan hasil dengan SL mengikuti jalur harga. Setiap strategi memilih peluangnya sendiri. Angka R dijumlahkan tanpa batas modal.");
+      group("Pilihan antrean",study.queue);
+      sub("Uji waktu masuk · peluang yang sama");
+      note("Hanya kesempatan yang akhirnya mendapat konfirmasi. Masuk lebih awal di kelompok ini memerlukan informasi masa depan. Konfirmasi kehilangan keunggulan saat entry terlambat lima menit. Pembukaan otomatis tetap mengikuti aturan yang sudah berlaku.");
+      group("Waktu masuk long",study.paired);
+      sub("Reversal 17 Desember · WIB");
+      note("Semua kandidat berasal dari sisi short. Simulasi long memakai rencana baru. Empat pair sudah keluar dari antrean sebelum 05.35. HYPE termasuk di dalamnya. Data pasar bot saat itu terganggu.");
+      group("Antrean 05.30",study.case);
+      sub("TILE · seluruh emisi sampai 18 Desember 2026 pukul 22.45 WIB");
+      note("2.892 baris termasuk sinyal berulang. 31 jauh dari acuan, 23 belum matang, 2 kekurangan data. Dari 2.836 yang terukur, 837 sempat naik ≥3% selama 4 jam. Harga tertinggi belum tentu dapat direalisasikan.");
+      group("Seluruh TILE",study.tile);
+      sub("Long asli per engine · uji 4 jam");
+      note("Satu kesempatan per pair setiap 4 jam. ALL dihitung ulang lintas engine. N nol berarti tidak ada sampel yang memenuhi syarat.");
+      group("Long per engine",study.engines);
+      sub("Komposisi terpilih dari latihan");
+      note("Kandidat ditentukan sebelum 5 Desember. Rebound up berarti BTC 4 jam di bawah −0,4%, BTC 1 jam naik ≥0,3% dan pair menguat 30 menit. Sampel kecil dan hasil negatif tetap ditampilkan.");
+      group("Uji komposisi long",study.rules);
+    }
     function execution() {
+      var quality=(ba.activity||{}).quality||[], study=ba.r7_study||{};
+      sub("Sebelum order · kedalaman 5 tingkat");
+      note("Entry ditolak bila imbalan bersih tersisa kurang dari 1R dan rasio turun lebih dari 25% dari rencana. Harga, kedaluwarsa, likuiditas dan progres target diperiksa terpisah. Selisih positif berarti fill lebih buruk dari estimasi book.");
+      var reasons={ok:"Terisi",stale:"Data lama",depth:"Volume kurang",rr:"Rasio turun",late:"Terlambat",expired:"Antrean habis",cost:"Biaya",outside:"Di luar batas",plan:"Target",unavailable:"Data gagal"};
+      if(quality.length)dataTable(pane,"Pemeriksaan order",["WIB","Kanal","Arah","Hasil","Antre","Rasio awal","Rasio kini","Sisa bersih","Book → fill"],quality.map(function(x){
+        return [when(x.t),x.engine.toUpperCase(),x.side,reasons[x.reason]||"Lainnya",x.age?fmtFixed(x.age/60000,1," m"):"—",fmtFixed(x.rr_plan,2),fmtFixed(x.rr_now,2),fmtFixed(x.remaining,2,"%"),colored(x.slip_bp,fmtFixed(x.slip_bp,2," bp"),true)];
+      }));
+      else note("Belum ada pemeriksaan akhir yang tercatat hari ini.");
+      if(study.fills) {
+        note("Rekonstruksi hingga 18 Desember 2026. Harga fill menggantikan book yang belum terekam. WLD dikeluarkan. Aturan gabungan dipilih setelah melihat hasil, sehingga estimasi ini masih perlu uji maju.");
+        dataTable(pane,"Sensitivitas terhadap harga fill",["Aturan","N","WR jurnal","Total R jurnal"],study.fills.map(function(x){
+          return [{original:"Awal",relative65:"Sisa rasio ≥65%",r7:"R7 gabungan"}[x.policy],x.n,pct(x.wr),r(x.net)];
+        }));
+      }
       var fills=(ba.activity||{}).fill_gaps||[];
       sub("Hari ini · sejak entry");
       note("Selisih positif berarti fill lebih buruk dari harga sinyal. Termasuk pergerakan selama menunggu. Respons mencakup proses buka posisi di broker.");
@@ -2977,7 +3021,7 @@
         "Data pasar tak terbaca " + a.unreadable + " kali" + (a.last_bad ? ", terakhir " + when(a.last_bad) + " WIB" : "") +
         ". Semua jalur AI gagal pada " + a.failed + " dari " + a.fallback + " percobaan cadangan.");
       var gates = a.gates || {}, rejected = gates.tolak || {}, queued = gates.tunggu || {};
-      var labels = {segar:"Harga sudah bergerak", likuiditas:"Likuiditas", data_mati:"Data BTC / breadth tak terbaca",
+      var labels = {entry_quality:"Harga akhir / rasio",segar:"Harga sudah bergerak", likuiditas:"Likuiditas", data_mati:"Data BTC / breadth tak terbaca",
         ema21_arah:"Arah EMA21", ema921_5m:"EMA9 / 21 pada 5m", short_breadth:"Breadth short", izin15:"Konfirmasi 15m",
         agent_kosong:"Keputusan AI kosong", quant_long_spread_overextended:"Long terlalu jauh dari BTC",
         other:"Alasan lainnya"};
@@ -2994,11 +3038,12 @@
       Array.prototype.forEach.call(nav.children, function(b) {
         b.setAttribute("aria-pressed", String(b.dataset.view === prefs.tab));
       });
-      ({direction: direction, reversal: turns, activity: activity, missed: opportunities, execution: execution, calibration: calibration})[prefs.tab]();
+      ({direction: direction, longs: longs, reversal: turns, activity: activity, missed: opportunities, execution: execution, calibration: calibration})[prefs.tab]();
     }
-    [["direction", "Perbandingan"], ["reversal", "Reversal & rezim"], ["activity", "N Trades live"], ["missed", "Peluang terlewat · " + (missed.count || 0)],
+    [["direction", "Perbandingan"], ["longs", "Long & TILE"], ["reversal", "Reversal & rezim"], ["activity", "N Trades live"], ["missed", "Peluang terlewat · " + (missed.count || 0)],
       ["execution", "Audit fill & SL"], ["calibration", "Kalibrasi Time Machine"]].forEach(function(item) {
       if (!doc.asof && item[0] !== "activity") return;
+      if (item[0]==="longs" && !ba.r7_study) return;
       if (item[0]==="reversal" && !ba.r6_study) return;
       var b = el("button", null, item[1]);
       b.type = "button";
