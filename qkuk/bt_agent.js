@@ -4,12 +4,13 @@
   "use strict";
 
   var NS = "http://www.w3.org/2000/svg";
-  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "oiflush", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo", "amd"];
+  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "oiflush", "recovery", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo", "amd"];
   var ENGINE_META = {
     csrs:   { name: "MACRO CS-RS",     tf: "1h",  color: "#10B981", tvi: "60" },
     rcl4h:  { name: "RECLAIM 4H",      tf: "4h",  color: "#06B6D4", tvi: "240" },
     apex4h: { name: "APEX 4H",         tf: "4h",  color: "#38BDF8", tvi: "240" },
     ob:     { name: "BRICK",           tf: "1h",  color: "#E8965A", tvi: "60" },
+    recovery:{name: "LONG RECOVERY",   tf: "5m",  color: "#2DD4BF", tvi: "5" },
     oiflush:{ name: "OI FLUSH",        tf: "1h",  color: "#0EA5E9", tvi: "60" },
     ob2h:   { name: "SCALP 2H",        tf: "2h",  color: "#F5C542", tvi: "120" },
     ob4h:   { name: "BASTION 4H",      tf: "4h",  color: "#E8B04B", tvi: "240" },
@@ -2683,7 +2684,7 @@
     sec.id = "bta-sec-forward";
     host.appendChild(sec);
     var heading = el("div", "r5-heading"), title = el("div");
-    title.appendChild(el("span", "r5-kicker", "R7  /  UJI MAJU"));
+    title.appendChild(el("span", "r5-kicker", "R8  /  UJI MAJU"));
     title.appendChild(el("h3", null, "Arah setelah sinyal"));
     heading.appendChild(title);
     sec.appendChild(heading);
@@ -2896,11 +2897,27 @@
       function group(label, rows) {
         metrics(label,(rows||[]).map(function(x){return stats(x.label,x);}));
       }
+      var live=ba.r8||{}, groups=(live.review||{}).groups||[];
+      sub("Long Recovery · pemindai satu menit");
+      note(live.at ? when(live.at)+" WIB · "+(!live.fresh?"data terlambat":live.hold?"jeda Binance":"pemindai aktif")+
+        " · "+live.checked+" kandidat · "+live.missing+" data kurang · "+live.momentum+" momentum 1m · "+live.pending+" mengantre · "+live.reversal+" reversal · "+live.specialists+" spesialis" :
+        "Menunggu laporan pemindai.");
+      note("Konteks BTC dan pair menggunakan 5m, 15m, 1j, 2j, 4j dan 1 hari. Hanya Long Recovery dari antrean long masuk seleksi live. COMBO, TILE dan reversal dari short dievaluasi terpisah.");
+      if(groups.length){
+        sub("Uji maju 30 hari · setelah sinyal");
+        note("Simulasi pada open 5m berikutnya, biaya 0,20%. WR dan net R memperhitungkan SL. Transaksi bot tercatat di Aktivitas.");
+        var records=[];
+        groups.forEach(function(g){ hours.forEach(function(h){
+          var m=g.metrics[h];
+          records.push([g.source,g.regime,h+"j",m.n,m.waiting,m.missing,pct(m.hit),pct(m.stop_wr),r(m.stopped)]);
+        }); });
+        dataTable(pane,"Validasi maju R8",["Asal","Rezim","Horizon","N","Menunggu","Data kurang","Searah","WR","Net R"],records);
+      }
       sub("Pemulihan long · pantauan antrean");
       note(q.at ? when(q.at)+" WIB · "+q.eligible+" pair long dalam 4 jam pertama · "+(q.evaluated==null?q.complete:q.evaluated)+" terukur · "+q.complete+" dengan VWAP · "+
         q.trend+" ikut tren · "+q.strict+" breakout searah · "+q.recovery+" pulih setelah turun ≥3% · "+q.tile+" TILE saat BTC pulih." :
         "Data antrean belum tersedia.");
-      note("Hanya pemantauan. Pemulihan memerlukan BTC dan mayoritas alt naik 30 menit, taker buy ≥52% dan close melewati tiga high terakhir. Penghitungan memakai candle 5 menit tertutup. Satu pair bisa memenuhi beberapa syarat.");
+      note("Pemulihan memerlukan BTC dan mayoritas alt naik 30 menit, taker buy ≥52% dan close melewati tiga high terakhir. Penghitungan memakai candle 5 menit tertutup. Satu pair bisa memenuhi beberapa syarat.");
       sub("Antrean · uji terpisah 5–15 Desember 2026");
       note("Replay 4 jam di open berikutnya dengan biaya 0,20%. Searah dan terbalik memakai harga akhir. WR dan hasil dengan SL mengikuti jalur harga. Setiap strategi memilih peluangnya sendiri. Angka R dijumlahkan tanpa batas modal.");
       group("Pilihan antrean",study.queue);
