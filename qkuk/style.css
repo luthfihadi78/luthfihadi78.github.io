@@ -3830,3 +3830,44 @@ button.r5-track:is(:hover,.selected){background:linear-gradient(90deg,#1b483c85,
 .r5-status{font:12px/1.65 var(--mono);color:var(--soft);padding:5px 0 5px 12px;border-left:2px solid var(--aqua)}
 .r5-status.paused{color:#ffcf83;border-color:currentColor}
 @media(max-width:660px){.r5-activity div{flex-basis:calc(50% - 12px)}.r5-activity dd:first-of-type{font-size:24px}}
+
+/* Market breadth and the queue share a single visual scale. */
+.r6-market,.r6-flow{font:12px/1.55 var(--mono);color:var(--soft);display:flex;align-items:center;gap:clamp(16px,3vw,44px)}
+.r6-market{margin:18px 0 0;border-block:1px solid var(--rule);padding:14px 0}
+.r6-caption,.r6-coins>div{display:flex;flex-direction:column}
+.r6-caption b,.r6-coins b{font-weight:500;color:var(--fg)}
+.r6-caption span,.r6-context,.r6-wait{font:12px/1.55 var(--sans);margin:0}
+.r6-caption span{color:var(--muted)}
+.r6-ladder,.r6-coins{display:grid;gap:5px 18px;grid-template-columns:1fr 1fr;flex:1.4}
+.r6-vote{display:grid;grid-template-columns:26px 1fr 26px;align-items:center;gap:8px;font-size:11px}
+.r6-vote b{font-weight:400;text-align:right}
+.r6-breadth,.r6-stream{display:flex;gap:2px;height:10px}
+.r6-breadth i,.r6-stream i{display:block;flex:1;min-width:2px;border-radius:3px;background:var(--muted)}
+:is(.r6-breadth,.r6-stream) i.rise{background:#56dbb5}
+:is(.r6-breadth,.r6-stream) i.fall{background:#e17c6d}
+.r6-coins{flex:1.1;font-size:11.5px}
+.r6-coins>div{flex-direction:row;justify-content:space-between;gap:4px}
+.r6-context{max-width:230px}
+.r6-context a{color:var(--aqua);display:inline-block;margin-left:5px}
+.r6-flow{gap:14px;flex-wrap:wrap;margin:6px 0 14px}
+.r6-flow b{font-weight:500}
+.r6-stream{height:4px;flex:1;min-width:40px}
+.r6-flow button.r5-link{margin-left:auto;padding:4px 0 4px 12px}
+.r5-time .r6-clock{height:2px;margin:5px 0;background:var(--rule);border-radius:2px;overflow:hidden}
+.r6-clock i{display:block;height:100%;background:var(--side)}
+.r5-time.habis .r6-clock{visibility:hidden}
+@media(max-width:1080px){
+  .r6-market{display:grid;grid-template-columns:1fr 2.2fr;gap:10px 24px}
+  .r6-context{grid-column:1;grid-row:2;max-width:none}
+}
+@media(max-width:670px){
+  .r6-market{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+  .r6-caption{flex-direction:row;justify-content:space-between}
+  .r6-vote{gap:4px}
+  .r6-flow{gap:6px 10px}
+  .r6-flow button.r5-link{flex-basis:100%;padding-left:0}
+}
+/* Subdue the global weather layer beneath the data, including on small screens. */
+#bot-radar.r5-radar,#bot-antrean.r5-queue,.r5-review{background-color:rgba(7,11,9,.93)}
+.r6-market .pos,.r6-flow .pos{color:var(--up)}
+.r6-market .neg,.r6-flow .neg{color:var(--dn)}

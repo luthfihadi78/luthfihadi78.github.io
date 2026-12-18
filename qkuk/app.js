@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r5-20261218b";
+  var BUILD = "qkuk-r6-20261218b";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -4708,7 +4708,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       if (n.classList.contains("habis")) return;
       var mm = Math.floor(sisa / 60), ss = Math.floor(sisa % 60);
       n.textContent = (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
-      var bar = n.parentNode && n.parentNode.querySelector(".rk-cd-bar i");
+      if(mm>=60 && n.closest(".r5-time")){
+        n.textContent = Math.floor(mm/60)+"j "+String(mm%60).padStart(2,"0")+"m";
+        n.title = "Berakhir "+new Date(until*1000).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" WIB";
+      }
+      var bar = n.parentNode && n.parentNode.querySelector(".rk-cd-bar i,.r6-clock i");
       if (bar) {
         var total = parseFloat(n.getAttribute("data-total") || "");
         if (!total) { total = Math.max(1, sisa); n.setAttribute("data-total", total); }
@@ -4865,6 +4869,79 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     return svg;
   }
 
+  // Closed candles only. Nine fixed references, distinct from live breadth.
+  function _marketRibbon(host,B) {
+    var p=((B||{}).backtest_agent||{}).market_turn;
+    if(!p)return;
+    var strip=el("section","r6-market");
+    strip.setAttribute("aria-label","Momentum dari candle tertutup");
+    host.appendChild(strip);
+    var title=el("div","r6-caption"), at=p.at?new Date(p.at).toLocaleTimeString("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit"}):"";
+    title.appendChild(el("b",null,"Breadth · 9 alt"));
+    title.appendChild(el("span",null,at?at+" WIB":"Belum tersedia"));
+    strip.appendChild(title);
+    if(!p.ready || !p.at || Math.abs(Date.now()-p.at)>600000){
+      strip.appendChild(el("p","r6-wait",p.ready?"Snapshot sudah lama. Menunggu candle terkini.":"Menunggu data lengkap"+(p.complete==null?"":" · "+p.complete+"/13 kontrak siap")));
+      return;
+    }
+    var ladder=el("div","r6-ladder");
+    ["15m","30m","1j","4j"].forEach(function(label,i){
+      var row=el("div","r6-vote"),up=p.up[i],down=p.down[i];
+      row.appendChild(el("span",null,label));
+      var bar=el("div","r6-breadth");
+      bar.setAttribute("aria-hidden","true");
+      for(var a=0;a<9;a++)bar.appendChild(el("i",a<up?"rise":a>=9-down?"fall":""));
+      row.appendChild(bar);
+      var count=el("b",null,up+"/9");
+      row.title=label+" · "+up+" naik · "+down+" turun · "+(9-up-down)+" datar";
+      row.setAttribute("aria-label",row.title);
+      row.appendChild(count);ladder.appendChild(row);
+    });
+    strip.appendChild(ladder);
+    var coins=el("div","r6-coins");
+    ["BTC","HYPE","DOT","FET"].forEach(function(name){
+      var val=(p.returns[name]||[])[2],item=el("div");
+      item.appendChild(el("b",null,name));
+      item.appendChild(el("span",val>0?"pos":val<0?"neg":"",val==null?"—":(val>0?"+":"")+val.toFixed(2)+"%"));
+      coins.appendChild(item);
+    });
+    strip.appendChild(coins);
+    var hint=el("p","r6-context","Jumlah alt naik dan perubahan harga 1j. Panel tetap ini terpisah dari breadth dinamis 20 pair.");
+    var detail=el("a",null,"Uji reversal ↗");
+    detail.href="#bt-agent";
+    hint.appendChild(detail);
+    strip.appendChild(hint);
+  }
+
+  function _queueFlow(host,rows){
+    var flow=el("div","r6-flow"), buy=0,sell=0,next=null;
+    rows.forEach(function(q){
+      var side=_r5Side(q),expiry=num(q.sisa_until);
+      if(side==="long")buy++;
+      if(side==="short")sell++;
+      if(expiry && expiry>Date.now()/1000 && (!next||expiry<next.sisa_until))next=q;
+    });
+    flow.appendChild(el("b","pos",buy+" long"));
+    var track=el("div","r6-stream");
+    track.setAttribute("aria-hidden","true");
+    ["rise","neutral","fall"].forEach(function(cls,i){
+      var n=[buy,rows.length-buy-sell,sell][i];
+      if(n){var mark=el("i",cls);mark.style.flexGrow=n;track.appendChild(mark);}
+    });
+    flow.appendChild(track);
+    flow.appendChild(el("b","neg",sell+" short"));
+    if(next) {
+      var jump=el("button","r5-link","Terdekat · "+_r5Symbol(next.sym)+" · "+new Date(next.sisa_until*1000).toLocaleTimeString("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit"})+" WIB ↓");
+      jump.type="button";
+      jump.onclick=function(){
+        var node=host.querySelectorAll(".r5-line")[rows.indexOf(next)];
+        if(node){node.open=true;node.querySelector("summary").focus();}
+      };
+      flow.appendChild(jump);
+    }
+    host.appendChild(flow);
+  }
+
   function botRadar(B) {
     var host = $("#bot-radar");
     if (!host) return;
@@ -4911,6 +4988,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (active && num(F.workers)>0)detail.appendChild(el("span",null,F.workers+" pekerja"+(F.cluster?" · cluster":"")));
     if(epoch)detail.appendChild(el("time",null,new Date(epoch*1000).toLocaleTimeString("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit"})+" WIB"));
     head.appendChild(detail);host.appendChild(head);
+    _marketRibbon(host,B);
     var body=el("div","r5-body"), tracks=el("div","r5-tracks"), focus=el("section","r5-focus");
     focus.setAttribute("aria-live","polite");
     var action = active ? (F.catatan||("Tahap "+(RK_TAHAP[stage]||"analisis"))) : pending.length ? "Menunggu konfirmasi dari "+pending.length+" setup" : "Belum ada pantauan aktif";
@@ -4995,6 +5073,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       host.appendChild(el("p","r5-empty","Belum ada setup dalam antrean aktif."));
       return;
     }
+    _queueFlow(host,rows);
     var stream=el("div","r5-stream");
     var heading=el("div","r5-stream-head");
     ["Pair · kanal","Harga & jarak entry","Posisi harga","Alasan menunggu","Sisa waktu",""].forEach(function(s){heading.appendChild(el("span",null,s));});
@@ -5044,6 +5123,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var timeEl=el("b",null,remaining==null?"—":Math.max(0,Math.round(remaining))+" mnt");
       if(until!=null && until>0)timeEl.setAttribute("data-until",String(until));
       clock.appendChild(timeEl);
+      var elapsed=num(q.umur);
+      if(until>0 && remaining!=null && elapsed!=null && elapsed+remaining>0){
+        timeEl.setAttribute("data-total",String((elapsed+remaining)*60));
+        var duration=el("div","r6-clock");
+        duration.setAttribute("aria-hidden","true");duration.appendChild(el("i"));
+        clock.appendChild(duration);
+      }
       clock.appendChild(el("small",null,"sejak "+(q.sejak||"—")));
       top.appendChild(clock);top.appendChild(el("span","r5-chevron","⌄"));
       line.appendChild(top);

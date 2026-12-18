@@ -2683,7 +2683,7 @@
     sec.id = "bta-sec-forward";
     host.appendChild(sec);
     var heading = el("div", "r5-heading"), title = el("div");
-    title.appendChild(el("span", "r5-kicker", "R5  /  UJI MAJU"));
+    title.appendChild(el("span", "r5-kicker", "R6  /  UJI MAJU"));
     title.appendChild(el("h3", null, "Arah setelah sinyal"));
     heading.appendChild(title);
     sec.appendChild(heading);
@@ -2699,6 +2699,7 @@
     var fresh = el("time", "r5-fresh");
     heading.appendChild(fresh);
     if (!doc.asof) prefs.tab = "activity";
+    if (doc.asof && !ba.r6_study && prefs.tab==="reversal") prefs.tab="direction";
     var nav = el("div", "r5-nav"), pane = el("div", "r5-pane");
     sec.appendChild(nav);
     sec.appendChild(pane);
@@ -2866,7 +2867,37 @@
       note("Tabel per keputusan menunjukkan gerak bruto dari pembukaan 5 menit berikutnya. " +
         "Rekap memakai biaya model 0,20%. Filter berlaku pada daftar keputusan.");
     }
+    function turns() {
+      var study=ba.r6_study||{}, review=doc.regime_review||{};
+      note("Replay 17 Des 2026 · WIB. BTC naik 2,99% dalam 4 jam. Pada 05.00 ketiga alt masih turun dalam 1 jam. Keempatnya pertama kali di atas harga 05.00 pada 05.10.");
+      sub("Reversal long · pengamatan dan konfirmasi");
+      note("Baris pertama sampai keempat adalah kondisi awal. Tiga berikutnya menunjukkan konfirmasi per pair. Breadth menghitung alt naik dari 9 referensi tetap. Pada 04.58 jurnal bot mencatat RISK_OFF 35,4, BTC dan breadth 20 pair tak terbaca.");
+      dataTable(pane,"Rekonstruksi 17 Desember",["WIB","Pair","Harga","30m","1j","4j","vs VWAP 4j","Beli taker 30m","Naik 30m","Naik 1j"],(study.episode||[]).map(function(x){
+        return [x.time,x.pair,fp(x.price)].concat(["pct30","pct60","pct240","vs_vwap4_pct"].map(function(k){return colored(x[k],sgn(x[k],2)+"%");}),[pct(x.taker_buy_30_pct),x.up30+"/9",x.up60+"/9"]);
+      }));
+      sub("Akurasi 4 jam · di luar kasus 17 Desember");
+      note("Juni–Desember 2026. Momentum memakai dorongan BTC dan breakout pair. Reversal juga mensyaratkan pair sempat tertinggal dan mayoritas alt referensi ikut bergerak. Biaya 0,20% dan satu simulasi per pair tiap 4 jam. Belum lolos untuk eksekusi otomatis.");
+      metrics("Reversal dan momentum",(study.turns||[]).map(function(q){return stats((q.pair==="case"?"3 alt":"12 alt")+" · "+q.side+" · "+(q.kind==="confirmed"?"reversal":"momentum"),q);}));
+      sub("Batas posisi · perbandingan 4 jam");
+      note("Simulasi 29 hari memakai input dan slot yang sama. Angka ini terpisah dari transaksi bot. Seleksi rezim dan filter lemah adalah eksperimen.");
+      metrics("Uji kapasitas",["pre","r5","r6","adaptive"].map(function(k,i){return stats(["Sebelum batas BTC","R5 · batas BTC","R6 · filter lemah","R6 · seleksi rezim"][i],(study[k]||{})[4]);}));
+      sub("Evaluasi harian · spesialis per rezim");
+      note("Latihan bergulir 28 hari dengan jeda 24 jam dan 5 menit. Setiap kanal, arah dan rezim dinilai lagi pada tanggal selanjutnya. Hanya untuk evaluasi.");
+      if(review.picked)metrics("Uji maju per rezim",hours.map(function(h){return stats(h+"j · seleksi",review.picked[h]);}));
+      dataTable(pane,"Komposisi dalam pengujian",["Kanal","Arah","Rezim","N latih","N uji","Searah","WR + SL","Net + SL"],(review.pools||[]).map(function(x){
+        var m=x.validation||{};
+        return [x.channel.toUpperCase(),x.side,x.regime,x.train.n,m.n||0,pct(m.hit),pct(m.stop_wr),r(m.stopped)];
+      }));
+    }
+
     function execution() {
+      var fills=(ba.activity||{}).fill_gaps||[];
+      sub("Hari ini · sejak entry");
+      note("Selisih positif berarti fill lebih buruk dari harga sinyal. Termasuk pergerakan selama menunggu. Respons mencakup proses buka posisi di broker.");
+      if(fills.length)dataTable(pane,"Selisih harga sejak entry",["WIB","Engine","Sisi","Selisih sinyal ke fill","Respons buka"],fills.map(function(x){
+        return [when(x.t),x.engine.toUpperCase(),x.side,colored(x.gap_bp,sgn(x.gap_bp,2)+" bp",true),fmtFixed(x.response_ms,0," ms")];
+      }));
+      else note("Belum ada fill dengan harga pembanding hari ini.");
       var q = doc.quality || {};
       sub("Kualitas eksekusi · " + (doc.execution || []).length + " posisi terakhir");
       note("Selisih positif dalam basis poin (bp) berarti harga kurang menguntungkan. 100 bp = 1%. " +
@@ -2960,11 +2991,12 @@
       Array.prototype.forEach.call(nav.children, function(b) {
         b.setAttribute("aria-pressed", String(b.dataset.view === prefs.tab));
       });
-      ({direction: direction, activity: activity, missed: opportunities, execution: execution, calibration: calibration})[prefs.tab]();
+      ({direction: direction, reversal: turns, activity: activity, missed: opportunities, execution: execution, calibration: calibration})[prefs.tab]();
     }
-    [["direction", "Perbandingan"], ["activity", "N Trades live"], ["missed", "Peluang terlewat · " + (missed.count || 0)],
+    [["direction", "Perbandingan"], ["reversal", "Reversal & rezim"], ["activity", "N Trades live"], ["missed", "Peluang terlewat · " + (missed.count || 0)],
       ["execution", "Audit fill & SL"], ["calibration", "Kalibrasi Time Machine"]].forEach(function(item) {
       if (!doc.asof && item[0] !== "activity") return;
+      if (item[0]==="reversal" && !ba.r6_study) return;
       var b = el("button", null, item[1]);
       b.type = "button";
       b.dataset.view = item[0];
