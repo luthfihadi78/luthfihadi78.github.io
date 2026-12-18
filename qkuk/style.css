@@ -3821,3 +3821,12 @@ button.r5-track:is(:hover,.selected){background:linear-gradient(90deg,#1b483c85,
   .r5-filters input{flex-basis:100%}
   .r5-scroll :is(th,td){padding:8px 10px}
 }
+
+/* Entry counts from the live journal. Keep the strip separate from research tables. */
+.r5-activity{display:flex;flex-wrap:wrap;gap:18px 22px;margin:22px 0}
+.r5-activity div{flex:1 1 140px;min-width:0}
+.r5-activity :is(dt,dd){font:12px/1.55 var(--sans);color:var(--soft);margin:0}
+.r5-activity dd:first-of-type{font:500 28px/1.5 var(--mono);color:var(--fg)}
+.r5-status{font:12px/1.65 var(--mono);color:var(--soft);padding:5px 0 5px 12px;border-left:2px solid var(--aqua)}
+.r5-status.paused{color:#ffcf83;border-color:currentColor}
+@media(max-width:660px){.r5-activity div{flex-basis:calc(50% - 12px)}.r5-activity dd:first-of-type{font-size:24px}}

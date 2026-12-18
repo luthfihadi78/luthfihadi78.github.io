@@ -2687,7 +2687,7 @@
     title.appendChild(el("h3", null, "Arah setelah sinyal"));
     heading.appendChild(title);
     sec.appendChild(heading);
-    if (!doc.asof) {
+    if (!doc.asof && !(ba.activity || {}).asof) {
       sec.appendChild(el("p", "r5-empty", "Belum ada evaluasi yang lengkap."));
       return;
     }
@@ -2696,7 +2696,9 @@
       return t ? new Date(t).toLocaleString("id-ID", {timeZone: "Asia/Jakarta",
         day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"}) : "—";
     }
-    heading.appendChild(el("time", "r5-fresh", when(doc.asof) + " WIB · " + doc.total + " masukan"));
+    var fresh = el("time", "r5-fresh");
+    heading.appendChild(fresh);
+    if (!doc.asof) prefs.tab = "activity";
     var nav = el("div", "r5-nav"), pane = el("div", "r5-pane");
     sec.appendChild(nav);
     sec.appendChild(pane);
@@ -2901,15 +2903,68 @@
       note("Posisi yang sudah lolos seleksi bisa memiliki distribusi berbeda dari seluruh kandidat. " +
         "Periksa jumlah observasi sebelum menafsirkan selisih.");
     }
+    function activity() {
+      var a = ba.activity || {}, t = a.total;
+      if (!a.asof || !t) {
+        note("Jurnal live belum tersedia. Jumlah transaksi belum bisa dihitung.");
+        return;
+      }
+      var feed = [
+        ["Dibuka hari ini", t.opened, t.long + " long · " + t.short + " short"],
+        ["Sejak R5", t.post, "mulai " + when(a.since)],
+        ["14 hari terakhir", t.opened14, t.long14 + " long · " + t.short14 + " short"],
+        ["Ditutup hari ini", t.closed, "terakhir " + when(a.last_exit)]
+      ];
+      var strip = el("dl", "r5-activity");
+      feed.forEach(function(group) {
+        var pair = el("div");
+        pair.appendChild(el("dt", null, group[0]));
+        pair.appendChild(el("dd", null, String(group[1])));
+        pair.appendChild(el("dd", null, group[2]));
+        strip.appendChild(pair);
+      });
+      pane.appendChild(strip);
+      var hold = a.hold_until > a.asof;
+      var health = a.hold_until == null ? "Status jeda REST tidak terbaca" :
+        hold ? "Jeda REST tercatat sampai " + when(a.hold_until) + " WIB" : "Tidak ada jeda REST aktif di catatan lokal";
+      pane.appendChild(el("p", "r5-status" + (hold ? " paused" : ""), health + " · Pembaruan bot " +
+        when(a.heartbeat) + " · Entry terakhir " + when(a.last_open) + " WIB"));
+      note("Jurnal hingga " + when(a.asof) + " WIB. Hari dimulai pukul 00.00 WIB. Setiap ID pembukaan dihitung satu kali pada kanal utama. " +
+        "Kolom antre dan tolak menghitung kombinasi pair, kanal, dan arah yang unik hari ini. Satu kombinasi bisa masuk keduanya.");
+      var table = [t].concat(a.engines || []).map(function(row) {
+        return [row.engine === "all" ? "Total" : row.engine.toUpperCase(), row.opened, row.long, row.short, row.post, row.opened14,
+          row.long14, row.short14, row.waiting_unique, row.rejected_unique, row.cancelled_unique];
+      });
+      dataTable(pane, "Transaksi dari jurnal live", ["Engine", "Buka hari ini", "Long", "Short", "Sejak R5", "14 hari",
+        "Long 14 hari", "Short 14 hari", "Antre", "Tolak", "Batal"], table);
+      sub("Alasan keputusan hari ini");
+      note(t.waits + " kali menunggu · " + t.rejects + " kali ditolak · " + t.cancelled + " pembatalan antrean · " +
+        a.conflicts + " konflik. Kejadian berulang dihitung di bagian ini. " +
+        "Data pasar tak terbaca " + a.unreadable + " kali" + (a.last_bad ? ", terakhir " + when(a.last_bad) + " WIB" : "") +
+        ". Semua jalur AI gagal pada " + a.failed + " dari " + a.fallback + " percobaan cadangan.");
+      var gates = a.gates || {}, rejected = gates.tolak || {}, queued = gates.tunggu || {};
+      var labels = {segar:"Harga sudah bergerak", likuiditas:"Likuiditas", data_mati:"Data BTC / breadth tak terbaca",
+        ema21_arah:"Arah EMA21", ema921_5m:"EMA9 / 21 pada 5m", short_breadth:"Breadth short", izin15:"Konfirmasi 15m",
+        agent_kosong:"Keputusan AI kosong", quant_long_spread_overextended:"Long terlalu jauh dari BTC",
+        other:"Alasan lainnya"};
+      var rows = Object.keys(Object.assign({}, rejected, queued)).map(function(k) {
+        var n = rejected[k] || 0, q = queued[k] || 0;
+        return [labels[k] || k, n, q, n + q];
+      }).sort(function(x, y){return y[3] - x[3];});
+      dataTable(pane, "Frekuensi alasan keputusan", ["Alasan", "Tolak", "Antre", "Kejadian"], rows);
+    }
     function render() {
       pane.textContent = "";
+      fresh.textContent = prefs.tab === "activity" ? "Jurnal · " + when((ba.activity || {}).asof) + " WIB" :
+        when(doc.asof) + " WIB · " + doc.total + " masukan";
       Array.prototype.forEach.call(nav.children, function(b) {
         b.setAttribute("aria-pressed", String(b.dataset.view === prefs.tab));
       });
-      ({direction: direction, missed: opportunities, execution: execution, calibration: calibration})[prefs.tab]();
+      ({direction: direction, activity: activity, missed: opportunities, execution: execution, calibration: calibration})[prefs.tab]();
     }
-    [["direction", "Perbandingan"], ["missed", "Peluang terlewat · " + (missed.count || 0)],
+    [["direction", "Perbandingan"], ["activity", "N Trades live"], ["missed", "Peluang terlewat · " + (missed.count || 0)],
       ["execution", "Audit fill & SL"], ["calibration", "Kalibrasi Time Machine"]].forEach(function(item) {
+      if (!doc.asof && item[0] !== "activity") return;
       var b = el("button", null, item[1]);
       b.type = "button";
       b.dataset.view = item[0];
