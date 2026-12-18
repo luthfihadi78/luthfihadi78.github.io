@@ -2897,7 +2897,7 @@
         metrics(label,(rows||[]).map(function(x){return stats(x.label,x);}));
       }
       sub("Pemulihan long · pantauan antrean");
-      note(q.at ? when(q.at)+" WIB · "+q.eligible+" pair long dalam 4 jam pertama · "+q.complete+" data lengkap · "+
+      note(q.at ? when(q.at)+" WIB · "+q.eligible+" pair long dalam 4 jam pertama · "+(q.evaluated==null?q.complete:q.evaluated)+" terukur · "+q.complete+" dengan VWAP · "+
         q.trend+" ikut tren · "+q.strict+" breakout searah · "+q.recovery+" pulih setelah turun ≥3% · "+q.tile+" TILE saat BTC pulih." :
         "Data antrean belum tersedia.");
       note("Hanya pemantauan. Pemulihan memerlukan BTC dan mayoritas alt naik 30 menit, taker buy ≥52% dan close melewati tiga high terakhir. Penghitungan memakai candle 5 menit tertutup. Satu pair bisa memenuhi beberapa syarat.");
