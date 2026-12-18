@@ -2903,6 +2903,18 @@
         " · "+live.checked+" kandidat · "+live.missing+" data kurang · "+live.momentum+" momentum 1m · "+live.pending+" mengantre · "+live.reversal+" reversal · "+live.specialists+" spesialis" :
         "Menunggu laporan pemindai.");
       note("Konteks BTC dan pair menggunakan 5m, 15m, 1j, 2j, 4j dan 1 hari. Hanya Long Recovery dari antrean long masuk seleksi live. COMBO, TILE dan reversal dari short dievaluasi terpisah.");
+      if((live.frames||[]).length){
+        sub("Struktur pada candle tertutup");
+        note("Setiap kolom menunjukkan pair / BTC. Panah naik berarti harga di atas EMA50 atau naik setelah MSS. Titik berarti belum bullish dan tanda tanya berarti data kurang.");
+        var glyph=function(x){return x==null?"?":x?"↑":"·";};
+        dataTable(pane,"Struktur enam timeframe",["Pair","Asal","5m","15m","1j","2j","4j","1 hari","1m","Beli 30m","Naik 30m"],
+          live.frames.map(function(x){
+            var votes=[0,1,2,3,4,5].map(function(i){
+              return glyph((x.pair_tf||[])[i])+" / "+glyph((x.btc_tf||[])[i]);
+            });
+            return [x.sym,x.source].concat(votes,[glyph(x.minute),x.flow==null?"—":pct(100*x.flow),x.n?x.up30+"/"+x.n:"—"]);
+          }));
+      }
       if(groups.length){
         sub("Uji maju 30 hari · setelah sinyal");
         note("Simulasi pada open 5m berikutnya, biaya 0,20%. WR dan net R memperhitungkan SL. Transaksi bot tercatat di Aktivitas.");
