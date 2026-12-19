@@ -2900,7 +2900,7 @@
       var live=ba.r8||{}, groups=(live.review||{}).groups||[];
       sub("Long Recovery · pemindai satu menit");
       note(live.at ? when(live.at)+" WIB · "+(!live.fresh?"data terlambat":live.hold?"jeda Binance":"pemindai aktif")+
-        " · "+live.checked+" kandidat · "+live.missing+" data kurang · "+live.momentum+" momentum 1m · "+live.pending+" mengantre · "+live.reversal+" reversal · "+live.specialists+" spesialis" :
+        " · "+live.checked+" kandidat · "+live.missing+" data kurang · "+(live.repaired||0)+" dipulihkan · "+live.momentum+" momentum 1m · "+live.pending+" mengantre · "+live.reversal+" reversal · "+live.specialists+" spesialis" :
         "Menunggu laporan pemindai.");
       note("Konteks BTC dan pair menggunakan 5m, 15m, 1j, 2j, 4j dan 1 hari. Hanya Long Recovery dari antrean long masuk seleksi live. COMBO, TILE dan reversal dari short dievaluasi terpisah.");
       if((live.frames||[]).length){
@@ -2921,9 +2921,9 @@
         var records=[];
         groups.forEach(function(g){ hours.forEach(function(h){
           var m=g.metrics[h];
-          records.push([g.source,g.regime,h+"j",m.n,m.waiting,m.missing,pct(m.hit),pct(m.stop_wr),r(m.stopped)]);
+          records.push([g.source,g.status||"—",g.regime,h+"j",m.n,m.waiting,m.missing,pct(m.hit),pct(m.stop_wr),r(m.stopped)]);
         }); });
-        dataTable(pane,"Validasi maju R8",["Asal","Rezim","Horizon","N","Menunggu","Data kurang","Searah","WR","Net R"],records);
+        dataTable(pane,"Validasi maju R8",["Asal","Tahap","Rezim","Horizon","N","Menunggu","Data kurang","Searah","WR","Net R"],records);
       }
       sub("Pemulihan long · pantauan antrean");
       note(q.at ? when(q.at)+" WIB · "+q.eligible+" pair long dalam 4 jam pertama · "+(q.evaluated==null?q.complete:q.evaluated)+" terukur · "+q.complete+" dengan VWAP · "+
