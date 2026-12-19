@@ -1200,6 +1200,19 @@
       addKvRow(flowRows, "Zona / reaksi", (flow.location || "—") + " · " + (flow.zone || "—"));
       addKvRow(flowRows, "CVD", flow.divergence || "—");
     }
+    var frames14=flow.liquidity||{}, five14=frames14["5m"];
+    if(five14){
+      addKvRow(flowRows,"Buy-side / Sell-side", (five14.bsl||"—")+" / "+(five14.ssl||"—"));
+      addKvRow(flowRows,"Pivot baru",five14.formed===1?"SSL":five14.formed===-1?"BSL":"—");
+      addKvRow(flowRows,"Sapuan 5m",flow.sweep_side?flow.sweep_side+" @ "+five14.swept_level:"—");
+      addKvRow(flowRows,"Inducement",five14.inducement?(five14.inducement+(five14.retest_at?" · retest":" · tunggu")):"—");
+      addKvRow(flowRows,"Urutan 5m",five14.trigger_at?five14.event+" → retest → "+(five14.trend===1?"SSL · long":"BSL · short"):"Belum lengkap");
+      ["5m","15m","1h","2h","4h","1d"].forEach(function(tf){
+        var s=frames14[tf];
+        addKvRow(flowRows,"Struktur "+tf,s?(s.trend?(s.event==="initial"?"Awal":s.event)+(s.trend===1?" ↑":" ↓"):"Netral"):"Data kurang");
+      });
+      flowRows.appendChild(el("div","bta-tel-note","Level dari pivot terkonfirmasi. Sapuan memerlukan penutupan kembali. R12 hanya untuk evaluasi."));
+    }
     flowRows.appendChild(el("div", "bta-tel-note", (flow.reason || "Data belum tersedia.") + " " + (flow.action || "Tanpa suara eksekusi.")));
     flowCard.appendChild(flowRows);
     sideStack.appendChild(flowCard);
@@ -2684,7 +2697,7 @@
     sec.id = "bta-sec-forward";
     host.appendChild(sec);
     var heading = el("div", "r5-heading"), title = el("div");
-    title.appendChild(el("span", "r5-kicker", "R11  /  UJI MAJU"));
+    title.appendChild(el("span", "r5-kicker", "R12  /  UJI MAJU"));
     title.appendChild(el("h3", null, "Arah setelah sinyal"));
     heading.appendChild(title);
     sec.appendChild(heading);
@@ -2928,7 +2941,7 @@
       var obs=live.r11||{}, picks=obs.rows||[];
       note("BTC, ETH dan SOL dipantau mandiri tiap 5 menit. Peringkat memakai snapshot lima level order book, ATR dan variasi harga. Tanpa depth, skor volume hanya perkiraan. Sinyal riset tidak membuka order.");
       if(picks.length){
-        note(when(obs.at)+" WIB · "+(obs.eligible||[]).length+" strategi lolos uji maju · "+(obs.protection||0)+" peringatan profit · "+(obs.missing||0)+" data kurang");
+        note(when(obs.at)+" WIB · "+(obs.eligible||[]).length+" strategi lolos uji maju · "+(obs.protection||0)+" peringatan profit · "+(obs.partial_half||0)+" kandidat partial 50% · "+(obs.missing||0)+" data kurang");
         dataTable(pane,"Pemulihan R11",["Pair","Momentum","EMA","Pullback","ATR 5m","Vol. 4j","Spread bp","Depth USD","Skor","Korelasi ≥0,80"],picks.map(function(x){
           return [x.sym,x.ready?"Pulih":"Tunggu",x.ema?"Standar":x.adaptive?"Adaptif":"Tunggu",
             x.pullback?"Ya":"—",pct(100*x.atr),pct(100*x.sigma),x.spread==null?"—":x.spread.toFixed(2),
@@ -2990,7 +3003,7 @@
         var records=[];
         groups.forEach(function(g){ hours.forEach(function(h){
           var m=g.metrics[h];
-          var label=g.source.replace(/^r(9|10|11)_(.*)_(long|short)$/, "R$1 · $2").replace(/_/g," ");
+          var label=g.source.replace(/^r(9|10|11|12)_(.*)_(long|short)$/, "R$1 · $2").replace(/_/g," ");
           records.push([label,(g.side||"long").toUpperCase(),g.status||"—",g.regime,h+"j",m.n,m.waiting,m.missing,pct(m.hit),pct(m.stop_wr),r(m.stopped)]);
         }); });
         dataTable(pane,"Validasi maju R10",["Asal","Arah","Tahap","Rezim","Horizon","N","Menunggu","Data kurang","Searah","WR","Net R"],records);
