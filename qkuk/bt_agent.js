@@ -2684,7 +2684,7 @@
     sec.id = "bta-sec-forward";
     host.appendChild(sec);
     var heading = el("div", "r5-heading"), title = el("div");
-    title.appendChild(el("span", "r5-kicker", "R10  /  UJI MAJU"));
+    title.appendChild(el("span", "r5-kicker", "R11  /  UJI MAJU"));
     title.appendChild(el("h3", null, "Arah setelah sinyal"));
     heading.appendChild(title);
     sec.appendChild(heading);
@@ -2924,6 +2924,18 @@
               x.focus?colored(1,capStage.focus):capStage[x.stage]];
           }));
       }else note(caps.error?"Data pemulihan tidak tersedia.":"Menunggu data kapitalisasi.");
+      sub("R11 · pemulihan dan likuiditas");
+      var obs=live.r11||{}, picks=obs.rows||[];
+      note("BTC, ETH dan SOL dipantau mandiri tiap 5 menit. Peringkat memakai snapshot lima level order book, ATR dan variasi harga. Tanpa depth, skor volume hanya perkiraan. Sinyal riset tidak membuka order.");
+      if(picks.length){
+        note(when(obs.at)+" WIB · "+(obs.eligible||[]).length+" strategi lolos uji maju · "+(obs.protection||0)+" peringatan profit · "+(obs.missing||0)+" data kurang");
+        dataTable(pane,"Pemulihan R11",["Pair","Momentum","EMA","Pullback","ATR 5m","Vol. 4j","Spread bp","Depth USD","Skor","Korelasi ≥0,80"],picks.map(function(x){
+          return [x.sym,x.ready?"Pulih":"Tunggu",x.ema?"Standar":x.adaptive?"Adaptif":"Tunggu",
+            x.pullback?"Ya":"—",pct(100*x.atr),pct(100*x.sigma),x.spread==null?"—":x.spread.toFixed(2),
+            x.depth==null?"—":Math.round(x.depth).toLocaleString("id-ID"),
+            x.rank==null?"≈ "+x.proxy.toFixed(2):x.rank.toFixed(2),x.overlap+(x.unknown?" · "+x.unknown+" belum terukur":"")];
+        }));
+      }else note(obs.hold?"Pengambilan data ditunda.":"Menunggu observasi R11 terbaru.");
       sub("R10 · strategi menurut rezim");
       note("Fokus analisis memakai candle tertutup. Awal berarti breadth berubah dan pair searah sebelum BTC memenuhi seluruh syarat. COMBO berlawanan arah hanya diuji. Prioritas tampilan tidak mengubah urutan order.");
       var selected=(live.frames||[]).filter(function(x){return !!x.r10_strategy;});
@@ -2978,7 +2990,7 @@
         var records=[];
         groups.forEach(function(g){ hours.forEach(function(h){
           var m=g.metrics[h];
-          var label=g.source.replace(/^r(9|10)_(.*)_(long|short)$/, "R$1 · $2").replace(/_/g," ");
+          var label=g.source.replace(/^r(9|10|11)_(.*)_(long|short)$/, "R$1 · $2").replace(/_/g," ");
           records.push([label,(g.side||"long").toUpperCase(),g.status||"—",g.regime,h+"j",m.n,m.waiting,m.missing,pct(m.hit),pct(m.stop_wr),r(m.stopped)]);
         }); });
         dataTable(pane,"Validasi maju R10",["Asal","Arah","Tahap","Rezim","Horizon","N","Menunggu","Data kurang","Searah","WR","Net R"],records);
