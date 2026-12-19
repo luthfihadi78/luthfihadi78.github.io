@@ -2909,6 +2909,21 @@
       var condition={transition_long:"Pemulihan",transition_short:"Pelemahan",confirmed_long:"BTC naik",
         confirmed_short:"BTC turun",mixed:"Campuran",missing:"Data kurang"};
       var routes=live.routes||{}, actual=routes.groups||[];
+      var caps=live.caps||{}, capRows=caps.rows||[];
+      var capLabel={top20:"Top 20",watch:"Pantauan",na:"—",other:"Lainnya",unknown:"—"};
+      var capStage={market:"Tunggu pasar",pair:"Tunggu pair",ema:"Tunggu EMA",missing:"Data kurang",focus:"Fokus long"};
+      sub("Pemulihan · kapitalisasi dan momentum");
+      note("Kontrak Top 20 CoinGecko dan lima pilihan pemantauan. Koin masuk fokus saat BTC, breadth, momentum pair, flow dan kedua EMA mendukung long. BTC memakai momentum absolut. Ini pemantauan pasar tanpa akses posisi.");
+      if(capRows.length){
+        note("Candle "+when(caps.at)+" WIB · "+(caps.rank_at?"peringkat "+when(caps.rank_at)+" WIB":"peringkat belum segar")+" · "+capRows.filter(function(x){return x.focus;}).length+" fokus long");
+        dataTable(pane,"Pemulihan kapitalisasi",["Pair","Peringkat","Pasar","Naik 15m","Return 30m","RS 30m","Beli 30m","EMA","Prioritas riset"],
+          capRows.map(function(x){
+            return [x.sym,x.rank==null?"—":"#"+x.rank,condition[x.phase],x.n?x.up15+"/"+x.n:"—",
+              x.p30==null?"—":sgn(100*x.p30,2)+"%",x.rs30==null?"—":sgn(100*x.rs30,2)+" pp",
+              x.flow==null?"—":pct(100*x.flow),x.ema==null?"—":x.ema?"Lolos":"Tunggu",
+              x.focus?colored(1,capStage.focus):capStage[x.stage]];
+          }));
+      }else note(caps.error?"Data pemulihan tidak tersedia.":"Menunggu data kapitalisasi.");
       sub("R10 · strategi menurut rezim");
       note("Fokus analisis memakai candle tertutup. Awal berarti breadth berubah dan pair searah sebelum BTC memenuhi seluruh syarat. COMBO berlawanan arah hanya diuji. Prioritas tampilan tidak mengubah urutan order.");
       var selected=(live.frames||[]).filter(function(x){return !!x.r10_strategy;});
@@ -2924,9 +2939,9 @@
       sub("Dari seleksi ke posisi · live 30 hari");
       note("Hitungan dimulai saat kandidat masuk evaluasi akhir. Satu pair bisa diperiksa berkali-kali. Buka memakai ID unik. Fill memerlukan harga rata-rata bursa dan volume terverifikasi. WR dan R hanya memakai hasil tutup dengan R net tercatat.");
       if(actual.length){
-        dataTable(pane,"Eksekusi menurut rezim",["Fokus","Arah asli","Konfirmasi","Evaluasi","Tunggu","Tolak","Tak terlacak","Broker","Buka","Fill","Tutup net","WR","Net R","Risiko reversal"],
+        dataTable(pane,"Eksekusi menurut rezim",["Fokus","Arah asli","Konfirmasi","Evaluasi","Tunggu","Tolak","Tak terlacak","Broker","Buka","Fill","Tutup net","WR","Net R","Risiko reversal","Kapitalisasi"],
           actual.map(function(g){return [focus[g.strategy],(g.side||"—").toUpperCase(),timing[g.timing],g.n,g.wait,g.reject,g.unknown,g.broker,g.opened,g.filled,g.settled,
-            g.settled?pct(100*g.wins/g.settled):"—",g.settled?r(g.net):"—",g.separate];}));
+            g.settled?pct(100*g.wins/g.settled):"—",g.settled?r(g.net):"—",g.separate,capLabel[g.cap]||"—"];}));
       }else note(routes.error?"Riwayat eksekusi belum dapat dibaca.":"Belum ada evaluasi akhir yang tercatat sejak pemasangan R10.");
       if((live.frames||[]).length){
         sub("Kekuatan relatif dan perubahan arah");
