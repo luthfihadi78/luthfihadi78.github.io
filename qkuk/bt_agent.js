@@ -2684,7 +2684,7 @@
     sec.id = "bta-sec-forward";
     host.appendChild(sec);
     var heading = el("div", "r5-heading"), title = el("div");
-    title.appendChild(el("span", "r5-kicker", "R9  /  UJI MAJU"));
+    title.appendChild(el("span", "r5-kicker", "R10  /  UJI MAJU"));
     title.appendChild(el("h3", null, "Arah setelah sinyal"));
     heading.appendChild(title);
     sec.appendChild(heading);
@@ -2902,7 +2902,32 @@
       note(live.at ? when(live.at)+" WIB · "+(!live.fresh?"data terlambat":live.hold?"jeda Binance":"pemindai aktif")+
         " · "+live.checked+" kandidat · "+live.missing+" data kurang · "+(live.repaired||0)+" dipulihkan · "+live.momentum+" momentum 1m · "+live.pending+" mengantre · "+live.reversal+" reversal · "+live.specialists+" spesialis" :
         "Menunggu laporan pemindai.");
-      note("Konteks BTC dan pair menggunakan 5m, 15m, 1j, 2j, 4j dan 1 hari. Hanya Long Recovery dari antrean long masuk seleksi live. COMBO, TILE dan reversal dari short dievaluasi terpisah.");
+      var focus={combo_rs:"COMBO · RS",wl2h_recovery:"WL2H · Recovery",long_reversal:"Reversal long",
+        short_recovery:"Short Recovery",short_reversal:"Reversal short",native_short:"Short asal",
+        validated_short:"Short teruji",base:"Aturan asal",missing:"Data kurang"};
+      var timing={early:"Awal",confirmed:"Terkonfirmasi",none:"Belum",missing:"—"};
+      var condition={transition_long:"Pemulihan",transition_short:"Pelemahan",confirmed_long:"BTC naik",
+        confirmed_short:"BTC turun",mixed:"Campuran",missing:"Data kurang"};
+      var routes=live.routes||{}, actual=routes.groups||[];
+      sub("R10 · strategi menurut rezim");
+      note("Fokus analisis memakai candle tertutup. Awal berarti breadth berubah dan pair searah sebelum BTC memenuhi seluruh syarat. COMBO berlawanan arah hanya diuji. Prioritas tampilan tidak mengubah urutan order.");
+      var selected=(live.frames||[]).filter(function(x){return !!x.r10_strategy;});
+      if(selected.length){
+        var priority=["combo_rs","wl2h_recovery","long_reversal","validated_short","native_short","short_recovery","short_reversal","base","missing"];
+        selected.sort(function(a,b){return priority.indexOf(a.r10_strategy)-priority.indexOf(b.r10_strategy);});
+        dataTable(pane,"Fokus rezim",["Pair","Sumber","Pasar","Fokus","Arah uji","Konfirmasi","Candle WIB"],selected.map(function(x){
+          var channel=x.origin_channel||x.source;
+          return [x.sym,channel,condition[x.r10_mode],focus[x.r10_strategy],(x.r10_side||"—").toUpperCase(),
+            timing[x.r10_timing],when(x.setup)];
+        }));
+      }else note("Menunggu pengamatan rezim yang baru.");
+      sub("Dari seleksi ke posisi · live 30 hari");
+      note("Hitungan dimulai saat kandidat masuk evaluasi akhir. Satu pair bisa diperiksa berkali-kali. Buka memakai ID unik. Fill memerlukan harga rata-rata bursa dan volume terverifikasi. WR dan R hanya memakai hasil tutup dengan R net tercatat.");
+      if(actual.length){
+        dataTable(pane,"Eksekusi menurut rezim",["Fokus","Arah asli","Konfirmasi","Evaluasi","Tunggu","Tolak","Tak terlacak","Broker","Buka","Fill","Tutup net","WR","Net R","Risiko reversal"],
+          actual.map(function(g){return [focus[g.strategy],(g.side||"—").toUpperCase(),timing[g.timing],g.n,g.wait,g.reject,g.unknown,g.broker,g.opened,g.filled,g.settled,
+            g.settled?pct(100*g.wins/g.settled):"—",g.settled?r(g.net):"—",g.separate];}));
+      }else note(routes.error?"Riwayat eksekusi belum dapat dibaca.":"Belum ada evaluasi akhir yang tercatat sejak pemasangan R10.");
       if((live.frames||[]).length){
         sub("Kekuatan relatif dan perubahan arah");
         note("RS adalah selisih return pair terhadap BTC dalam poin persentase. Breadth membandingkan jumlah acuan yang naik dan turun selama 15 menit. Transisi perlu konfirmasi pair. R9 mencatat pengamatan tanpa membuka order baru.");
@@ -2934,14 +2959,14 @@
       }
       if(groups.length){
         sub("Uji maju 30 hari · setelah sinyal");
-        note("Simulasi pada open 5m berikutnya, biaya 0,20%. WR dan net R memperhitungkan SL. R9 mengukur arah sebelum pemeriksaan harga dan risiko. Kelompok bisa tumpang tindih. Transaksi bot tercatat di Aktivitas.");
+        note("Simulasi pada open 5m berikutnya, biaya 0,20%. WR dan net R memperhitungkan SL. R9 dan R10 mengukur arah sebelum pemeriksaan harga dan risiko. Kelompok bisa tumpang tindih. Transaksi bot tercatat di Aktivitas.");
         var records=[];
         groups.forEach(function(g){ hours.forEach(function(h){
           var m=g.metrics[h];
-          var label=g.source.replace(/^r9_(.*)_(long|short)$/, "R9 · $1").replace(/_/g," ");
+          var label=g.source.replace(/^r(9|10)_(.*)_(long|short)$/, "R$1 · $2").replace(/_/g," ");
           records.push([label,(g.side||"long").toUpperCase(),g.status||"—",g.regime,h+"j",m.n,m.waiting,m.missing,pct(m.hit),pct(m.stop_wr),r(m.stopped)]);
         }); });
-        dataTable(pane,"Validasi maju R9",["Asal","Arah","Tahap","Rezim","Horizon","N","Menunggu","Data kurang","Searah","WR","Net R"],records);
+        dataTable(pane,"Validasi maju R10",["Asal","Arah","Tahap","Rezim","Horizon","N","Menunggu","Data kurang","Searah","WR","Net R"],records);
       }
       sub("Pemulihan long · pantauan antrean");
       note(q.at ? when(q.at)+" WIB · "+q.eligible+" pair long dalam 4 jam pertama · "+(q.evaluated==null?q.complete:q.evaluated)+" terukur · "+q.complete+" dengan VWAP · "+
