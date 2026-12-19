@@ -2684,7 +2684,7 @@
     sec.id = "bta-sec-forward";
     host.appendChild(sec);
     var heading = el("div", "r5-heading"), title = el("div");
-    title.appendChild(el("span", "r5-kicker", "R8  /  UJI MAJU"));
+    title.appendChild(el("span", "r5-kicker", "R9  /  UJI MAJU"));
     title.appendChild(el("h3", null, "Arah setelah sinyal"));
     heading.appendChild(title);
     sec.appendChild(heading);
@@ -2898,12 +2898,29 @@
         metrics(label,(rows||[]).map(function(x){return stats(x.label,x);}));
       }
       var live=ba.r8||{}, groups=(live.review||{}).groups||[];
-      sub("Long Recovery · pemindai satu menit");
+      sub("Long & Short · pemindai satu menit");
       note(live.at ? when(live.at)+" WIB · "+(!live.fresh?"data terlambat":live.hold?"jeda Binance":"pemindai aktif")+
         " · "+live.checked+" kandidat · "+live.missing+" data kurang · "+(live.repaired||0)+" dipulihkan · "+live.momentum+" momentum 1m · "+live.pending+" mengantre · "+live.reversal+" reversal · "+live.specialists+" spesialis" :
         "Menunggu laporan pemindai.");
       note("Konteks BTC dan pair menggunakan 5m, 15m, 1j, 2j, 4j dan 1 hari. Hanya Long Recovery dari antrean long masuk seleksi live. COMBO, TILE dan reversal dari short dievaluasi terpisah.");
       if((live.frames||[]).length){
+        sub("Kekuatan relatif dan perubahan arah");
+        note("RS adalah selisih return pair terhadap BTC dalam poin persentase. Breadth membandingkan jumlah acuan yang naik dan turun selama 15 menit. Transisi perlu konfirmasi pair. R9 mencatat pengamatan tanpa membuka order baru.");
+        if (live.r9 && live.r9!=="ok") note("Analisis R9 tertunda. Data pemindai dasar masih tersedia.");
+        function relative(v) {return colored(v,v==null?"—":sgn(100*v,2)+" pp");}
+        function vote(a,b) {return a==null||b==null?"—":a+"↑ "+b+"↓";}
+        dataTable(pane,"Momentum dua arah",["Pair","Asal","Rezim","BTC 15m","Sebelum","Sekarang","RS 30m","RS 1j","Beli 30m","Transisi","Setup"],
+          live.frames.map(function(x){
+            var origin=({queue:"LONG",reverse:"SHORT",combo:"COMBO SHORT",combo_long:"COMBO LONG",
+              position:"Posisi SHORT",long_position:"Posisi LONG",wl2h_long:"WL2H LONG",wl2h_short:"WL2H SHORT",tile:"TILE LONG"})[x.source]||x.source;
+            if(x.origin_channel && /^(queue|reverse|position|long_position)$/.test(x.source))origin=x.origin_channel.toUpperCase()+" · "+origin;
+            var turn=x.turn_pair?"LONG · pair":x.short_turn_pair?"SHORT · pair":x.turn?"LONG · BTC":x.short_turn?"SHORT · BTC":"—";
+            var combo=x.source==="combo" && x.combo_rs?(x.combo_flow?"LONG · RS + flow":"LONG · RS"):
+              x.source==="combo_long" && x.short_combo_rs?(x.short_combo_flow?"SHORT · RS + flow":"SHORT · RS"):null;
+            var setup=combo||(x.recovery?"LONG · rebound":x.surge?"SHORT · pelemahan":x.strength?"LONG · kuat":x.short_strength?"SHORT · lemah":"—");
+            return [x.sym,origin,x.regime,x.b15==null?"—":sgn(x.b15*100,2)+"%",vote(x.old15,x.old_down15),vote(x.up15,x.down15),
+              relative(x.rs30),relative(x.rs60),x.flow==null?"—":pct(100*x.flow),turn,setup];
+          }));
         sub("Struktur pada candle tertutup");
         note("Setiap kolom menunjukkan pair / BTC. Panah naik berarti harga di atas EMA50 atau naik setelah MSS. Titik berarti belum bullish dan tanda tanya berarti data kurang.");
         var glyph=function(x){return x==null?"?":x?"↑":"·";};
@@ -2917,13 +2934,14 @@
       }
       if(groups.length){
         sub("Uji maju 30 hari · setelah sinyal");
-        note("Simulasi pada open 5m berikutnya, biaya 0,20%. WR dan net R memperhitungkan SL. Transaksi bot tercatat di Aktivitas.");
+        note("Simulasi pada open 5m berikutnya, biaya 0,20%. WR dan net R memperhitungkan SL. R9 mengukur arah sebelum pemeriksaan harga dan risiko. Kelompok bisa tumpang tindih. Transaksi bot tercatat di Aktivitas.");
         var records=[];
         groups.forEach(function(g){ hours.forEach(function(h){
           var m=g.metrics[h];
-          records.push([g.source,g.status||"—",g.regime,h+"j",m.n,m.waiting,m.missing,pct(m.hit),pct(m.stop_wr),r(m.stopped)]);
+          var label=g.source.replace(/^r9_(.*)_(long|short)$/, "R9 · $1").replace(/_/g," ");
+          records.push([label,(g.side||"long").toUpperCase(),g.status||"—",g.regime,h+"j",m.n,m.waiting,m.missing,pct(m.hit),pct(m.stop_wr),r(m.stopped)]);
         }); });
-        dataTable(pane,"Validasi maju R8",["Asal","Tahap","Rezim","Horizon","N","Menunggu","Data kurang","Searah","WR","Net R"],records);
+        dataTable(pane,"Validasi maju R9",["Asal","Arah","Tahap","Rezim","Horizon","N","Menunggu","Data kurang","Searah","WR","Net R"],records);
       }
       sub("Pemulihan long · pantauan antrean");
       note(q.at ? when(q.at)+" WIB · "+q.eligible+" pair long dalam 4 jam pertama · "+(q.evaluated==null?q.complete:q.evaluated)+" terukur · "+q.complete+" dengan VWAP · "+
@@ -3069,7 +3087,7 @@
       });
       ({direction: direction, longs: longs, reversal: turns, activity: activity, missed: opportunities, execution: execution, calibration: calibration})[prefs.tab]();
     }
-    [["direction", "Perbandingan"], ["longs", "Long & TILE"], ["reversal", "Reversal & rezim"], ["activity", "N Trades live"], ["missed", "Peluang terlewat · " + (missed.count || 0)],
+    [["direction", "Perbandingan"], ["longs", "Long & Short"], ["reversal", "Reversal & rezim"], ["activity", "N Trades live"], ["missed", "Peluang terlewat · " + (missed.count || 0)],
       ["execution", "Audit fill & SL"], ["calibration", "Kalibrasi Time Machine"]].forEach(function(item) {
       if (!doc.asof && item[0] !== "activity") return;
       if (item[0]==="longs" && !ba.r7_study) return;
