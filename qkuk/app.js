@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r16-20261220c";
+  var BUILD = "qkuk-r16-20261220d";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -3934,9 +3934,16 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       };
       Object.keys(GS).forEach(function (kN) {
         var S = GS[kN] || {}, SM = S.semua || {};
-        var rg = el("tr", "gev-set");
+        var rg = el("tr", "gev-set" + (S.live_set ? " qk-set-live" : ""));
         var tds = el("td"); tds.colSpan = 2;
         tds.appendChild(el("b", null, kN));
+        if (S.badge) {
+          var bStr = String(S.badge);
+          var bCls = S.live_set ? "qk-badge-live"
+                   : bStr.indexOf("ARAH SAJA") >= 0 ? "qk-badge-kompas"
+                   : "qk-badge-off";
+          tds.appendChild(el("span", "qk-badge-set " + bCls, (S.live_set ? "● " : "") + bStr));
+        }
         tds.appendChild(el("span", "mut",
           " \u00b7 " + (SM.n || 0) + " sinyal \u00b7 WR "
           + (SM.wr == null ? "\u2014" : SM.wr + "%")));
@@ -3947,9 +3954,25 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         rg.appendChild(tde);
         tbG.appendChild(rg);
         (S.aturan || []).forEach(function (A) {
-          var tr = el("tr");
+          var tr = el("tr", A.live_aktif === true ? "qk-row-live" : (A.live_aktif === false ? "qk-row-off" : ""));
           var tdN = el("td", "gev-nama");
-          tdN.textContent = A.nama || "\u2014";
+          tdN.appendChild(document.createTextNode(A.nama || "\u2014"));
+          if (A.catatan_live) tdN.title = String(A.catatan_live);
+          if (A.live_aktif !== undefined || A.terbaik) {
+            var bw = el("span", "qk-badges");
+            if (A.live_aktif === true) {
+              var mb = String(A.mode_badge || "").toUpperCase();
+              if (mb === "HARNESS") bw.appendChild(el("span", "qk-badge-harness", "\u25cf HARNESS"));
+              else if (mb === "KONTEKS") bw.appendChild(el("span", "qk-badge-kompas", "\u25cf KONTEKS"));
+              else bw.appendChild(el("span", "qk-badge-live", "\u25cf AKTIF LIVE"));
+            } else if (A.live_aktif === false) {
+              var mb2 = String(A.mode_badge || "").toUpperCase();
+              if (mb2 === "KONTEKS") bw.appendChild(el("span", "qk-badge-kompas", "KONTEKS"));
+              else bw.appendChild(el("span", "qk-badge-off", "NONAKTIF"));
+            }
+            if (A.terbaik) bw.appendChild(el("span", "qk-badge-best", A.terbaik_label || "\u2605 TERBAIK"));
+            tdN.appendChild(bw);
+          }
           tr.appendChild(tdN);
           [A.ditahan, A.lolos].forEach(function (o) {
             var td = el("td", "n");
@@ -3976,7 +3999,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         "\u201cditahan\u201d = sinyal yang diblokir aturan. \u0394 EV = EV ditahan \u2212 EV lolos; "
         + "negatif berarti aturan berguna (yang diblokir memang buruk), positif berarti merugikan. "
         + "Untuk baris escape, kolom \u201cditahan\u201d = tetap di dalam pocket. "
-        + "Sumber: backtest_lokasi_breakout.py, klines tertutup tanpa look-ahead."));
+        + "Sumber: " + (GE.sumber || "backtest_lokasi_breakout.py, klines tertutup tanpa look-ahead.")));
     }
 
     /* 23 Nov (permintaan user) — AUDIT JOURNAL: teks alasan/filter yang tidak
