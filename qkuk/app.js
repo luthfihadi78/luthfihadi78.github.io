@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r17-20261220e";
+  var BUILD = "qkuk-r17-20261220f";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -5790,7 +5790,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var box = el("div", "pump2-panel");
     var hd = el("div", "pump2-h");
     hd.appendChild(el("span", null,
-      "🔥 antrean pantau jalur 2 (A+B) · pasca-pump 4H (A: ≥80% + BTC<EMA21 · SL 6% TP 2R | B: ≥100% Bebas BTC · SL Peak TP 1.5R · noBE · Cap $5)"));
+      "🔥 antrean pantau jalur 2 (A+B) · pasca-pump 4H (A: ≥80% + BTC<EMA21 · SL 6% TP 2R | B: ≥100% Bebas BTC · SL Peak TP 1.5R · "
+      + (pw.trail_r11 !== false ? "Trail R11" : "noBE") + " · Margin $3)"));
     var bCls = "pump2-badge" + ((modeAOk || siapN > 0) ? " ready" : "");
     var bTxt = items.length
       ? (items.length + " dipantau · " + (siapN ? (siapN + " SIAP SHORT · ") : "")
@@ -5863,17 +5864,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
            : ("SL " + Number(r.sl_pct || 4).toFixed(1) + "% · Fast-BEP +" + Number(r.fast_be_r || 0.5).toFixed(1) + "R"));
       foot.appendChild(el("span", null, ruleTxt));
       card.appendChild(foot);
-      var pOrb = el("button", "r5-link r13-focus-btn", "Orbit Tata Surya ↗");
-      pOrb.type = "button";
-      pOrb.onclick = function () {
-        if (window.QKUK_BOT_BUS) {
-          window.QKUK_BOT_BUS.setMode("pump2", "pump_card");
-          window.QKUK_BOT_BUS.focusCoin(r.sym, "short", "pump_card");
-        }
-        var dEl = document.getElementById("bot-agent-3d");
-        if (dEl && dEl.scrollIntoView) dEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      };
-      card.appendChild(pOrb);
+      var pTv = el("a", "r5-link r13-focus-btn pump2-tv-btn", "TradingView 4H \u2197");
+      pTv.href = tvUrl(r.sym, "4h");
+      pTv.target = "_blank";
+      pTv.rel = "noopener noreferrer";
+      pTv.title = "Buka chart candle " + r.sym + " (4H Perpetual) di TradingView";
+      card.appendChild(pTv);
       grid.appendChild(card);
     });
     box.appendChild(grid);

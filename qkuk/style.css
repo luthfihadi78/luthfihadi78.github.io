@@ -2623,6 +2623,7 @@ body.mode-pnl #pnl>.sec-h>span.hint{font-size:9.5px}
   display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;
   font:700 8.5px/1.35 var(--mono);letter-spacing:.03em;white-space:nowrap;vertical-align:middle}
 .qk-badge-set{margin-left:6px}
+.pump2-tv-btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:4px}
 .qk-badge-live{background:rgba(45,212,167,.16);color:#64f4cd;border:1px solid rgba(45,212,167,.48)}
 .qk-badge-best{background:rgba(251,191,36,.15);color:#fcd34d;border:1px solid rgba(251,191,36,.48)}
 .qk-badge-harness{background:rgba(56,189,248,.14);color:#7dd3fc;border:1px solid rgba(56,189,248,.45)}
