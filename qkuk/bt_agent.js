@@ -3323,7 +3323,11 @@
         "QKUK_AT_USDTD_MACRO=" + (opts.usdtd ? "1" : "0"),
         "QKUK_AT_R13_EMA50_USDTD_GATE=" + ((opts.ema50 || opts.usdtd) ? "1" : "0"),
         "QKUK_AT_WLTILE_SHORT_R14_ON=1",
-        "QKUK_AT_LONG_KANAL_IZIN=" + izin.join(",")
+        "QKUK_AT_LONG_KANAL_IZIN=" + izin.join(","),
+        "QKUK_AT_SHORT_KANAL_TOLAK=rcl4h,smc4h,ob",
+        "QKUK_AT_TILE_ARAH=0",
+        "QKUK_AT_LONG_TILE_ASIA_SL4=0",
+        "QKUK_AT_SWARM_REV_LONG_KANAL=ob,amd,smc_sweep,smc4h,ob1d,wlob1d"
       ].join("\n");
     }
 
@@ -3381,7 +3385,11 @@
           QKUK_AT_USDTD_MACRO: opts.usdtd ? "1" : "0",
           QKUK_AT_R13_EMA50_USDTD_GATE: (opts.ema50 || opts.usdtd) ? "1" : "0",
           QKUK_AT_WLTILE_SHORT_R14_ON: "1",
-          QKUK_AT_LONG_KANAL_IZIN: izin.concat(["smc4h"]).join(",")
+          QKUK_AT_LONG_KANAL_IZIN: izin.concat(["smc4h"]).join(","),
+          QKUK_AT_SHORT_KANAL_TOLAK: "rcl4h,smc4h,ob",
+          QKUK_AT_TILE_ARAH: "0",
+          QKUK_AT_LONG_TILE_ASIA_SL4: "0",
+          QKUK_AT_SWARM_REV_LONG_KANAL: "ob,amd,smc_sweep,smc4h,ob1d,wlob1d"
         },
         audit_cmd: "python3 zenbnb/autotrade/tuning_preset.py --diff"
       };
