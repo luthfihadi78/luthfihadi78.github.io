@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(top!==self){document.documentElement.style.display="none";top.location=self.location}if(sessionStorage.getItem("qkuk_admin_ok")==="1"||sessionStorage.getItem("qkuk_user_ok")==="1")document.documentElement.classList.add("authed")}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=qkuk-r17-20261220f">
+<link rel="stylesheet" href="style.css?v=qkuk-r18-20261220g">
 </head>
 <body>
 
@@ -93,30 +93,69 @@
       title="Circuit breaker Binance">
       <span class="dot"></span><span id="brk-top-txt">breaker —</span>
     </a>
+    <span id="ws-local-pill" class="pill hp ws-loc" hidden title="Feed candle Rust WebSocket lokal (qkuk_rust_live.sqlite) aktif 0-REST saat cooldown Binance">
+      <span class="dot"></span><span>0-REST · WS Lokal</span>
+    </span>
     <span class="kv sp">WIB <b id="clock">--:--:--</b></span>
     <span class="kv">engine <b id="stamp">—</b></span>
     <span class="kv btc">BTC <b id="btcpx">—</b></span>
     <span class="kv">refresh <b id="cd">60s</b></span>
-    <button id="mute" class="mute" type="button" aria-pressed="false"
-      title="Suara notifikasi: NYALA — klik untuk mati">🔊</button>
-    <button id="sndset" class="mute" type="button" aria-label="Pengaturan suara notifikasi"
-      title="Pengaturan suara notifikasi — pilih 1 dari 20 jenis & atur volume">⚙</button>
-    <a id="tts-link" class="mute" href="http://localhost:8767" target="_blank" rel="noopener"
-      title="Suara bot (TTS Mac) — dengar & pilih suara pria/wanita, atur volume">🎙</a>
-    <a id="bot-link" class="mute" href="#bot" draggable="false"
-      title="Bot auto-trade — posisi yang sedang dipegang & akurasi live per engine">🤖</a>
-    <a id="whale-link" class="mute" href="whale.html" draggable="false"
-      title="Tab Whale on-chain — arus whale BTC & ETH ala Lookonchain">🐋</a>
-    <a id="playbook-link" class="mute" href="playbook.html" draggable="false"
-      title="Playbook entry — teknik, ambang, dan bobot harness QKUK">📘</a>
-    <a id="riwayat-link" class="mute" href="riwayat.html" draggable="false"
-      title="Riwayat pilihan admin — kurva nett % per bulan + semua trade lama">📜</a>
-    <a id="archive-link" class="mute" href="archive.html" draggable="false"
-      title="Arsip data harian — lihat data.json lama lewat tombol tanggal">🗄</a>
-    <a id="wa-link" class="mute" href="wa.html" draggable="false"
-      title="Status sesi WhatsApp — umur login, snapshot pemulihan, riwayat reconnect">📶</a>
-    <a id="analisa-link" class="mute" href="analisa.html" draggable="false"
-      title="Analisa akurasi — per engine, sinyal biasa vs reversal">🧮</a>
+    <div class="bar-tools">
+      <button id="cmdk-btn" class="bar-cmdk" type="button" aria-label="Buka command palette" title="Cari cepat koin, tab, atau halaman (⌘K / /)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span>Cari</span>
+        <kbd>⌘K</kbd>
+      </button>
+      <button id="mute" class="mute ic-btn" type="button" aria-pressed="false" aria-label="Suara notifikasi"
+        title="Suara notifikasi: NYALA — klik untuk mati">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </button>
+      <button id="sndset" class="mute ic-btn" type="button" aria-label="Pengaturan suara notifikasi"
+        title="Pengaturan suara notifikasi — pilih 1 dari 30 jenis &amp; atur volume">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/><circle cx="10" cy="18" r="2" fill="var(--bg)"/></svg>
+      </button>
+      <div class="tools-wrap" id="tools-wrap">
+        <button id="tools-btn" class="bar-tools-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="Menu halaman &amp; utilitas Qkuk">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Tools</span>
+          <svg class="tools-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="tools-menu" class="tools-menu" role="menu" hidden>
+          <a id="bot-link" class="tools-item" role="menuitem" href="#bot" draggable="false" title="Bot auto-trade — posisi yang sedang dipegang &amp; akurasi live per engine">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2"/><circle cx="9" cy="13" r="1.2"/><circle cx="15" cy="13" r="1.2"/><path d="M12 7V3"/><path d="M9 3h6"/></svg>
+            <span><b>Bot &amp; Agent</b><small>Mission control, posisi &amp; antrean</small></span>
+          </a>
+          <a id="whale-link" class="tools-item" role="menuitem" href="whale.html" draggable="false" title="Tab Whale on-chain — arus whale BTC &amp; ETH ala Lookonchain">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c2.5-4.5 7-7 12-7 3.2 0 6 1.5 8 4-1.5 4.2-5 8-10 8-3.8 0-7.5-1.5-10-5Z"/><circle cx="15.5" cy="10" r="1"/><path d="M5 12c.8-1 1.8-1.5 3-1.5"/></svg>
+            <span><b>Whale on-chain</b><small>Arus BTC &amp; ETH</small></span>
+          </a>
+          <a id="playbook-link" class="tools-item" role="menuitem" href="playbook.html" draggable="false" title="Playbook entry — teknik, ambang, dan bobot harness QKUK">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            <span><b>Playbook entry</b><small>Teknik, ambang &amp; bobot harness</small></span>
+          </a>
+          <a id="riwayat-link" class="tools-item" role="menuitem" href="riwayat.html" draggable="false" title="Riwayat pilihan admin — kurva nett % per bulan + semua trade lama">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+            <span><b>Riwayat admin</b><small>Kurva nett % &amp; trade lama</small></span>
+          </a>
+          <a id="archive-link" class="tools-item" role="menuitem" href="archive.html" draggable="false" title="Arsip data harian — lihat data.json lama lewat tombol tanggal">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg>
+            <span><b>Arsip harian</b><small>Snapshot data.json lampau</small></span>
+          </a>
+          <a id="wa-link" class="tools-item" role="menuitem" href="wa.html" draggable="false" title="Status sesi WhatsApp — umur login, snapshot pemulihan, riwayat reconnect">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span><b>Status WhatsApp</b><small>Umur sesi &amp; reconnect</small></span>
+          </a>
+          <a id="analisa-link" class="tools-item" role="menuitem" href="analisa.html" draggable="false" title="Analisa akurasi — per engine, sinyal biasa vs reversal">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v3"/><path d="M12 10v8"/><path d="M17 6v12"/></svg>
+            <span><b>Analisa akurasi</b><small>Per engine &amp; reversal</small></span>
+          </a>
+          <a id="tts-link" class="tools-item" role="menuitem" href="http://localhost:8767" target="_blank" rel="noopener" title="Suara bot (TTS Mac) — dengar &amp; pilih suara pria/wanita, atur volume">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" y1="18" x2="12" y2="22"/></svg>
+            <span><b>Suara bot (TTS)</b><small>Pengaturan suara lokal Mac</small></span>
+          </a>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -208,12 +247,13 @@
         · <a class="riwayat-link" href="playbook.html">playbook entry →</a></span>
     </div>
     <!-- Pintasan sesuai urutan baru: Mission Control dulu, baru operasional & sistem -->
-    <div class="bot-jump">
+    <div class="bot-jump" id="bot-jump">
       <a href="#bot-agent-3d">command deck</a>
       <a href="#bot-regime">regime</a>
       <a href="#bot-open-h">posisi</a>
       <a href="#bot-radar">radar</a>
       <a href="#bot-antrean">antrean</a>
+      <a href="#bot-pump-antrean">jalur 2</a>
       <a href="#bot-ops-tier">operasional</a>
       <a href="#bot-agents-fold">14 agent</a>
       <a href="#bot-sys-tier">db &amp; reversal</a>
@@ -229,22 +269,22 @@
     <!-- 1. AGENT COMMAND DECK (Ukuran penuh seperti semula, tidak diperkecil) -->
     <div class="bot-eq a3d-box" id="bot-agent-3d"></div>
 
-    <!-- 2. REGIME KRIPTO 0–100 (Vertikal penuh di bawah Command Deck dengan animasi orbital + equalizer) -->
-    <div id="bot-regime" class="bot-regime-wrap"></div>
-
     <!-- Status Strip Kompak -->
     <div class="bc-sum bot-sum-bar" id="bot-sum"></div>
 
-    <!-- 3. POSISI TERBUKA · LIVE POSITION CARDS + PRICE RULER (SL-Entry-Mark-TP) -->
-    <div class="bot-live-panel" id="bot-open-panel">
-      <div class="bot-eq-h" id="bot-open-h">
-        <span>posisi terbuka · sedang dipegang</span>
-        <div class="bot-open-acts">
-          <button type="button" class="pos-share-btn" id="bot-recap-btn" title="Bagikan rekap entri &amp; TP hari ini untuk IG Stories">&#128228; Rekap Hari Ini</button>
-          <b id="bot-open-n">—</b>
+    <!-- 2+3. BENTO 2-KOLOM DESKTOP: REGIME KRIPTO 0–100 + POSISI TERBUKA -->
+    <div class="bot-bento-top">
+      <div id="bot-regime" class="bot-regime-wrap"></div>
+      <div class="bot-live-panel" id="bot-open-panel">
+        <div class="bot-eq-h" id="bot-open-h">
+          <span>posisi terbuka · sedang dipegang</span>
+          <div class="bot-open-acts">
+            <button type="button" class="pos-share-btn" id="bot-recap-btn" title="Bagikan rekap entri &amp; TP hari ini untuk IG Stories">&#128228; Rekap Hari Ini</button>
+            <b id="bot-open-n">—</b>
+          </div>
         </div>
+        <div class="pos-cards" id="bot-open"></div>
       </div>
-      <div class="pos-cards" id="bot-open"></div>
     </div>
 
     <!-- 3b. R13 SYNCHRONIZED TELEMETRY BRIDGE (Tata Surya 14 ↔ Radar ↔ Antrian ↔ Jalur 2 Pump) -->
@@ -457,25 +497,31 @@
       <h2><i>&gt;</i> Analitik agent &amp; sistem</h2>
       <span class="hint">diagnostik · pertahanan · veto agent · bukti historis · strategi · koreksi · log</span>
     </div>
+    <div class="ana-tabs" id="bot-ana-tabs" role="tablist" aria-label="Filter seksi analitik">
+      <button type="button" class="ana-tab on" data-ana="semua" role="tab" aria-selected="true">Semua</button>
+      <button type="button" class="ana-tab" data-ana="gerbang" role="tab" aria-selected="false">Gerbang &amp; EV</button>
+      <button type="button" class="ana-tab" data-ana="agent" role="tab" aria-selected="false">Agent &amp; Veto</button>
+      <button type="button" class="ana-tab" data-ana="risiko" role="tab" aria-selected="false">Risiko &amp; Log</button>
+    </div>
     <!-- Kartu ringkas simetris 2 kolom; semua blok 2-kartu/tabel lebar selalu 100% agar tidak terjepit -->
     <div class="bot-ana-grid">
-      <div id="bot-agent"></div>
-      <div id="bot-situs"></div>
+      <div id="bot-agent" data-ana-grp="agent"></div>
+      <div id="bot-situs" data-ana-grp="agent"></div>
     </div>
     <div class="bot-ana-stack">
-      <div id="bot-skill"></div>
-      <div id="bot-agents"></div>
-      <div id="bot-diag"></div>
-      <div id="bot-pertahanan"></div>
-      <div id="bot-panel"></div>
-      <div id="bot-agent-pos"></div>
-      <div id="bot-bukti"></div>
-      <div id="bot-strategi"></div>
-      <div id="bot-laporan-tahan"></div>
-      <div id="bot-rebound"></div>
-      <div id="bot-koreksi"></div>
+      <div id="bot-skill" data-ana-grp="agent"></div>
+      <div id="bot-agents" data-ana-grp="agent"></div>
+      <div id="bot-diag" data-ana-grp="gerbang"></div>
+      <div id="bot-pertahanan" data-ana-grp="gerbang"></div>
+      <div id="bot-panel" data-ana-grp="agent"></div>
+      <div id="bot-agent-pos" data-ana-grp="agent"></div>
+      <div id="bot-bukti" data-ana-grp="risiko"></div>
+      <div id="bot-strategi" data-ana-grp="risiko"></div>
+      <div id="bot-laporan-tahan" data-ana-grp="gerbang"></div>
+      <div id="bot-rebound" data-ana-grp="risiko"></div>
+      <div id="bot-koreksi" data-ana-grp="risiko"></div>
     </div>
-    <details class="bot-fold" id="bot-log-fold">
+    <details class="bot-fold" id="bot-log-fold" data-ana-grp="risiko">
       <summary class="bot-fold-h">
         <span>log mentah bot &amp; keputusan terakhir</span>
         <b>klik untuk buka log</b>
@@ -509,10 +555,33 @@
   </footer>
 </div>
 
-<script src="agent3d.js?v=qkuk-r17-20261220f" defer></script>
+<nav id="mob-dock" class="mob-dock" aria-label="Navigasi cepat">
+  <button type="button" class="md-btn on" data-mode="dash" aria-current="page">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+    <span>Dashboard</span>
+  </button>
+  <button type="button" class="md-btn" data-mode="bot">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 17 7"/></svg>
+    <span>Bot</span>
+  </button>
+  <button type="button" class="md-btn" data-mode="pnl">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>
+    <span>Riwayat<i class="mt-dot" id="md-pnl-dot" aria-hidden="true"></i></span>
+  </button>
+  <button type="button" class="md-btn" id="md-bt-agent-btn" data-mode="bt_agent" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="8" cy="6" r="2" fill="var(--bg)"/><circle cx="16" cy="12" r="2" fill="var(--bg)"/><circle cx="10" cy="18" r="2" fill="var(--bg)"/></svg>
+    <span>Tuning</span>
+  </button>
+  <button type="button" class="md-btn" id="md-cmdk-btn" aria-label="Cari">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <span>Cari</span>
+  </button>
+</nav>
+
+<script src="agent3d.js?v=qkuk-r18-20261220g" defer></script>
 <script src="share-card.js?v=20261214b" defer></script>
 <script src="creator.js?v=20261207d" defer></script>
-<script src="bt_agent.js?v=qkuk-r17-20261220f" defer></script>
-<script src="app.js?v=qkuk-r17-20261220f" defer></script>
+<script src="bt_agent.js?v=qkuk-r18-20261220g" defer></script>
+<script src="app.js?v=qkuk-r18-20261220g" defer></script>
 </body>
 </html>

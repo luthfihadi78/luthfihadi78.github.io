@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r17-20261220f";
+  var BUILD = "qkuk-r18-20261220g";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -5176,6 +5176,97 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     }
   }
 
+  var _ANTRE_UI = { q: "", f: "all" };
+  var _PUMP2_UI = { q: "", f: "all" };
+  var _TIER_S_KANAL = { wlob: 1, ob4h: 1, ob2h: 1, "2h": 1, wl2h: 1, pump_a1: 1, ob: 1, amd: 1, smc4h: 1, smc_sweep: 1 };
+  function _isTierSKanal(k) { return !!_TIER_S_KANAL[String(k || "").toLowerCase()]; }
+  function _mkMtfLeds(aligned, avail, obCount, isShort) {
+    var av = Math.max(0, Math.min(5, num(avail) != null ? Math.round(num(avail)) : 5));
+    var al = Math.max(0, Math.min(av, num(aligned) != null ? Math.round(num(aligned)) : 0));
+    var tfs = ["5m", "15m", "1h", "2h", "4h"];
+    var row = el("div", "qk-mtf-row");
+    row.appendChild(el("span", "qk-mtf-lbl", "MTF"));
+    var leds = el("span", "qk-mtf-leds");
+    tfs.forEach(function (tf, i) {
+      var cls = i >= av ? "na" : (i < al ? ("on" + (isShort ? " short" : "")) : "off");
+      var d = el("i", "qk-led " + cls);
+      d.title = tf + ": " + (i >= av ? "belum tersedia" : (i < al ? "searah EMA50" : "belum searah"));
+      leds.appendChild(d);
+    });
+    row.appendChild(leds);
+    var txt = "E50 " + al + "/" + av + (obCount != null ? (" · OB " + obCount) : "");
+    row.appendChild(el("span", "qk-mtf-txt", txt));
+    row.title = "Konfluensi EMA50 multi-timeframe (" + al + "/" + av + " TF)" + (obCount != null ? " · Order Block aktif: " + obCount : "");
+    return row;
+  }
+  function _mkSmcStepper(stage, verdict) {
+    var st = Math.max(0, Math.min(7, num(stage) != null ? Math.round(num(stage)) : 0));
+    var names = ["BOS", "IND", "LIQ", "OB", "SWP", "STR", "OK"];
+    var row = el("div", "qk-smc-row");
+    var bar = el("div", "qk-smc-step");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", "SMC 7-tahap " + st + " dari 7");
+    names.forEach(function (nm, i) {
+      var seg = el("i", "qk-smc-seg" + (st >= 7 ? " full" : (st >= i + 1 ? " on" : "")));
+      seg.title = (i + 1) + ". " + nm;
+      bar.appendChild(seg);
+    });
+    row.appendChild(bar);
+    row.appendChild(el("span", "qk-smc-txt", "SMC " + st + "/7"));
+    row.title = "Alur SMC 7-tahap: BOS → IND → LIQ → OB → SWP → STR → OK" + (verdict ? " · " + verdict : "");
+    return row;
+  }
+  function _applyAntreanFilter(host) {
+    if (!host) return;
+    var q = String(_ANTRE_UI.q || "").trim().toLowerCase();
+    var f = _ANTRE_UI.f || "all";
+    var lines = host.querySelectorAll(".r5-line[data-sym]");
+    var shown = 0, total = lines.length;
+    Array.prototype.forEach.call(lines, function (ln) {
+      var sym = String(ln.getAttribute("data-sym") || "").toLowerCase();
+      var kn = String(ln.getAttribute("data-kanal") || "").toLowerCase();
+      var side = String(ln.getAttribute("data-side") || "").toLowerCase();
+      var st = String(ln.getAttribute("data-st") || "").toLowerCase();
+      var okQ = !q || sym.indexOf(q) >= 0 || kn.indexOf(q) >= 0;
+      var okF = f === "all"
+        || (f === "ready" && st === "st-ready")
+        || (f === "tier_s" && _isTierSKanal(kn))
+        || (f === "blocked" && st === "st-blocked")
+        || (f === "short" && side === "short")
+        || (f === "long" && side === "long");
+      var vis = okQ && okF;
+      ln.classList.toggle("qk-filt-hide", !vis);
+      if (vis) shown++;
+    });
+    var cnt = host.querySelector(".qk-qtools .qk-qcount");
+    if (cnt) cnt.textContent = shown + " / " + total + " tampil";
+  }
+  function _applyPump2Filter(host) {
+    if (!host) return;
+    var q = String(_PUMP2_UI.q || "").trim().toLowerCase();
+    var f = _PUMP2_UI.f || "all";
+    var cards = host.querySelectorAll(".pump2-card[data-sym]");
+    var shown = 0, total = cards.length;
+    Array.prototype.forEach.call(cards, function (c) {
+      var sym = String(c.getAttribute("data-sym") || "").toLowerCase();
+      var ready = c.getAttribute("data-ready") === "1";
+      var p72 = Number(c.getAttribute("data-p72") || 0);
+      var mode = String(c.getAttribute("data-mode") || "");
+      var red4h = c.getAttribute("data-red4h") === "1";
+      var okQ = !q || sym.indexOf(q) >= 0;
+      var okF = f === "all"
+        || (f === "ready" && ready)
+        || (f === "mode_a" && (mode === "A" || p72 >= 80))
+        || (f === "mode_b" && (mode === "B" || p72 >= 100))
+        || (f === "red4h" && red4h);
+      var vis = okQ && okF;
+      c.classList.toggle("qk-filt-hide", !vis);
+      if (vis) shown++;
+    });
+    var cnt = host.querySelector(".pump2-tools .qk-qcount");
+    if (cnt) cnt.textContent = shown + " / " + total + " tampil";
+  }
+
   function _r5Timeline(host, rows, hide, expanded, key) {
     if (!rows.length) {
       host.appendChild(el("p","r5-empty","Belum ada setup dalam antrean aktif."));
@@ -5191,6 +5282,9 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var stCls=knLow==="pump_a1"?"st-pump":knLow==="smc_sweep"?"st-smc":(reasonLow.indexOf("blok")>=0||reasonLow.indexOf("tolak")>=0||reasonLow.indexOf("ditahan")>=0)?"st-blocked":(reasonLow.indexOf("siap")>=0||reasonLow.indexOf("buka")>=0)?"st-ready":"st-wait";
       var line=el("details","r5-line "+side+" "+stCls);
       line.setAttribute("data-sym",String(q.sym||""));
+      line.setAttribute("data-kanal",knLow);
+      line.setAttribute("data-side",side);
+      line.setAttribute("data-st",stCls);
       line.dataset.row=key(q);
       line.open=expanded.has(line.dataset.row);
       var top=el("summary","r5-line-main");
@@ -5210,6 +5304,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var spread=el("div","r5-line-rail");
       if (sl!=null && tp!=null && sl!==tp && entry!=null) {
         var rail=el("div","r5-rail");
+        var ePct=Math.max(0,Math.min(100,100*(entry-sl)/(tp-sl)));
+        var rZone=el("span","r5-rail-risk");
+        rZone.style.left="0%";rZone.style.width=ePct+"%";
+        var wZone=el("span","r5-rail-rew");
+        wZone.style.left=ePct+"%";wZone.style.width=(100-ePct)+"%";
+        rail.appendChild(rZone);rail.appendChild(wZone);
         function pin(name,x){
           var pct=Math.max(0,Math.min(100,100*(x-sl)/(tp-sl)));
           var p=el("i",name);
@@ -5222,6 +5322,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         spread.appendChild(rail);
         var ends=el("div","r5-ends");
         ends.appendChild(el("span",null,"SL "+_rkNum(sl)));
+        var rrVal=Math.abs(entry-sl)>0?Math.abs(tp-entry)/Math.abs(entry-sl):null;
+        if(rrVal!=null&&isFinite(rrVal))ends.appendChild(el("span","r5-rr-tag","1:"+rrVal.toFixed(1)+"R"));
         ends.appendChild(el("span",null,"TP "+_rkNum(tp)));
         spread.appendChild(ends);
       }else spread.appendChild(_rkSpark(q.spark,140,24)||el("small",null,"Level belum lengkap"));
@@ -5229,7 +5331,23 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var why=el("div","r5-line-reason");
       why.appendChild(el("b",null,String(q.jenis||"pantau").replace(/_/g," ")+" · skor "+_r5Score(q)));
       var note=q.alasan||(q.arah_pantau||{}).ringkas||"Menunggu penilaian berikutnya";
-      why.appendChild(el("small",null,note));why.title=note;top.appendChild(why);
+      why.appendChild(el("small",null,note));why.title=note;
+      var micro=el("div","qk-inline-micro");
+      if(q.smc_stage!=null||knLow==="smc_sweep"){
+        micro.appendChild(_mkSmcStepper(q.smc_stage||0,q.smc_verdict));
+      }
+      if(q.mtf_ema50!=null){
+        micro.appendChild(_mkMtfLeds(q.mtf_ema50,q.mtf_ema50_avail||5,q.ob_mtf,side==="short"));
+      }else if(q.arah_pantau){
+        var ap=q.arah_pantau, apBox=el("span","qk-ap-pips");
+        [["BOS",!!ap.bos],["MSS",!!ap.mss],["RET",!!ap.retest]].forEach(function(x){
+          apBox.appendChild(el("span","qk-ap-pip"+(x[1]?" on":""),x[0]));
+        });
+        apBox.title="Indikator struktur 1h dari arah pantau";
+        micro.appendChild(apBox);
+      }
+      if(micro.childNodes.length)why.appendChild(micro);
+      top.appendChild(why);
       var clock=el("div","r5-time"), until=num(q.sisa_until), remaining=num(q.sisa);
       var timeEl=el("b",null,remaining==null?"—":Math.max(0,Math.round(remaining))+" mnt");
       if(until!=null && until>0)timeEl.setAttribute("data-until",String(until));
@@ -5263,6 +5381,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         if(dEl&&dEl.scrollIntoView)dEl.scrollIntoView({behavior:"smooth",block:"nearest"});
       };
       sub.appendChild(orbQ);
+      var tvQ=el("a","r5-link qk-tv-mini","TradingView 5m \u2197");
+      tvQ.href=tvUrl(q.sym,"5m");
+      tvQ.target="_blank";
+      tvQ.rel="noopener noreferrer";
+      tvQ.title="Buka chart " + q.sym + " (5m Perpetual) di TradingView";
+      sub.appendChild(tvQ);
       if(q.smc_stage!=null||q.mtf_ema50!=null){
         var pips=el("div","r13-pips");
         var stN=Number(q.smc_stage||0);
@@ -5493,7 +5617,37 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         "\u26a0 Baris di bawah bisa BASI: " + teksEng
         + (umurS == null ? "" : " (siklus terakhir " + umurS + " mnt lalu)") + "."));
     }
+    var qt = el("div", "qk-qtools");
+    var qSearch = document.createElement("input");
+    qSearch.type = "search";
+    qSearch.className = "qk-qsearch";
+    qSearch.placeholder = "Cari ticker / kanal…";
+    qSearch.setAttribute("aria-label", "Cari ticker di antrean aktif");
+    qSearch.value = _ANTRE_UI.q || "";
+    qSearch.addEventListener("input", function () {
+      _ANTRE_UI.q = qSearch.value;
+      _applyAntreanFilter(host);
+    });
+    qt.appendChild(qSearch);
+    var qChips = el("div", "qk-qchips");
+    [["all", "Semua"], ["ready", "Lolos/Siap"], ["tier_s", "TIER S"], ["blocked", "Ditahan"], ["short", "SHORT"], ["long", "LONG"]].forEach(function (pair) {
+      var cb = el("button", "qk-qchip" + (_ANTRE_UI.f === pair[0] ? " on" : ""), pair[1]);
+      cb.type = "button";
+      cb.setAttribute("data-qf", pair[0]);
+      cb.addEventListener("click", function () {
+        _ANTRE_UI.f = pair[0];
+        Array.prototype.forEach.call(qChips.querySelectorAll(".qk-qchip"), function (x) {
+          x.classList.toggle("on", x.getAttribute("data-qf") === pair[0]);
+        });
+        _applyAntreanFilter(host);
+      });
+      qChips.appendChild(cb);
+    });
+    qt.appendChild(qChips);
+    qt.appendChild(el("span", "qk-qcount", aktif.length + " / " + aktif.length + " tampil"));
+    host.appendChild(qt);
     _r5Timeline(host,aktif,hideLocal,expanded,kunciBaris);
+    _applyAntreanFilter(host);
     /* 19 Nov (permintaan user) — FILTER STATUS: pilih "ditolak" untuk melihat
        semua sinyal yang tidak dieksekusi beserta sebabnya (kolom alasan).
        Pilihan disimpan di browser ini saja, tidak menulis apa pun ke bot. */
@@ -5821,26 +5975,64 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       return;
     }
 
+    var p2Tools = el("div", "pump2-tools");
+    var p2Search = document.createElement("input");
+    p2Search.type = "search";
+    p2Search.className = "qk-qsearch";
+    p2Search.placeholder = "Cari koin pump…";
+    p2Search.setAttribute("aria-label", "Cari koin di Jalur 2");
+    p2Search.value = _PUMP2_UI.q || "";
+    p2Search.addEventListener("input", function () {
+      _PUMP2_UI.q = p2Search.value;
+      _applyPump2Filter(host);
+    });
+    p2Tools.appendChild(p2Search);
+    var p2Chips = el("div", "qk-qchips");
+    [["all", "Semua (" + items.length + ")"], ["ready", "Siap Short"], ["mode_a", "Mode A (≥80%)"], ["mode_b", "Mode B (≥100%)"], ["red4h", "4H Merah"]].forEach(function (pair) {
+      var cb = el("button", "qk-qchip" + (_PUMP2_UI.f === pair[0] ? " on" : ""), pair[1]);
+      cb.type = "button";
+      cb.setAttribute("data-pf", pair[0]);
+      cb.addEventListener("click", function () {
+        _PUMP2_UI.f = pair[0];
+        Array.prototype.forEach.call(p2Chips.querySelectorAll(".qk-qchip"), function (x) {
+          x.classList.toggle("on", x.getAttribute("data-pf") === pair[0]);
+        });
+        _applyPump2Filter(host);
+      });
+      p2Chips.appendChild(cb);
+    });
+    p2Tools.appendChild(p2Chips);
+    p2Tools.appendChild(el("span", "qk-qcount", items.length + " / " + items.length + " tampil"));
+    box.appendChild(p2Tools);
+
     var grid = el("div", "pump2-grid");
     items.forEach(function (r) {
       var stCode = String(r.status || "PANTAU_PUNCAK");
       var isReady = stCode.indexOf("SIAP_SHORT") === 0;
       var stCls = isReady ? "st-ready" : stCode === "SIAP_TUNGGU_MARKET" ? "st-wait" : "st-watch";
-      var stLbl = stCode === "SIAP_SHORT_A" ? "🔥 SIAP SHORT (A)"
-        : stCode === "SIAP_SHORT_B" ? "🔥 SIAP SHORT (B)"
-        : stCode === "SIAP_SHORT" ? "🔥 SIAP SHORT"
-        : stCode === "SIAP_TUNGGU_MARKET" ? "⏳ TUNGGU BTC<E21" : "👁 PANTAU PUNCAK";
-
+      var stLbl = stCode === "SIAP_SHORT_A" ? "SIAP SHORT (A)"
+        : stCode === "SIAP_SHORT_B" ? "SIAP SHORT (B)"
+        : stCode === "SIAP_SHORT" ? "SIAP SHORT"
+        : stCode === "SIAP_TUNGGU_MARKET" ? "TUNGGU BTC<E21" : "PANTAU PUNCAK";
+      var p72 = Number(r.pump72h_pct || 0);
       var card = el("div", "pump2-card " + stCls);
+      card.setAttribute("data-sym", String(r.sym || "").toUpperCase());
+      card.setAttribute("data-ready", isReady ? "1" : "0");
+      card.setAttribute("data-mode", String(r.pump_mode || ""));
+      card.setAttribute("data-red4h", r.red_4h ? "1" : "0");
+      card.setAttribute("data-p72", String(p72));
       var top = el("div", "pump2-top");
       top.appendChild(el("b", "pump2-sym", String(r.sym || "").toUpperCase()));
-      top.appendChild(el("span", "pump2-st " + stCls, stLbl));
+      var stEl = el("span", "pump2-st " + stCls);
+      stEl.appendChild(el("i", "qk-st-dot"));
+      stEl.appendChild(document.createTextNode(stLbl));
+      top.appendChild(stEl);
       card.appendChild(top);
 
       var met = el("div", "pump2-metrics");
       var m1 = el("div");
       m1.appendChild(el("span", null, "Pump 72j / 7h"));
-      m1.appendChild(el("b", "pos", "+" + Number(r.pump72h_pct || 0).toFixed(1) + "% / +" + Number(r.pump7d_pct || 0).toFixed(1) + "%"));
+      m1.appendChild(el("b", "pos", "+" + p72.toFixed(1) + "% / +" + Number(r.pump7d_pct || 0).toFixed(1) + "%"));
       var m2 = el("div");
       m2.appendChild(el("span", null, "Dari Puncak"));
       m2.appendChild(el("b", Number(r.dd_peak_pct) <= -1 ? "warn" : "dim", Number(r.dd_peak_pct || 0).toFixed(1) + "%"));
@@ -5850,11 +6042,31 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       met.appendChild(m1); met.appendChild(m2); met.appendChild(m3);
       card.appendChild(met);
 
+      var bw = el("div", "pump2-bar-wrap");
+      var bTrack = el("div", "pump2-bar-track");
+      bTrack.setAttribute("role", "img");
+      bTrack.setAttribute("aria-label", "Pump 72 jam " + p72.toFixed(1) + "% dari skala 120%");
+      var bFill = el("i", "pump2-bar-fill" + (p72 >= 100 ? " mode-b" : p72 >= 80 ? " mode-a" : ""));
+      bFill.style.width = Math.max(4, Math.min(100, (p72 / 120) * 100)).toFixed(1) + "%";
+      bTrack.appendChild(bFill);
+      var tA = el("i", "pump2-tick-a"); tA.title = "Ambang Mode A: +80%";
+      var tB = el("i", "pump2-tick-b"); tB.title = "Ambang Mode B: +100%";
+      bTrack.appendChild(tA); bTrack.appendChild(tB);
+      bw.appendChild(bTrack);
+      var bLbl = el("div", "pump2-bar-lbl");
+      bLbl.appendChild(el("span", null, "Exhaustion +" + p72.toFixed(0) + "% · A 80% / B 100%"));
+      bLbl.appendChild(el("span", null, r.qv24_m != null ? ("Vol $" + Number(r.qv24_m).toFixed(0) + "M") : ""));
+      bw.appendChild(bLbl);
+      card.appendChild(bw);
+
+      var pMicro = el("div", "pump2-micro");
+      pMicro.appendChild(_mkMtfLeds(r.ema50_mtf, r.ema50_avail || 5, r.ob_mtf, true));
+      pMicro.appendChild(_mkSmcStepper(r.smc_stage || 0, r.smc_verdict));
+      card.appendChild(pMicro);
+
       var foot = el("div", "pump2-foot");
       var tfTxt = r.red_4h != null ? ("4H " + (r.red_4h ? "Merah" : "Hijau")) : ("1h " + (r.red_1h ? "Merah" : "Hijau"));
-      foot.appendChild(el("span", null, tfTxt + " · " + (r.below_ema9 ? "<EMA9" : "≥EMA9")
-        + (r.ob_mtf != null ? (" · OB " + r.ob_mtf) : "")
-        + (r.ema50_mtf != null ? (" · E50 " + r.ema50_mtf + "/" + (r.ema50_avail || 5)) : "")));
+      foot.appendChild(el("span", null, tfTxt + " · " + (r.below_ema9 ? "<EMA9" : "≥EMA9")));
       var ruleTxt = r.no_be
         ? ("SL " + Number(r.sl_pct || 6).toFixed(1) + "% · TP " + Number(r.tp_r || 2).toFixed(1) + "R · noBE"
            + (r.pump_mode ? (" [" + r.pump_mode + "]") : ""))
@@ -5881,6 +6093,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         + " · Vol 24j ≥ $10M · Max lev " + mLev + "x · Cap rugi ≤$" + mRisk + " · " + mExit + "."));
     }
     host.appendChild(box);
+    _applyPump2Filter(host);
   }
 
   /* 14 Nov (permintaan user) — SINYAL LONG REBOUND: mana yang dibuka, ditahan
@@ -9953,27 +10166,39 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     return p(d.getUTCHours()) + ":" + p(d.getUTCMinutes());
   }
   function hdrBreaker() {
-    var el = $("#brk-top"), tx = $("#brk-top-txt");
+    var el = $("#brk-top"), tx = $("#brk-top-txt"), wsPill = $("#ws-local-pill");
     if (!el || !tx) return;
     var B = (typeof DATA === "object" && DATA && DATA.breaker) || {};
     var now = Date.now() / 1000;
     var sisa = B.sampai ? Math.max(0, B.sampai - now) : 0;
     var warm = B.warmup_sampai ? Math.max(0, B.warmup_sampai - now) : 0;
-    if (!(sisa > 0) && !(warm > 0)) { el.hidden = true; return; }
+    if (!(sisa > 0) && !(warm > 0)) {
+      el.hidden = true;
+      if (wsPill) wsPill.hidden = true;
+      return;
+    }
     el.hidden = false;
     el.classList.toggle("on", sisa > 0);
     el.classList.toggle("warm", !(sisa > 0));
+    if (wsPill) wsPill.hidden = false;
     if (sisa > 0) {
       var mnt = Math.ceil(sisa / 60);
-      tx.textContent = "breaker aktif · sisa "
-        + (mnt >= 90 ? (mnt / 60).toFixed(1) + " jam" : mnt + " mnt");
+      var dur = num(B.durasi_s) || Math.max(sisa, 6 * 3600);
+      var pct = Math.max(6, Math.min(100, Math.round(100 * sisa / dur)));
+      el.style.setProperty("--brk-pct", pct + "%");
+      tx.textContent = "Breaker \u00b7 "
+        + (mnt >= 90 ? (mnt / 60).toFixed(1) + "j" : mnt + "m")
+        + " (pulih " + jamWIB(B.sampai) + " WIB)";
       el.title = "Circuit breaker Binance AKTIF — semua panggilan fapi ditahan."
-        + "\nSisa " + Math.ceil(sisa) + " dtk (±" + mnt + " mnt)"
+        + "\nSisa " + Math.ceil(sisa) + " dtk (\u00b1" + mnt + " mnt)"
         + " sampai " + jamWIB(B.sampai) + " WIB."
+        + "\nFeed candle Rust WebSocket lokal (qkuk_rust_live.sqlite) tetap berjalan 0-REST."
         + (warm > 0 ? "\nSesudahnya warmup " + Math.ceil(warm / 60) + " mnt." : "")
         + (B.consec ? "\n418 beruntun: " + B.consec : "");
     } else {
-      tx.textContent = "warmup · sisa " + Math.ceil(warm / 60) + " mnt";
+      var wDur = Math.max(warm, 900);
+      el.style.setProperty("--brk-pct", Math.max(6, Math.min(100, Math.round(100 * warm / wDur))) + "%");
+      tx.textContent = "Warmup \u00b7 sisa " + Math.ceil(warm / 60) + "m";
       el.title = "Breaker sudah lewat — masih warmup: jeda request diperlambat "
         + "dan endpoint per simbol dibatasi.";
     }
@@ -10442,6 +10667,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (b) b.hidden = !isCreatorTabAllowed();
     var btBtn = $("#mt-bt-agent-btn");
     if (btBtn) btBtn.hidden = !isBtAgentTabAllowed();
+    var mdBt = $("#md-bt-agent-btn");
+    if (mdBt) mdBt.hidden = !isBtAgentTabAllowed();
     if (_MODE_CUR === "bt_agent" && !isBtAgentTabAllowed()) {
       _MODE_CUR = "dash";
       modeTerapkan("dash");
@@ -10499,6 +10726,14 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       b.classList.toggle("on", on);
       b.setAttribute("aria-selected", on ? "true" : "false");
     });
+    Array.prototype.forEach.call(document.querySelectorAll("#mob-dock .md-btn[data-mode]"), function (b) {
+      var on = b.getAttribute("data-mode") === m;
+      b.classList.toggle("on", on);
+      if (on) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
+    var mtDot = $("#mt-pnl-dot"), mdDot = $("#md-pnl-dot");
+    if (mtDot && mdDot) mdDot.className = mtDot.className;
     document.body.classList.toggle("mode-bot", m === "bot");
     document.body.classList.toggle("mode-pnl", m === "pnl");
     document.body.classList.toggle("mode-creator", m === "creator");
@@ -10564,7 +10799,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     _MODE_CUR = m;
     modeTerapkan(m);
     window.addEventListener("resize", function () { requestAnimationFrame(_modeIndUpdate); });
-    Array.prototype.forEach.call(document.querySelectorAll("#mode-tabs .mt"), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll("#mode-tabs .mt, #mob-dock .md-btn[data-mode]"), function (b) {
       b.addEventListener("click", function () {
         var pilih = b.getAttribute("data-mode");
         _MODE_CUR = pilih;
@@ -10929,7 +11164,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   function sndIcon() {
     var m = $("#mute");
     if (!m) return;
-    m.textContent = MUTE ? "🔇" : "🔊";   // 15 Okt: ikon suara ≠ 🔔 notifikasi (dulu kembar, samar)
+    m.classList.toggle("is-muted", !!MUTE);
+    m.innerHTML = MUTE
+      ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+      : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
     m.setAttribute("aria-pressed", MUTE ? "true" : "false");
     m.title = (MUTE ? "Suara notifikasi: MATI — klik untuk nyalakan"
       : "Suara notifikasi: NYALA — klik untuk mati")
@@ -11161,9 +11399,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       }
     } catch (e) {}
     try {
-      var bar = document.querySelector(".bar-in");
+      var bar = document.querySelector(".bar-tools") || document.querySelector(".bar-in");
       if (!bar || document.getElementById("qk-notif-btn")) return;
-      var b = el("button", "adm-gear", "🔔"); b.id = "qk-notif-btn"; b.type = "button";
+      var b = el("button", "adm-gear ic-btn", ""); b.id = "qk-notif-btn"; b.type = "button";
+      b.setAttribute("aria-label", "Notifikasi PWA");
+      b.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
       b.title = "Aktifkan notifikasi watchlist/sinyal di latar (PWA)";
       function segar() {
         var st = Notification && Notification.permission;
@@ -11176,17 +11416,19 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           /* 15 Okt (keluhan user: bell terasa blank) — saat sudah granted,
              klik bell dulu secangkir bukti notifikasi, bukan jadi tidak beraksi. */
           notifikasiKirim("Qkuk Terminal",
-            { body: "Izin notifikasi SUDAH aktif. Coba ikon 🧪 untuk tes ke lock screen.",
+            { body: "Izin notifikasi SUDAH aktif. Coba tombol Tes Notifikasi untuk cek lock screen.",
               icon: QKUK_ICON, badge: QKUK_ICON, tag: "bell-ok-" + Date.now() });
           return;
         }
         Notification.requestPermission().then(function (s) { segar(); });
       });
       bar.appendChild(b); segar();
-      /* 14 Okt — tombol 🧪 TEST: menembakkan notifikasi contoh sekarang
+      /* 14 Okt — tombol test notifikasi: menembakkan notifikasi contoh sekarang
          juga (HARVEST/BTCUSDT⚡TEST) — verifikasi langsung rantai PWA di
          perangkat tanpa menunggu sinyal asli. Di iOS wajib via home screen. */
-      var tb = el("button", "adm-gear", "🧪"); tb.id = "qk-test-btn"; tb.type = "button";
+      var tb = el("button", "adm-gear ic-btn", ""); tb.id = "qk-test-btn"; tb.type = "button";
+      tb.setAttribute("aria-label", "Tes notifikasi perangkat");
+      tb.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v7.31L4.6 18.6A2 2 0 0 0 6.32 21.5h11.36a2 2 0 0 0 1.72-2.9L14 9.31V2"/><path d="M8.5 2h7"/><path d="M7 16h10"/></svg>';
       tb.title = "Tes notifikasi di perangkat ini (HARVEST/BTCUSDT contoh)";
       tb.addEventListener("click", function () { testNotify("2h"); });
       bar.appendChild(tb);
@@ -13355,16 +13597,20 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
   function adminInit() {
     try { localStorage.removeItem("qkuk_admin_token"); localStorage.removeItem("qkuk_admin_pass"); } catch (e) {} // bersihkan sisa mode lama
-    var bar = document.querySelector(".bar-in");
+    var bar = document.querySelector(".bar-tools") || document.querySelector(".bar-in");
     if (bar && !document.getElementById("adm-gear")) {
-      var g = el("button", "adm-gear", "\u2699"); g.id = "adm-gear"; g.type = "button";
+      var g = el("button", "adm-gear ic-btn", ""); g.id = "adm-gear"; g.type = "button";
+      g.setAttribute("aria-label", "Admin live picks");
+      g.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
       g.title = "Admin \u2014 live picks (login & koreksi)";
       g.addEventListener("click", openAdmin);
       bar.appendChild(g);
     }
     /* tombol keluar di header — hapus sesi & kembali ke gerbang login */
     if (bar && !document.getElementById("gate-out")) {
-      var lo = el("button", "adm-gear gate-out", "\u23FB"); lo.id = "gate-out"; lo.type = "button";
+      var lo = el("button", "adm-gear ic-btn gate-out", ""); lo.id = "gate-out"; lo.type = "button";
+      lo.setAttribute("aria-label", "Keluar atau ganti akun");
+      lo.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>';
       lo.title = "keluar — ganti akun";
       lo.addEventListener("click", gateLogout);
       bar.appendChild(lo);
@@ -13664,7 +13910,255 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     document.body.appendChild(chip);
   })();
 
+  /* ══ PAKET C — Tools dropdown, Command Palette ⌘K, Scroll-Spy & Sub-tab Analitik ══ */
+  function terminalUpgradeInit() {
+    /* 1. Tools dropdown */
+    var tBtn = $("#tools-btn"), tMenu = $("#tools-menu"), tWrap = $("#tools-wrap");
+    function setToolsOpen(open) {
+      if (!tBtn || !tMenu) return;
+      tMenu.hidden = !open;
+      tBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    if (tBtn && tMenu) {
+      tBtn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        setToolsOpen(tMenu.hidden);
+      });
+      tMenu.addEventListener("click", function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest("a.tools-item")) {
+          setToolsOpen(false);
+        }
+      });
+      document.addEventListener("click", function (ev) {
+        if (!tMenu.hidden && tWrap && !tWrap.contains(ev.target)) setToolsOpen(false);
+      });
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape" && !tMenu.hidden) { setToolsOpen(false); tBtn.focus(); }
+      });
+    }
+
+    /* 2. Command Palette (⌘K / Ctrl+K / /) */
+    var cmdOv = null, cmdIn = null, cmdList = null, cmdItems = [], cmdIdx = 0;
+    function buildCmdEntries() {
+      var out = [
+        { grp: "Tab utama", title: "Dashboard", sub: "Gauge, Market context, Bubbles & Signals", tag: "tab", run: function () { _MODE_CUR = "dash"; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} modePilih("dash", true); } },
+        { grp: "Tab utama", title: "Bot & Agent", sub: "Command deck, posisi, radar, antrean & Jalur 2", tag: "tab", run: function () { _MODE_CUR = "bot"; try { history.replaceState(null, "", "#bot"); } catch (e) {} modePilih("bot", true); } },
+        { grp: "Tab utama", title: "Riwayat & Dompet", sub: "Saldo, kurva equity, kalender & riwayat trade", tag: "tab", run: function () { _MODE_CUR = "pnl"; try { history.replaceState(null, "", "#riwayat"); } catch (e) {} modePilih("pnl", true); } }
+      ];
+      if (isBtAgentTabAllowed()) {
+        out.push({ grp: "Tab utama", title: "Backtest / Tuning (#bt-agent)", sub: "Walk-forward, MC 10k, R14–R17 & preset", tag: "tab", run: function () { _MODE_CUR = "bt_agent"; try { history.replaceState(null, "", "#bt-agent"); } catch (e) {} modePilih("bt_agent", true); } });
+      }
+      var B = (DATA && DATA.bot) || BOT_LAST || {};
+      var seenSym = {};
+      var addCoin = function (sym, kanal, dir, grp, tf, targetId) {
+        var s = String(sym || "").toUpperCase();
+        if (!s || seenSym[grp + ":" + s]) return;
+        seenSym[grp + ":" + s] = 1;
+        out.push({
+          grp: grp,
+          title: s,
+          sub: (kanal ? String(kanal).toUpperCase() : "PAIR") + (dir ? " · " + String(dir).toUpperCase() : ""),
+          tag: targetId === "bot-pump-antrean" ? "jalur 2" : "antrean",
+          tv: tvUrl(s, tf || "5m"),
+          run: function () {
+            _MODE_CUR = "bot";
+            try { history.replaceState(null, "", "#bot"); } catch (e) {}
+            modePilih("bot", false);
+            setTimeout(function () {
+              var host = document.getElementById(targetId || "bot-antrean");
+              if (!host) return;
+              var qEl = host.querySelector('.r5-line[data-sym="' + s + '"]') || host.querySelector('.pump2-card[data-sym="' + s + '"]');
+              if (qEl) {
+                qEl.classList.remove("qk-filt-hide");
+                if (qEl.tagName === "DETAILS") qEl.open = true;
+                qEl.scrollIntoView({ behavior: "smooth", block: "center" });
+              } else {
+                host.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            }, 80);
+          }
+        });
+      };
+      (((B.antrean || {}).baris_aktif) || []).forEach(function (q) { addCoin(q.sym, q.kanal, q.dir, "Antrean aktif", "5m", "bot-antrean"); });
+      (((B.pump_watch || {}).items) || []).forEach(function (p) { addCoin(p.sym, "PUMP2 " + (p.pump_mode || ""), p.status, "Jalur 2 Pump 4H", "4h", "bot-pump-antrean"); });
+      [
+        ["Whale on-chain", "whale.html", "Arus whale BTC & ETH"],
+        ["Playbook entry", "playbook.html", "Teknik & bobot harness"],
+        ["Riwayat admin", "riwayat.html", "Kurva nett % bulanan"],
+        ["Arsip harian", "archive.html", "Snapshot data.json lampau"],
+        ["Status WhatsApp", "wa.html", "Umur sesi & reconnect"],
+        ["Analisa akurasi", "analisa.html", "Per engine & reversal"]
+      ].forEach(function (x) {
+        out.push({ grp: "Halaman Tools", title: x[0], sub: x[2], tag: "page", run: function () { location.href = x[1]; } });
+      });
+      return out;
+    }
+    function ensureCmdk() {
+      if (cmdOv) return;
+      cmdOv = el("div", "cmdk-ov");
+      cmdOv.id = "cmdk-ov";
+      cmdOv.hidden = true;
+      cmdOv.setAttribute("role", "dialog");
+      cmdOv.setAttribute("aria-modal", "true");
+      cmdOv.setAttribute("aria-label", "Command palette Qkuk");
+      var box = el("div", "cmdk-box");
+      var hd = el("div", "cmdk-head");
+      hd.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+      cmdIn = document.createElement("input");
+      cmdIn.type = "search";
+      cmdIn.className = "cmdk-in";
+      cmdIn.placeholder = "Cari koin, tab, Jalur 2, atau halaman…";
+      cmdIn.setAttribute("aria-label", "Cari cepat di Qkuk Terminal");
+      hd.appendChild(cmdIn);
+      hd.appendChild(el("kbd", "cmdk-esc", "Esc"));
+      box.appendChild(hd);
+      cmdList = el("div", "cmdk-list");
+      box.appendChild(cmdList);
+      cmdOv.appendChild(box);
+      document.body.appendChild(cmdOv);
+      cmdOv.addEventListener("click", function (ev) {
+        if (ev.target === cmdOv) closeCmdk();
+      });
+      cmdIn.addEventListener("input", function () { cmdIdx = 0; renderCmdk(); });
+      cmdIn.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") { ev.preventDefault(); closeCmdk(); }
+        else if (ev.key === "ArrowDown") { ev.preventDefault(); cmdIdx = Math.min(cmdItems.length - 1, cmdIdx + 1); highlightCmdk(); }
+        else if (ev.key === "ArrowUp") { ev.preventDefault(); cmdIdx = Math.max(0, cmdIdx - 1); highlightCmdk(); }
+        else if (ev.key === "Enter" && cmdItems[cmdIdx]) { ev.preventDefault(); var fn = cmdItems[cmdIdx].run; closeCmdk(); fn(); }
+      });
+    }
+    function highlightCmdk() {
+      if (!cmdList) return;
+      var btns = cmdList.querySelectorAll(".cmdk-item");
+      Array.prototype.forEach.call(btns, function (b, i) {
+        b.classList.toggle("is-act", i === cmdIdx);
+        if (i === cmdIdx && b.scrollIntoView) b.scrollIntoView({ block: "nearest" });
+      });
+    }
+    function renderCmdk() {
+      if (!cmdList) return;
+      cmdList.innerHTML = "";
+      var q = String((cmdIn && cmdIn.value) || "").trim().toLowerCase();
+      var all = buildCmdEntries();
+      cmdItems = all.filter(function (it) {
+        return !q || (it.title + " " + it.sub + " " + it.grp).toLowerCase().indexOf(q) >= 0;
+      });
+      if (!cmdItems.length) {
+        cmdList.appendChild(el("div", "cmdk-empty", "Tidak ditemukan hasil untuk \u201c" + q + "\u201d."));
+        return;
+      }
+      var lastGrp = "";
+      cmdItems.forEach(function (it, idx) {
+        if (it.grp !== lastGrp) {
+          lastGrp = it.grp;
+          cmdList.appendChild(el("div", "cmdk-grp", lastGrp));
+        }
+        var row = el("div", "cmdk-item" + (idx === cmdIdx ? " is-act" : ""));
+        row.setAttribute("role", "button");
+        row.tabIndex = -1;
+        var l = el("span", "cmdk-item-l");
+        l.appendChild(el("b", null, it.title));
+        l.appendChild(el("small", null, it.sub));
+        row.appendChild(l);
+        var r = el("span", "cmdk-item-r");
+        if (it.tv) {
+          var tv = el("a", "cmdk-tv", "TV \u2197");
+          tv.href = it.tv;
+          tv.target = "_blank";
+          tv.rel = "noopener noreferrer";
+          tv.addEventListener("click", function (ev) { ev.stopPropagation(); });
+          r.appendChild(tv);
+        }
+        r.appendChild(el("span", "cmdk-tag", it.tag));
+        row.appendChild(r);
+        row.addEventListener("click", function () { closeCmdk(); it.run(); });
+        cmdList.appendChild(row);
+      });
+    }
+    function openCmdk() {
+      ensureCmdk();
+      setToolsOpen(false);
+      cmdIdx = 0;
+      cmdOv.hidden = false;
+      if (cmdIn) { cmdIn.value = ""; }
+      renderCmdk();
+      setTimeout(function () { if (cmdIn) cmdIn.focus(); }, 20);
+    }
+    function closeCmdk() {
+      if (cmdOv) cmdOv.hidden = true;
+    }
+    ["#cmdk-btn", "#md-cmdk-btn"].forEach(function (sel) {
+      var b = $(sel);
+      if (b) b.addEventListener("click", openCmdk);
+    });
+    document.addEventListener("keydown", function (ev) {
+      if ((ev.metaKey || ev.ctrlKey) && String(ev.key || "").toLowerCase() === "k") {
+        ev.preventDefault();
+        if (cmdOv && !cmdOv.hidden) closeCmdk(); else openCmdk();
+      } else if (ev.key === "/" && (!cmdOv || cmdOv.hidden)) {
+        var tg = ev.target && ev.target.tagName;
+        if (tg !== "INPUT" && tg !== "TEXTAREA" && tg !== "SELECT" && !(ev.target && ev.target.isContentEditable)) {
+          ev.preventDefault();
+          openCmdk();
+        }
+      } else if (ev.key === "Escape" && cmdOv && !cmdOv.hidden) {
+        closeCmdk();
+      }
+    });
+
+    /* 3. Sticky .bot-jump Scroll-Spy */
+    var jBar = $("#bot-jump");
+    if (jBar) {
+      var jLinks = Array.prototype.slice.call(jBar.querySelectorAll('a[href^="#"]'));
+      var spyRaf = 0;
+      function updateSpy() {
+        spyRaf = 0;
+        if (!document.body.classList.contains("mode-bot")) return;
+        var markY = 140, activeHref = jLinks[0] ? jLinks[0].getAttribute("href") : "";
+        jLinks.forEach(function (a) {
+          var id = a.getAttribute("href").slice(1);
+          var tgt = document.getElementById(id);
+          if (!tgt) return;
+          var r = tgt.getBoundingClientRect();
+          if (r.top <= markY && r.height > 0) activeHref = "#" + id;
+        });
+        jLinks.forEach(function (a) {
+          a.classList.toggle("is-active", a.getAttribute("href") === activeHref);
+        });
+      }
+      window.addEventListener("scroll", function () {
+        if (!spyRaf) spyRaf = requestAnimationFrame(updateSpy);
+      }, { passive: true });
+      updateSpy();
+    }
+
+    /* 4. Sub-tab Analitik (#bot-ana-tabs) */
+    var anaTabs = $("#bot-ana-tabs");
+    if (anaTabs) {
+      var anaBtns = Array.prototype.slice.call(anaTabs.querySelectorAll(".ana-tab[data-ana]"));
+      function applyAnaTab(key) {
+        anaBtns.forEach(function (b) {
+          var on = b.getAttribute("data-ana") === key;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        var grpNodes = document.querySelectorAll("#bot-analitik [data-ana-grp]");
+        Array.prototype.forEach.call(grpNodes, function (n) {
+          var g = n.getAttribute("data-ana-grp");
+          n.classList.toggle("ana-hidden", key !== "semua" && g !== key);
+        });
+        var ag = document.querySelector("#bot-analitik .bot-ana-grid");
+        if (ag) ag.classList.toggle("ana-hidden", key !== "semua" && key !== "agent");
+      }
+      anaBtns.forEach(function (b) {
+        b.addEventListener("click", function () { applyAnaTab(b.getAttribute("data-ana")); });
+      });
+      applyAnaTab("semua");
+    }
+  }
+
   adminInit();
+  terminalUpgradeInit();
   pwaInit();   // 13 Okt — daftarkan service worker + tombol 🔔 izin notifikasi PWA
   bbCacheLoad();   // %24j terakhir langsung hidup sebelum fetch pertama selesai
   load(true);
