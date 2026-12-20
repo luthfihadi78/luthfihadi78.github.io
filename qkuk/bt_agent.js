@@ -1794,6 +1794,7 @@
     host.appendChild(sec);
   }
 
+
   function renderDailyReview(host, ba) {
     var sec = el("div", "bta-sec");
     sec.id = "bta-sec-daily";
@@ -1893,6 +1894,7 @@
     sec.appendChild(grid);
     host.appendChild(sec);
   }
+
 
   function renderCompositionAndProgression(host, ba) {
     var sec = el("div", "bta-sec");
@@ -2025,6 +2027,7 @@
     sec.appendChild(compCard);
     host.appendChild(sec);
   }
+
 
   function extractStage3Date(run) {
     if (!run || typeof run !== "object") return "";
@@ -2458,6 +2461,7 @@
     host.appendChild(sec);
   }
 
+
   function renderAmdPanel(host, ba) {
     var sec = el("div", "bta-sec");
     sec.id = "bta-sec-amd";
@@ -2504,6 +2508,7 @@
     }
     host.appendChild(sec);
   }
+
 
   function renderLiveTuningHero(host, data, ba, onPickEngine) {
     var sec = el("div", "bta-sec bta-tuning-hero");
@@ -2721,6 +2726,7 @@
 
     host.appendChild(sec);
   }
+
 
   // State survives incoming snapshots. Only mount the visible tab and current page.
   var forwardState = {tab: "direction", query: "", gate: "", side: "", label: "", hour: "4", page: 0};
@@ -3518,6 +3524,133 @@
     host.appendChild(sec);
   }
 
+
+  function renderR15ValidationPanel(host, ba) {
+    var r15 = ba && ba.r15_validation;
+    if (!r15 || !Array.isArray(r15.ranked_by_wr) || !r15.ranked_by_wr.length) return;
+    var sec = el("section", "bta-sec r15-valid r14-audit");
+    sec.id = "bta-sec-r15";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "Validasi Live-Fidelity R15 · Walk-Forward, Holdout 70/30 & Monte Carlo 10k"));
+    hd.appendChild(el("span", "hint", (r15.asof || "—") + " · LONG 8j · SHORT 24j trail · Pump 72j · slip live 47.7 bps"));
+    sec.appendChild(hd);
+
+    // 1. SMC 7-Stage Composition Audit Table
+    if (Array.isArray(r15.smc7_composition) && r15.smc7_composition.length) {
+      sec.appendChild(el("h4", "r14-subh", "Winrate Komposisi SMC 7-Tahap (Urutan Baku) di Live-Fidelity"));
+      var cWrap = el("div", "bta-tbl-wrap r14-tbl-wrap");
+      var ct = el("table", "bta-tbl r14-tbl");
+      var ch = el("thead"), chr = el("tr");
+      ["Komposisi", "N", "WR%", "Net R", "Stress 0.30%", "Live-Slip R", "Holdout 30%", "WF", "MC P(>0)", "P95 DD"].forEach(function (h) {
+        chr.appendChild(el("th", null, h));
+      });
+      ch.appendChild(chr); ct.appendChild(ch);
+      var cb = el("tbody");
+      r15.smc7_composition.forEach(function (x) {
+        var tr = el("tr");
+        [
+          String(x.label || x.key || ""),
+          String(x.n || 0),
+          x.wr != null ? fmtFixed(x.wr, 1, "%") : "—",
+          sgn(x.net_r, 2) + "R",
+          sgn(x.stress_r, 2) + "R",
+          sgn(x.live_slip_r, 2) + "R",
+          sgn(x.ho_net_r, 2) + "R",
+          String(x.wf_pos_folds || 0) + "/5",
+          fmtFixed(x.mc_prob_pos || 0, 1, "%"),
+          fmtFixed(x.mc_p95_dd || 0, 1, "R")
+        ].forEach(function (v, ci) {
+          var cls = (ci === 3 || ci === 4 || ci === 6) ? (String(v).indexOf("+") === 0 ? "pos" : String(v).indexOf("−") === 0 ? "neg" : "") : "";
+          tr.appendChild(el("td", cls, v));
+        });
+        cb.appendChild(tr);
+      });
+      ct.appendChild(cb); cWrap.appendChild(ct); sec.appendChild(cWrap);
+    }
+
+    // 2. Ranked Engine Table (Highest WR -> Worst OR Tier S->C)
+    sec.appendChild(el("h4", "r14-subh", "Peringkat Semua Engine (Winrate Tertinggi → Terburuk · N≥10 Didahulukan)"));
+    var sortMode = "wr";
+    var tierFilter = "ALL";
+    var bar = el("div", "r14-filt-bar");
+    var wrap = el("div", "bta-tbl-wrap r14-tbl-wrap");
+    function draw() {
+      wrap.textContent = "";
+      var src = r15.ranked_by_wr.slice();
+      if (sortMode === "tier") {
+        var orderMap = Object.create(null);
+        (r15.ranked_by_edge || []).forEach(function (k, i) { orderMap[k] = i; });
+        src.sort(function (a, b) {
+          var ka = a.engine + "|" + a.side, kb = b.engine + "|" + b.side;
+          return (orderMap[ka] != null ? orderMap[ka] : 999) - (orderMap[kb] != null ? orderMap[kb] : 999);
+        });
+      }
+      if (tierFilter !== "ALL") {
+        src = src.filter(function (x) { return String(x.tier || "") === tierFilter; });
+      }
+      var tbl = el("table", "bta-tbl r14-tbl");
+      var th = el("thead"), hr = el("tr");
+      ["#", "Engine", "Sisi", "Horizon", "N", "WR%", "Net R", "Stress", "Holdout", "WF", "MC P(>0)", "P95 DD", "Live N/WR/R", "Tier"].forEach(function (h) {
+        hr.appendChild(el("th", null, h));
+      });
+      th.appendChild(hr); tbl.appendChild(th);
+      var tb = el("tbody");
+      src.forEach(function (x, i) {
+        var tr = el("tr");
+        var tStr = String(x.tier || "TIER B");
+        var tCls = tStr === "TIER S" ? "pos" : tStr === "TIER A" ? "pos" : tStr === "TIER C" ? "neg" : "warn";
+        var lvTxt = (x.live_n || 0) > 0 ? (x.live_n + "/" + (x.live_wr != null ? Math.round(x.live_wr) + "%" : "—") + "/" + sgn(x.live_net_r, 2) + "R") : "0/—";
+        [
+          String(sortMode === "wr" ? (x.rank_wr || i + 1) : (i + 1)),
+          String(x.engine || "").toUpperCase(),
+          String(x.side || "").toUpperCase(),
+          String(x.horizon || ""),
+          String(x.n || 0),
+          x.wr != null ? fmtFixed(x.wr, 1, "%") : "—",
+          sgn(x.net_r, 2) + "R",
+          sgn(x.stress_r, 2) + "R",
+          sgn(x.ho_net_r, 2) + "R",
+          String(x.wf_pos_folds || 0) + "/5",
+          fmtFixed(x.mc_prob_pos || 0, 1, "%"),
+          fmtFixed(x.mc_p95_dd || 0, 1, "R"),
+          lvTxt,
+          tStr
+        ].forEach(function (v, ci) {
+          var cls = ci === 13 ? ("r14-st " + tCls) : (ci === 6 || ci === 7 || ci === 8) ? (String(v).indexOf("+") === 0 ? "pos" : String(v).indexOf("−") === 0 ? "neg" : "") : "";
+          var td = el("td", cls, v);
+          if (ci === 13 && x.aksi) td.title = x.aksi;
+          tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+      tbl.appendChild(tb); wrap.appendChild(tbl);
+    }
+    [["wr", "Urut Winrate ↓"], ["tier", "Urut Tier S→C ↓"]].forEach(function (sp) {
+      var b = el("button", "r14-filt-btn" + (sortMode === sp[0] ? " on" : ""), sp[1]);
+      b.type = "button";
+      b.onclick = function () {
+        sortMode = sp[0];
+        Array.prototype.forEach.call(bar.querySelectorAll("[data-sort]"), function (n) { n.classList.toggle("on", n === b); });
+        draw();
+      };
+      b.setAttribute("data-sort", sp[0]);
+      bar.appendChild(b);
+    });
+    ["ALL", "TIER S", "TIER A", "TIER B", "TIER C"].forEach(function (tf) {
+      var b = el("button", "r14-filt-btn" + (tierFilter === tf ? " on" : ""), tf === "ALL" ? "Semua Tier" : tf);
+      b.type = "button";
+      b.onclick = function () {
+        tierFilter = tf;
+        Array.prototype.forEach.call(bar.querySelectorAll("[data-tier]"), function (n) { n.classList.toggle("on", n === b); });
+        draw();
+      };
+      b.setAttribute("data-tier", tf);
+      bar.appendChild(b);
+    });
+    sec.appendChild(bar); sec.appendChild(wrap); draw();
+    host.appendChild(sec);
+  }
+
   /* ── Top-level Mount ── */
   function mount(data) {
     var host = document.getElementById("bt-agent");
@@ -3599,6 +3732,7 @@
     shell.appendChild(kpiBar);
 
     renderForward(shell, ba);
+    renderR15ValidationPanel(shell, ba);
     renderR14AuditPanel(shell, ba);
     renderTuningLab(shell, ba);
     var sigCtrl = renderSignalsSection(shell, D, ba);
