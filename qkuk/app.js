@@ -4842,13 +4842,18 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if(active) {
       var sweep=draw("g",{"class":"r5-sweep","aria-hidden":"true"});
       for(var j=0;j<16;j++) {
-        draw("path",{d:"M208 170L208 44A126 126 0 0 0 201.4 44.17Z",transform:"rotate("+(-j*3)+" 208 170)",fill:"#64f4cd","fill-opacity":(16-j)*.009},sweep);
+        draw("path",{d:"M208 170L208 44A126 126 0 0 0 201.4 44.17Z",transform:"rotate("+(-j*3)+" 208 170)",fill:"var(--r13-accent, #64f4cd)","fill-opacity":(16-j)*.009},sweep);
       }
-      draw("path",{d:"M208 170V44",stroke:"#77ffe0","stroke-opacity":.65},sweep);
+      draw("path",{d:"M208 170V44",stroke:"var(--r13-accent, #77ffe0)","stroke-opacity":.65},sweep);
     }
-    draw("circle",{cx:cx,cy:cy,r:39,fill:"#0a1a18",stroke:"#2d5d52"});
+    var sonar=draw("g",{"class":"r13-sonar","aria-hidden":"true"});
+    draw("circle",{cx:cx,cy:cy,r:42,"class":"r13-sonar-ring"});
+    draw("circle",{cx:cx,cy:cy,r:42,"class":"r13-sonar-ring d2"});
+    var busMode=(window.QKUK_BOT_BUS&&window.QKUK_BOT_BUS.mode)||"live";
+    var modeLbl={analisa:"SCAN",burst:"BURST",eksekusi:"EXEC",tolak:"VETO",antre:"ANTRE",pump2:"PUMP2",reclaim:"SMC·OB",hold:"HOLD"}[busMode];
+    draw("circle",{cx:cx,cy:cy,r:39,fill:"#0a1a18",stroke:"var(--r13-accent, #2d5d52)"});
     draw("text",{x:cx,y:cy-4,"text-anchor":"middle","class":"r5-tally"},null,String(rows.length).padStart(2,"0"));
-    draw("text",{x:cx,y:cy+14,"text-anchor":"middle","class":"r5-kind"},null,active?"DIPINDAI":history?"RIWAYAT":"PANTAU");
+    draw("text",{x:cx,y:cy+14,"text-anchor":"middle","class":"r5-kind"},null,modeLbl||(active?"DIPINDAI":history?"RIWAYAT":"PANTAU"));
     rows.forEach(function (r,i) {
       var a=(2*Math.PI*i/rows.length)-Math.PI/2, c=Math.cos(a),s=Math.sin(a);
       var score=num(r.skor);
@@ -4860,6 +4865,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       draw("path",{d:"M"+x+" "+y+"L"+(cx+137*c)+" "+(cy+137*s),stroke:"currentColor","stroke-width":1,"stroke-opacity":.43},g);
       draw("circle",{cx:x,cy:y,r:17,fill:"transparent"},g);
       draw("circle",{cx:x,cy:y,r:10,fill:"none",stroke:"currentColor","class":"r5-aim"},g);
+      draw("circle",{cx:x,cy:y,r:14,fill:"none",stroke:"currentColor","class":"r13-lock-ring"},g);
       draw("circle",{cx:x,cy:y,r:5,fill:score==null?"#0a1918":"currentColor",stroke:"currentColor"},g);
       var label=_r5Symbol(r.sym);
       draw("text",{x:tx,y:ty+4,"text-anchor":Math.abs(c)<.15?"middle":c>0?"start":"end"},g,label.length>7?label.slice(0,6)+"…":label);
@@ -5025,6 +5031,15 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var see=el("button","r5-link","Lihat rincian ↗");
       see.type="button";see.setAttribute("data-rk",q.sym);
       see.onclick=function(){_rkBukaPop(see,q,ambang);};focus.appendChild(see);
+      var orb=el("button","r5-link r13-focus-btn","Fokus di Tata Surya ↗");
+      orb.type="button";
+      orb.onclick=function(){
+        if(window.QKUK_BOT_BUS)window.QKUK_BOT_BUS.focusCoin(q.sym,side,"radar");
+        var dEl=document.getElementById("bot-agent-3d");
+        if(dEl&&dEl.scrollIntoView)dEl.scrollIntoView({behavior:"smooth",block:"nearest"});
+      };
+      focus.appendChild(orb);
+      if(!automatic&&window.QKUK_BOT_BUS)window.QKUK_BOT_BUS.focusCoin(q.sym,side,"radar");
       if(num(q.sisa_until)>0)focus.appendChild(_rkCd(q.sisa_until));
       _rkTick();
     }
@@ -5144,6 +5159,25 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var hideButton=el("button","r5-link","Sembunyikan");
       hideButton.type="button";hideButton.title="Hanya di browser ini selama 6 jam";
       hideButton.onclick=function(){hide(q);};sub.appendChild(hideButton);
+      var orbQ=el("button","r5-link r13-focus-btn","Orbit Tata Surya ↗");
+      orbQ.type="button";
+      orbQ.onclick=function(){
+        if(window.QKUK_BOT_BUS)window.QKUK_BOT_BUS.focusCoin(q.sym,side,"queue");
+        var dEl=document.getElementById("bot-agent-3d");
+        if(dEl&&dEl.scrollIntoView)dEl.scrollIntoView({behavior:"smooth",block:"nearest"});
+      };
+      sub.appendChild(orbQ);
+      if(q.smc_stage!=null||q.mtf_ema50!=null){
+        var pips=el("div","r13-pips");
+        var stN=Number(q.smc_stage||0);
+        ["BOS","IND","LIQ","OB","SWP","CNF","OK"].forEach(function(lbl,pi){
+          pips.appendChild(el("span",stN>=pi+1?"on":"",lbl));
+        });
+        if(q.mtf_ema50!=null){
+          pips.appendChild(el("em","r13-ema-tag","EMA50 "+q.mtf_ema50+"/"+(q.mtf_ema50_avail||5)));
+        }
+        text.appendChild(pips);
+      }
       line.appendChild(sub);stream.appendChild(line);
     });
     host.appendChild(stream);
@@ -5721,18 +5755,38 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
 
       var foot = el("div", "pump2-foot");
       var tfTxt = r.red_4h != null ? ("4H " + (r.red_4h ? "Merah" : "Hijau")) : ("1h " + (r.red_1h ? "Merah" : "Hijau"));
-      foot.appendChild(el("span", null, tfTxt + " · " + (r.below_ema9 ? "<EMA9" : "≥EMA9")));
+      foot.appendChild(el("span", null, tfTxt + " · " + (r.below_ema9 ? "<EMA9" : "≥EMA9")
+        + (r.ob_mtf != null ? (" · OB " + r.ob_mtf) : "")
+        + (r.ema50_mtf != null ? (" · E50 " + r.ema50_mtf + "/" + (r.ema50_avail || 5)) : "")));
       var ruleTxt = r.no_be
         ? ("SL " + Number(r.sl_pct || 6).toFixed(1) + "% · TP " + Number(r.tp_r || 2).toFixed(1) + "R · noBE"
            + (r.pump_mode ? (" [" + r.pump_mode + "]") : ""))
-        : ("SL " + Number(r.sl_pct || 4).toFixed(1) + "% · Fast-BEP +" + Number(r.fast_be_r || 0.5).toFixed(1) + "R");
+        : (r.trail_r11
+           ? ("SL " + Number(r.sl_pct || 6).toFixed(1) + "% · TP " + Number(r.tp_r || 2).toFixed(1) + "R · Trail R11"
+              + (r.pump_mode ? (" [" + r.pump_mode + "]") : ""))
+           : ("SL " + Number(r.sl_pct || 4).toFixed(1) + "% · Fast-BEP +" + Number(r.fast_be_r || 0.5).toFixed(1) + "R"));
       foot.appendChild(el("span", null, ruleTxt));
       card.appendChild(foot);
+      var pOrb = el("button", "r5-link r13-focus-btn", "Orbit Tata Surya ↗");
+      pOrb.type = "button";
+      pOrb.onclick = function () {
+        if (window.QKUK_BOT_BUS) {
+          window.QKUK_BOT_BUS.setMode("pump2", "pump_card");
+          window.QKUK_BOT_BUS.focusCoin(r.sym, "short", "pump_card");
+        }
+        var dEl = document.getElementById("bot-agent-3d");
+        if (dEl && dEl.scrollIntoView) dEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      };
+      card.appendChild(pOrb);
       grid.appendChild(card);
     });
     box.appendChild(grid);
     if (pw.updated_wib) {
-      box.appendChild(el("p", "cap", "Diperbarui 0-API dari hub 1h: " + pw.updated_wib + " · Vol 24j ≥ $10M · Max lev 10x · Cap rugi ≤$5."));
+      var mLev = pw.max_lev != null ? pw.max_lev : 25;
+      var mRisk = pw.max_risk_usdt != null ? pw.max_risk_usdt : 10;
+      var mExit = pw.trail_r11 ? "Exit Trail R11 (BE +0.8R / trail 1R)" : "noBE";
+      box.appendChild(el("p", "cap", "Diperbarui 0-API dari hub 1h: " + pw.updated_wib
+        + " · Vol 24j ≥ $10M · Max lev " + mLev + "x · Cap rugi ≤$" + mRisk + " · " + mExit + "."));
     }
     host.appendChild(box);
   }
@@ -8032,6 +8086,85 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     botRegime(B.pertahanan);
     botSkill(B.skill);
     botLaporanTahan(B.laporan_tahan);
+    function _r13SyncBridge(Bobj) {
+      var bridge = $("#bot-sync-bridge");
+      if (!bridge) return;
+      var um = (Bobj && Bobj.usdtd_macro) || {};
+      var pw = (Bobj && Bobj.pump_watch) || {};
+      var sw = (Bobj && Bobj.smc_sweep) || {};
+      var curMode = (window.QKUK_BOT_BUS && window.QKUK_BOT_BUS.mode) || "live";
+      bridge.setAttribute("data-bot-mode", curMode);
+      ["bot-radar", "bot-antrean", "bot-pump-antrean"].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (node) node.setAttribute("data-bot-mode", curMode);
+      });
+      bridge.innerHTML = "";
+      var top = el("div", "r13-bridge-top");
+      var flow = el("div", "r13-bridge-flow");
+      ["Tata Surya 14", "Radar", "Antrian", "Jalur 2 Pump"].forEach(function (nm, idx) {
+        flow.appendChild(el("span", "r13-node", nm));
+        if (idx < 3) {
+          var wire = el("span", "r13-wire");
+          wire.setAttribute("aria-hidden", "true");
+          wire.appendChild(el("i", "r13-packet"));
+          flow.appendChild(wire);
+        }
+      });
+      top.appendChild(flow);
+      var badges = el("div", "r13-bridge-badges");
+      var uBias = String(um.macro_bias || "NEUTRAL");
+      var uCls = uBias === "SHORT_MARKET" ? "neg" : uBias === "LONG_MARKET" ? "pos" : "warn";
+      badges.appendChild(el("span", "r13-badge " + uCls,
+        "USDT.D " + (um.usdt_dom != null ? Number(um.usdt_dom).toFixed(2) + "%" : "—") + " · " + uBias.replace("_MARKET", "")));
+      badges.appendChild(el("span", "r13-badge", "Pump2 " + ((pw.items || []).length)));
+      badges.appendChild(el("span", "r13-badge", "SMC-7 " + (sw.qualified_n || 0)));
+      top.appendChild(badges);
+      bridge.appendChild(top);
+      var modes = el("div", "r13-mode-strip");
+      modes.setAttribute("role", "group");
+      modes.setAttribute("aria-label", "Mode sinkron Tata Surya 14, Radar, dan Antrean");
+      [
+        ["live", "● LIVE"],
+        ["analisa", "⚡ Scan"],
+        ["eksekusi", "🚀 Eksekusi"],
+        ["tolak", "🛡️ Tolak"],
+        ["antre", "⏳ Antre"],
+        ["reclaim", "💧 SMC·OB"],
+        ["pump2", "🔥 Pump 2"],
+        ["hold", "🟢 Hold"]
+      ].forEach(function (pair) {
+        var btn = el("button", "r13-mode-btn m-" + pair[0] + (curMode === pair[0] ? " on" : ""), pair[1]);
+        btn.type = "button";
+        btn.setAttribute("data-r13-mode", pair[0]);
+        btn.setAttribute("aria-pressed", curMode === pair[0] ? "true" : "false");
+        btn.onclick = function () {
+          if (window.QKUK_BOT_BUS) window.QKUK_BOT_BUS.setMode(pair[0], "bridge");
+        };
+        modes.appendChild(btn);
+      });
+      bridge.appendChild(modes);
+    }
+    if (window.QKUK_BOT_BUS && !window.__r13BusWired) {
+      window.__r13BusWired = true;
+      window.QKUK_BOT_BUS.subscribe(function (ev) {
+        if (ev.type === "mode") {
+          var m = ev.mode || "live";
+          ["bot-sync-bridge", "bot-radar", "bot-antrean", "bot-pump-antrean"].forEach(function (id) {
+            var node = document.getElementById(id);
+            if (node) node.setAttribute("data-bot-mode", m);
+          });
+          Array.prototype.forEach.call(document.querySelectorAll(".r13-mode-btn"), function (b) {
+            var on = b.getAttribute("data-r13-mode") === m;
+            b.classList.toggle("on", on);
+            b.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+          var lbl = {analisa:"SCAN",burst:"BURST",eksekusi:"EXEC",tolak:"VETO",antre:"ANTRE",pump2:"PUMP2",reclaim:"SMC·OB",hold:"HOLD"}[m];
+          var kEl = document.querySelector("#bot-radar .r5-kind");
+          if (kEl && lbl) kEl.textContent = lbl;
+        }
+      });
+    }
+    _r13SyncBridge(B);
     botRadar(B);
     botDampak(B);
     botPerbandingan(B);

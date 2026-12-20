@@ -4,13 +4,15 @@
   "use strict";
 
   var NS = "http://www.w3.org/2000/svg";
-  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "oiflush", "recovery", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo", "amd"];
+  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "oiflush", "recovery", "pump_a1", "smc_sweep", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo", "amd"];
   var ENGINE_META = {
     csrs:   { name: "MACRO CS-RS",     tf: "1h",  color: "#10B981", tvi: "60" },
     rcl4h:  { name: "RECLAIM 4H",      tf: "4h",  color: "#06B6D4", tvi: "240" },
     apex4h: { name: "APEX 4H",         tf: "4h",  color: "#38BDF8", tvi: "240" },
     ob:     { name: "BRICK",           tf: "1h",  color: "#E8965A", tvi: "60" },
     recovery:{name: "LONG RECOVERY",   tf: "5m",  color: "#2DD4BF", tvi: "5" },
+    pump_a1:{ name: "JALUR 2 PUMP",    tf: "4h",  color: "#FB923C", tvi: "240" },
+    smc_sweep:{name:"SMC SWEEP+OB",    tf: "5m",  color: "#38BDF8", tvi: "5" },
     oiflush:{ name: "OI FLUSH",        tf: "1h",  color: "#0EA5E9", tvi: "60" },
     ob2h:   { name: "SCALP 2H",        tf: "2h",  color: "#F5C542", tvi: "120" },
     ob4h:   { name: "BASTION 4H",      tf: "4h",  color: "#E8B04B", tvi: "240" },
@@ -1216,6 +1218,37 @@
     flowRows.appendChild(el("div", "bta-tel-note", (flow.reason || "Data belum tersedia.") + " " + (flow.action || "Tanpa suara eksekusi.")));
     flowCard.appendChild(flowRows);
     sideStack.appendChild(flowCard);
+
+    var smcM = flow.smc_mtf || r.smc_mtf;
+    if (smcM && smcM.stages) {
+      var smcCard = el("div", "bta-tel-card");
+      smcCard.appendChild(el("div", "bta-tel-h", "R13 · Checklist 7-Tahap SMC & MTF OB/EMA50"));
+      var smcRows = el("div", "bta-tel-rows");
+      var vCls = smcM.verdict === "Kandidat LONG" ? "pos" : smcM.verdict === "Kandidat SHORT" ? "neg" : "warn";
+      addKvRow(smcRows, "Kesimpulan 7-Tahap", smcM.verdict || "tidak valid", vCls);
+      addKvRow(smcRows, "Sideways Sweep", (smcM.sideways ? "Ya" : "Tidak") + (smcM.chop != null ? " (CHOP " + Number(smcM.chop).toFixed(1) + ")" : "") + " · " + (smcM.sideways_verdict || "tidak valid"));
+      [
+        ["1. BOS / MSS", smcM.stages.bos_mss],
+        ["2. Retest Inducement", smcM.stages.retest_inducement],
+        ["3. Liquidity (BSL/SSL)", smcM.stages.liquidity_pool],
+        ["4. Order Block MTF", smcM.stages.order_block],
+        ["5. Sweep & Reclaim/Reject", smcM.stages.sweep_reclaim_or_reject],
+        ["6. Konfirmasi Struktur", smcM.stages.structure_confirm]
+      ].forEach(function (st) {
+        addKvRow(smcRows, st[0], st[1] ? "✓ LOLOS" : "— BELUM", st[1] ? "pos" : "");
+      });
+      if (smcM.mtf_ema50) {
+        addKvRow(smcRows, "EMA 50 MTF (5m–4h)", "Bull " + (smcM.mtf_ema50.bull_n || 0) + " · Bear " + (smcM.mtf_ema50.bear_n || 0) + " / " + (smcM.mtf_ema50.avail_n || 0));
+      }
+      if (smcM.mtf_ob) {
+        addKvRow(smcRows, "OB MTF (5m–4h)", "Bull " + (smcM.mtf_ob.bull_n || 0) + " · Bear " + (smcM.mtf_ob.bear_n || 0));
+      }
+      if (smcM.usdtd_bias) {
+        addKvRow(smcRows, "USDT.D Macro", smcM.usdtd_bias + (smcM.usdtd_aligned === true ? " ✓" : smcM.usdtd_aligned === false ? " ✕" : ""), smcM.usdtd_aligned === true ? "pos" : smcM.usdtd_aligned === false ? "neg" : "");
+      }
+      smcCard.appendChild(smcRows);
+      sideStack.appendChild(smcCard);
+    }
 
     // 2. Signal Composition & Optimal Hours
     var compCard = el("div", "bta-tel-card");
@@ -2715,6 +2748,7 @@
     if (!doc.asof) prefs.tab = "activity";
     if (doc.asof && !ba.r6_study && prefs.tab==="reversal") prefs.tab="direction";
     if (!ba.r7_study && prefs.tab==="longs") prefs.tab=doc.asof?"direction":"activity";
+    if (!ba.r13_study && prefs.tab==="r13") prefs.tab=doc.asof?"direction":"activity";
     var nav = el("div", "r5-nav"), pane = el("div", "r5-pane");
     sec.appendChild(nav);
     sec.appendChild(pane);
@@ -3143,20 +3177,52 @@
       }).sort(function(x, y){return y[3] - x[3];});
       dataTable(pane, "Frekuensi alasan keputusan", ["Alasan", "Tolak", "Antre", "Kejadian"], rows);
     }
+    function r13Tab() {
+      var st13 = ba.r13_study || {}, um = ba.usdtd_macro || {};
+      sub("USDT.D Inverse Macro & Rezim R13");
+      note("Window uji: " + (st13.window || "—") + " · Biaya " + (st13.cost_pct || 0.2) + "% / Stres " + (st13.stress_pct || 0.3) + "% · " +
+        "Live USDT.D: " + (um.usdt_dom != null ? Number(um.usdt_dom).toFixed(2) + "%" : "—") + " · Bias: " + (um.macro_bias || "NEUTRAL") +
+        (um.proxy_note ? " (" + um.proxy_note + ")" : ""));
+      if (st13.promoted) {
+        dataTable(pane, "Promosi Live R13", ["Komponen", "Aturan Dipromosikan"],
+          Object.keys(st13.promoted).map(function (k) {
+            var v = st13.promoted[k];
+            return [k, Array.isArray(v) ? v.join(", ") : String(v)];
+          }));
+      }
+      sub("Jalur 2 Pump (`pump_a1`) — Backtest Mode A/B & Exit Trailing R11");
+      dataTable(pane, "Backtest Jalur 2 Pump R13", ["Varian", "N", "Hari", "WR%", "Net R", "Stress 0.30%", "Drop Best Day", "Max DD"],
+        (st13.pump_a1 || []).map(function (x) {
+          return [x.variant, x.n, x.days, pct(x.wr), r(x.net_r), r(x.stress_r), r(x.drop_day_r), x.max_dd_r != null ? x.max_dd_r + "R" : "—"];
+        }));
+      sub("Engine Baru `smc_sweep` (Top-100 Full 5m Scan)");
+      dataTable(pane, "Backtest smc_sweep R13", ["Sisi", "Varian", "N", "Trail4 WR%", "Trail4 Net R", "Trail4 Stress", "Fix12 (2R) Net R"],
+        (st13.smc_sweep || []).map(function (x) {
+          return [x.side.toUpperCase(), x.variant, x.n, pct(x.trail4_wr), r(x.trail4_net_r), r(x.trail4_stress_r), r(x.fix12_net_r)];
+        }));
+      sub("21 Engine — Sebelum vs Sesudah (`ema50_3_not_opp`)");
+      dataTable(pane, "Sebelum vs Sesudah 21 Engine R13", ["Engine", "Sisi", "N Lama", "WR Lama", "R Lama", "N Baru", "WR Baru", "R Baru", "Stress", "ΔNet R"],
+        (st13.engines || []).map(function (x) {
+          return [x.engine.toUpperCase(), x.side.toUpperCase(), x.before_n, pct(x.before_wr), r(x.before_net_r),
+            x.after_n, pct(x.after_wr), r(x.after_net_r), r(x.after_stress_r), r(x.delta_net_r)];
+        }));
+    }
     function render() {
       pane.textContent = "";
       fresh.textContent = prefs.tab === "activity" ? "Jurnal · " + when((ba.activity || {}).asof) + " WIB" :
+        prefs.tab === "r13" ? "R13 · " + ((ba.r13_study || {}).asof || "—") :
         when(doc.asof) + " WIB · " + doc.total + " masukan";
       Array.prototype.forEach.call(nav.children, function(b) {
         b.setAttribute("aria-pressed", String(b.dataset.view === prefs.tab));
       });
-      ({direction: direction, longs: longs, reversal: turns, activity: activity, missed: opportunities, execution: execution, calibration: calibration})[prefs.tab]();
+      ({direction: direction, longs: longs, reversal: turns, activity: activity, missed: opportunities, execution: execution, calibration: calibration, r13: r13Tab})[prefs.tab]();
     }
     [["direction", "Perbandingan"], ["longs", "Long & Short"], ["reversal", "Reversal & rezim"], ["activity", "N Trades live"], ["missed", "Peluang terlewat · " + (missed.count || 0)],
-      ["execution", "Audit fill & SL"], ["calibration", "Kalibrasi Time Machine"]].forEach(function(item) {
-      if (!doc.asof && item[0] !== "activity") return;
+      ["execution", "Audit fill & SL"], ["calibration", "Kalibrasi Time Machine"], ["r13", "R13 · SMC & Pump"]].forEach(function(item) {
+      if (!doc.asof && item[0] !== "activity" && item[0] !== "r13") return;
       if (item[0]==="longs" && !ba.r7_study) return;
       if (item[0]==="reversal" && !ba.r6_study) return;
+      if (item[0]==="r13" && !ba.r13_study) return;
       var b = el("button", null, item[1]);
       b.type = "button";
       b.dataset.view = item[0];
@@ -3164,6 +3230,125 @@
       nav.appendChild(b);
     });
     render();
+  }
+
+  function renderTuningLab(host, ba) {
+    var st13 = ba.r13_study || {};
+    var arms = st13.aggregate_arms || [];
+    var pumps = st13.pump_a1 || [];
+    var smcs = st13.smc_sweep || [];
+    if (!arms.length && !pumps.length) return;
+    var sec = el("section", "bta-sec r13-tuner");
+    sec.id = "bta-sec-tuner";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "Lab Komposisi & Preset Tuning (R13)"));
+    hd.appendChild(el("span", "hint", "Simulasi langsung dari bukti kausal R13 + salin blok .env aman"));
+    sec.appendChild(hd);
+
+    var opts = { ema50: true, usdtd: true, obMtf: false, pumpOn: true, pumpTrail: true, smcLong: true, amdLong: true };
+    var grid = el("div", "r13-tuner-grid");
+    var toggles = el("div", "r13-tuner-toggles");
+    var outBox = el("div", "r13-tuner-out");
+    var envPre = el("pre", "r13-env-pre");
+    var copyBtn = el("button", "bta-btn", "Salin Konfigurasi .env");
+    copyBtn.type = "button";
+
+    function pickArm(side, name) {
+      return arms.filter(function (a) { return a.kind === "alert" && a.side === side && a.arm === name; })[0] || { n: 0, wr: 0, net_r: 0, stress_r: 0 };
+    }
+    function pickPump(name) {
+      return pumps.filter(function (p) { return p.variant === name; })[0] || { n: 0, wr: 0, net_r: 0, stress_r: 0 };
+    }
+    function pickSmc(side, name) {
+      return smcs.filter(function (s) { return s.side === side && s.variant === name; })[0] || { n: 0, trail4_wr: 0, trail4_net_r: 0, trail4_stress_r: 0 };
+    }
+    function updateLab() {
+      var armKey = "before";
+      if (opts.ema50 && opts.usdtd && opts.obMtf) armKey = "after_harness_comp";
+      else if (opts.ema50 && opts.usdtd) armKey = "after_ema50_3_not_opp";
+      else if (opts.ema50) armKey = "after_ema50_mtf3";
+      else if (opts.usdtd) armKey = "after_usdtd_not_opp";
+      else if (opts.obMtf) armKey = "after_ob_mtf2";
+
+      var lA = pickArm("long", armKey);
+      var sA = pickArm("short", armKey);
+      var pA = opts.pumpOn ? pickPump(opts.pumpTrail ? "mode_ab_trail_r11" : "mode_ab_raw_nobe") : { n: 0, wr: 0, net_r: 0, stress_r: 0 };
+      var smA = opts.smcLong ? pickSmc("long", opts.usdtd ? "smc7_not_opp" : "smc7_strict_any") : { n: 0, trail4_wr: 0, trail4_net_r: 0, trail4_stress_r: 0 };
+
+      var totN = (lA.n || 0) + (sA.n || 0) + (pA.n || 0) + (smA.n || 0);
+      var totR = (num(lA.net_r) || 0) + (num(sA.net_r) || 0) + (num(pA.net_r) || 0) + (num(smA.net_r) || 0);
+      var totSt = (num(lA.stress_r) || 0) + (num(sA.stress_r) || 0) + (num(pA.stress_r) || 0) + (num(smA.trail4_stress_r) || 0);
+      var wWins = ((num(lA.wr) || 0) * (lA.n || 0) + (num(sA.wr) || 0) * (sA.n || 0) + (num(pA.wr) || 0) * (pA.n || 0) + (num(smA.trail4_wr) || 0) * (smA.n || 0));
+      var avgWr = totN ? wWins / totN : 0;
+
+      outBox.textContent = "";
+      [
+        ["Profil Gate", armKey.replace("after_", "").toUpperCase()],
+        ["Total N (Proksi)", String(totN)],
+        ["Rata-rata WR%", fmtFixed(avgWr, 1, "%")],
+        ["Net R (0.20%)", sgn(totR, 2) + "R"],
+        ["Stress R (0.30%)", sgn(totSt, 2) + "R"],
+        ["Jalur 2 Pump", opts.pumpOn ? (sgn(pA.net_r, 2) + "R · WR " + fmtFixed(pA.wr, 1, "%")) : "OFF"],
+        ["SMC-7 LONG", opts.smcLong ? (sgn(smA.trail4_net_r, 2) + "R · WR " + fmtFixed(smA.trail4_wr, 1, "%")) : "SHADOW"]
+      ].forEach(function (kv) {
+        var box = el("div", "r13-tuner-kpi");
+        box.appendChild(el("span", null, kv[0]));
+        box.appendChild(el("b", null, kv[1]));
+        outBox.appendChild(box);
+      });
+
+      var izin = ["ob", "oiflush"];
+      if (opts.amdLong) izin.push("amd");
+      if (opts.smcLong) izin.push("smc_sweep");
+      envPre.textContent = [
+        "QKUK_AT_PUMP_WATCH_A1_ON=" + (opts.pumpOn ? "1" : "0"),
+        "QKUK_AT_PUMP_TRAIL_R11=" + (opts.pumpTrail ? "1" : "0"),
+        "QKUK_AT_SMC_SWEEP_LIVE=" + (opts.smcLong ? "1" : "0"),
+        "QKUK_AT_SMC_SWEEP_LIVE_MODE=smc7_long_not_opp",
+        "QKUK_AT_USDTD_MACRO=" + (opts.usdtd ? "1" : "0"),
+        "QKUK_AT_R13_EMA50_USDTD_GATE=" + ((opts.ema50 || opts.usdtd) ? "1" : "0"),
+        "QKUK_AT_LONG_KANAL_IZIN=" + izin.join(",")
+      ].join("\n");
+    }
+
+    [
+      ["ema50", "Gate EMA 50 MTF ≥ 3/5 searah"],
+      ["usdtd", "Filter USDT.D Inverse Macro (tidak berlawanan)"],
+      ["obMtf", "Wajibkan konfluensi OB MTF (harness comp)"],
+      ["pumpOn", "Aktifkan Jalur 2 Pump (`pump_a1` A+B)"],
+      ["pumpTrail", "Gunakan Exit Trailing R11 pada Jalur 2 Pump"],
+      ["smcLong", "Aktifkan `smc_sweep` LIVE (smc7_long_not_opp)"],
+      ["amdLong", "Izinkan AMD di `LONG_KANAL_IZIN`"]
+    ].forEach(function (item) {
+      var lbl = el("label", "r13-chk");
+      var inp = document.createElement("input");
+      inp.type = "checkbox";
+      inp.checked = opts[item[0]];
+      inp.onchange = function () { opts[item[0]] = inp.checked; updateLab(); };
+      lbl.appendChild(inp);
+      lbl.appendChild(el("span", null, item[1]));
+      toggles.appendChild(lbl);
+    });
+
+    copyBtn.onclick = function () {
+      var txt = envPre.textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () {
+          copyBtn.textContent = "Tersalin ✓";
+          setTimeout(function () { copyBtn.textContent = "Salin Konfigurasi .env"; }, 1800);
+        }).catch(function () {});
+      }
+    };
+
+    var right = el("div", "r13-tuner-right");
+    right.appendChild(outBox);
+    right.appendChild(envPre);
+    right.appendChild(copyBtn);
+    grid.appendChild(toggles);
+    grid.appendChild(right);
+    sec.appendChild(grid);
+    host.appendChild(sec);
+    updateLab();
   }
 
   /* ── Top-level Mount ── */
@@ -3247,6 +3432,7 @@
     shell.appendChild(kpiBar);
 
     renderForward(shell, ba);
+    renderTuningLab(shell, ba);
     var sigCtrl = renderSignalsSection(shell, D, ba);
     deferredPickKanal = function (kanal) {
       if (sigCtrl && sigCtrl.filterByKanal) sigCtrl.filterByKanal(kanal);

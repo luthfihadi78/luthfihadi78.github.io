@@ -51,6 +51,7 @@
     { id: "eksekusi", cls: "m-eksekusi", lbl: "🚀 Eksekusi",  hint: "Pratinjau animasi saat order dieksekusi (emerald warp conduit → BROKER)" },
     { id: "tolak",    cls: "m-tolak",    lbl: "🛡️ Tolak",     hint: "Pratinjau animasi saat sinyal ditolak/veto (perisai heksagonal merah + defleksi paket)" },
     { id: "antre",    cls: "m-antre",    lbl: "⏳ Antre 15m", hint: "Pratinjau animasi saat menunggu pullback Fib 0.5 15m (orbit parkir PD ZONE)" },
+    { id: "reclaim",  cls: "m-reclaim",  lbl: "💧 SMC·OB",    hint: "Pratinjau Agent 14 MTF OB, 7-Tahap SMC Liquidity Sweep & USDT.D Inverse Macro" },
     { id: "pump2",    cls: "m-pump2",    lbl: "🔥 Jalur 2 Pump", hint: "Pantau koin pasca-pump keras durasi panjang di orbit luar menunggu market melemah" },
     { id: "hold",     cls: "m-hold",     lbl: "🟢 Hold",      hint: "Pratinjau animasi saat posisi LIVE dikawal POSISI AI + Exit Lock" }
   ];
@@ -845,6 +846,17 @@
         rejectors: {}
       };
     }
+    if (m === "reclaim") {
+      var um = st.usdtdMacro || {};
+      var uBias = String(um.macro_bias || "NEUTRAL");
+      var rDir = uBias === "SHORT_MARKET" ? "short" : "long";
+      return {
+        phase: "reclaim", sym: chosenSym, syms: [chosenSym], workers: 1, cluster: false, dir: rDir, live: false,
+        reason: "R13 SMC·OB · 7-Tahap BOS/MSS → Inducement → BSL/SSL → OB MTF → Sweep & Reclaim → Konfirmasi · USDT.D " + uBias + (um.usdt_dom ? (" (" + Number(um.usdt_dom).toFixed(2) + "%)") : ""),
+        approvers: { orderflow: 1, structure: 1, pd_zone: 1, btc_agent: 1, trader: 1 },
+        rejectors: {}
+      };
+    }
     if (m === "pump2") {
       var pwItems = ((st.pumpWatch && st.pumpWatch.items) || []);
       var pSyms = pwItems.length
@@ -1267,7 +1279,7 @@
     }
   }
 
-  function setPreviewMode(m) {
+  function setPreviewMode(m, fromBus) {
     S.previewMode = m || "live";
     if (S.modeBar) {
       Array.prototype.forEach.call(S.modeBar.querySelectorAll(".a3d-mode"), function (b) {
@@ -1285,6 +1297,9 @@
     } else {
       S.execSeq = null;
       S.pendingExec = null;
+    }
+    if (!fromBus && window.QKUK_BOT_BUS && window.QKUK_BOT_BUS.mode !== S.previewMode) {
+      window.QKUK_BOT_BUS.setMode(S.previewMode, "agent3d");
     }
     refreshFooter();
     if (S.paused) renderFrame(0.016);
@@ -3017,6 +3032,39 @@
     /* 6c. Jalur 2 Outer Volcanic-Amber Orbit ("Sabuk Pantau Pasca-Pump A1") */
     drawPump2OuterRing(ctx, coords, cx, cy, maxRx, maxRy, w, h, t, st, dec, mobile);
 
+    /* 6d. R13 SMC·OB Liquidity Arc & USDT.D Macro Pill */
+    if (dec && (dec.phase === "reclaim" || (st.usdtdMacro && st.usdtdMacro.macro_bias && st.usdtdMacro.macro_bias !== "NEUTRAL"))) {
+      var uInfo = st.usdtdMacro || {};
+      var uBias = String(uInfo.macro_bias || "NEUTRAL");
+      var uColor = uBias === "SHORT_MARKET" ? "#F07D72" : uBias === "LONG_MARKET" ? "#2DD4A7" : "#67E8F9";
+      if (dec.phase === "reclaim") {
+        var arcNodes = ["orderflow", "structure", "pd_zone", "btc_agent", "trader"];
+        ctx.save();
+        for (var ai = 0; ai < arcNodes.length - 1; ai++) {
+          var pA = coords[arcNodes[ai]];
+          var pB = coords[arcNodes[ai + 1]];
+          if (!pA || !pB) continue;
+          ctx.beginPath();
+          ctx.moveTo(pA.x, pA.y);
+          ctx.quadraticCurveTo(cx, cy - 30 * Math.sin(t * 1.4 + ai), pB.x, pB.y);
+          ctx.strokeStyle = uColor;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 2.0;
+          ctx.setLineDash([5, 5]);
+          ctx.lineDashOffset = -t * 28;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (!mobile && uInfo.usdt_dom != null) {
+        drawPill(ctx, w - 18, h - 72,
+          "💧 USDT.D " + Number(uInfo.usdt_dom).toFixed(2) + "% · " + uBias.replace("_MARKET", ""), {
+          align: "right", h: 20, padX: 9, font: "700 9.5px " + FONT_MONO,
+          dot: uColor, bg: "rgba(9,16,18,0.92)", border: uColor, color: uColor
+        });
+      }
+    }
+
     /* 7. Sweeping long-period Halley telemetry comet */
     drawHalleyComet(ctx, cx, cy, maxRx, maxRy, t);
 
@@ -3986,10 +4034,52 @@
     return true;
   }
 
+  window.QKUK_BOT_BUS = window.QKUK_BOT_BUS || (function () {
+    var listeners = [];
+    var bus = {
+      mode: "live",
+      focusSym: null,
+      focusDir: null,
+      setMode: function (m, source) {
+        bus.mode = m || "live";
+        listeners.forEach(function (fn) {
+          try { fn({ type: "mode", mode: bus.mode, source: source || "ui" }); } catch (e) {}
+        });
+      },
+      focusCoin: function (sym, dir, source) {
+        var clean = String(sym || "").toUpperCase().replace("USDT", "");
+        bus.focusSym = clean || null;
+        bus.focusDir = dir || null;
+        listeners.forEach(function (fn) {
+          try { fn({ type: "focus", sym: bus.focusSym, dir: bus.focusDir, source: source || "ui" }); } catch (e) {}
+        });
+      },
+      subscribe: function (fn) {
+        if (typeof fn === "function") listeners.push(fn);
+      }
+    };
+    return bus;
+  })();
+
+  window.QKUK_BOT_BUS.subscribe(function (ev) {
+    if (ev.source === "agent3d") return;
+    if (ev.type === "mode") {
+      setPreviewMode(ev.mode, true);
+    } else if (ev.type === "focus" && ev.sym) {
+      S.previewCoin = ev.sym;
+      if (S.previewMode === "eksekusi") {
+        triggerExecSequence(ev.sym, ev.dir || "short");
+      }
+      refreshFooter();
+      if (S.paused) renderFrame(0.016);
+    }
+  });
+
   window.QKUK3D = {
     update: function (B) {
       if (!ensureInit()) return;
       parseLiveState(B);
+      S.state.usdtdMacro = (B && B.usdtd_macro) || {};
       refreshSubBar();
       refreshFooter();
       resize();
