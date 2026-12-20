@@ -14,7 +14,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* 22 Nov — BASTION 4H (ob4h) & engine OB 1 HARI (ob1d) masuk ORDER supaya
      ikut tampil di bubbles, watchlist, tab sinyal, dan strip performa. OB 1
      jam TIDAK ditambah: 🧱 BRICK ("ob") memang sudah engine OB bar 1 jam. */
-  var DATA = null, ORDER = ["csrs", "rcl4h", "apex4h", "ob", "tile", "2h", "ob2h", "ob4h", "ob1d", "wlign", "smc4h", "combo", "amd", "oiflush", "recovery"], LEFT = 60;
+  var DATA = null, ORDER = ["csrs", "rcl4h", "apex4h", "ob", "tile", "2h", "ob2h", "ob4h", "ob1d", "wlign", "smc4h", "combo", "amd", "oiflush", "recovery", "pump_a1", "smc_sweep"], LEFT = 60;
   /* ⚠️ GitHub Pages menyajikan index.html dgn cache-control 600 dtk, dan tab
      yang dibiarkan terbuka TIDAK PERNAH mengambil ulang HTML-nya sama sekali —
      ia hanya menarik data.json. Akibatnya pembaruan tampilan tak terlihat
@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r12-20261219a";
+  var BUILD = "qkuk-r14-20261220a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -34,8 +34,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      fallback "240", interval salah. */
   /* 1 Nov — kanal "4h" (SWING) dimatikan permanen; warna kuning emasnya
      diwariskan ke ⭐ SCALP 2H (ob2h). */
-  var COLOR = { "csrs": "#10B981", "rcl4h": "#06B6D4", "apex4h": "#38BDF8", "30m": "#C792EA", "2h": "#FF6B6B", "ob": "#E8965A", "ob4h": "#E8B04B", "ob1d": "#9C7BFF", "ob2h": "#F5C542", "tile": "#8BC34A", "wlign": "#A78BFA", "smc4h": "#F472B6", "combo": "#34D399", "amd": "#F97316", "oiflush": "#22D3EE", "recovery": "#2DD4BF" };
-  var TVI = { "csrs": "60", "rcl4h": "240", "apex4h": "240", "30m": "30", "15m": "15", "1d": "1440", "2h": "120", "ob": "60", "ob4h": "240", "ob1d": "1440", "ob2h": "120", "tile": "30", "wlign": "30", "smc4h": "240", "combo": "60", "amd": "60", "oiflush": "60", "recovery": "5" };
+  var COLOR = { "csrs": "#10B981", "rcl4h": "#06B6D4", "apex4h": "#38BDF8", "30m": "#C792EA", "2h": "#FF6B6B", "ob": "#E8965A", "ob4h": "#E8B04B", "ob1d": "#9C7BFF", "ob2h": "#F5C542", "tile": "#8BC34A", "wlign": "#A78BFA", "smc4h": "#F472B6", "combo": "#34D399", "amd": "#F97316", "oiflush": "#22D3EE", "recovery": "#2DD4BF", "pump_a1": "#FB923C", "smc_sweep": "#38BDF8" };
+  var TVI = { "csrs": "60", "rcl4h": "240", "apex4h": "240", "30m": "30", "15m": "15", "1d": "1440", "2h": "120", "ob": "60", "ob4h": "240", "ob1d": "1440", "ob2h": "120", "tile": "30", "wlign": "30", "smc4h": "240", "combo": "60", "amd": "60", "oiflush": "60", "recovery": "5", "pump_a1": "240", "smc_sweep": "5" };
 
   function $(s) { return document.querySelector(s); }
   function el(t, c, x) { var n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; }
@@ -1911,7 +1911,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   var TAB_NAME = { "csrs": "MACRO CS-RS", "rcl4h": "RECLAIM 4H", "apex4h": "APEX 4H", "30m": "REA", "2h": "HARVEST",
                    "ob": "BRICK", "ob4h": "BASTION 4H", "ob1d": "OB 1D", "ob2h": "SCALP 2H", "1h": "SNIPER", "15m": "DART",
                    "tile": "TILE 30M", "4h": "SWING 4H",
-                   "wlign": "WATCHER IGN", "smc4h": "SMC 4H", "combo": "KOMBO SHADOW", "amd": "AMD", "oiflush": "OI FLUSH", "recovery": "LONG RECOVERY" };
+                   "wlign": "WATCHER IGN", "smc4h": "SMC 4H", "combo": "KOMBO SHADOW", "amd": "AMD", "oiflush": "OI FLUSH", "recovery": "LONG RECOVERY", "pump_a1": "JALUR 2 PUMP", "smc_sweep": "SMC SWEEP+OB" };
   /* 25 Nov (permintaan user) — kandidat dari baris WATCHLIST memakai kode
      kanal berawalan "wl" (wl2h = watchlist HARVEST 2h, wlob4h = watchlist
      BASTION 4H). Sebelum ini kode itu muncul mentah di tabel antrean dan
@@ -2403,7 +2403,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       [["csrs", "🚀 MACRO CS-RS"], ["rcl4h", "🧲 RECLAIM 4H"], ["apex4h", "⚡ APEX 4H"],
        ["ob", "🧱 BRICK 1H"], ["ob2h", "⭐ SCALP 2H"],
        ["ob4h", "🏰 BASTION 4H"], ["ob1d", "🏛️ OB 1D"], ["tile", "🧱 TILE 30M"],
-       ["wlign", "👁 WATCHER IGN"], ["smc4h", "🔍 SMC 4H"], ["combo", "🧪 KOMBO SHADOW"], ["amd", "🧬 AMD"], ["oiflush", "💧 OI FLUSH"], ["recovery", "Long Recovery"]].forEach(function (pas) {
+       ["wlign", "👁 WATCHER IGN"], ["smc4h", "🔍 SMC 4H"], ["combo", "🧪 KOMBO SHADOW"], ["amd", "🧬 AMD"], ["oiflush", "💧 OI FLUSH"], ["recovery", "Long Recovery"], ["pump_a1", "🔥 JALUR 2 PUMP"], ["smc_sweep", "⚡ SMC SWEEP+OB"]].forEach(function (pas) {
         var t = pas[0], P = perf(t), L = (DATA.live || {})[t] || {};
         var buka = 0;
         (L.sinyal || []).forEach(function (r) { if (String(r.st || "") === "fired") buka++; });
@@ -4839,13 +4839,18 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     }
     draw("path",{d:ticks,stroke:"#39655e",fill:"none"});
     draw("path",{d:majors,stroke:"#4a8379","stroke-opacity":.5,fill:"none"});
-    if(active) {
-      var sweep=draw("g",{"class":"r5-sweep","aria-hidden":"true"});
-      for(var j=0;j<16;j++) {
-        draw("path",{d:"M208 170L208 44A126 126 0 0 0 201.4 44.17Z",transform:"rotate("+(-j*3)+" 208 170)",fill:"var(--r13-accent, #64f4cd)","fill-opacity":(16-j)*.009},sweep);
-      }
-      draw("path",{d:"M208 170V44",stroke:"var(--r13-accent, #77ffe0)","stroke-opacity":.65},sweep);
+    // R14: sweep is ALWAYS alive (calm emerald in SIAGA, fast cyan twin-sweep in SCAN/ANALISA).
+    var sweep=draw("g",{"class":"r5-sweep"+(active?" is-active":""),"aria-hidden":"true"});
+    for(var j=0;j<16;j++) {
+      draw("path",{d:"M208 170L208 44A126 126 0 0 0 201.4 44.17Z",transform:"rotate("+(-j*3)+" 208 170)",fill:"var(--r13-accent, #64f4cd)","fill-opacity":(active?(16-j)*.011:(16-j)*.006)},sweep);
     }
+    draw("path",{d:"M208 170V44",stroke:"var(--r13-accent, #77ffe0)","stroke-opacity":active?.78:.48,"stroke-width":active?1.5:1.1},sweep);
+    // R14 targeting beam + moving Agent Scanner Probe/Drone
+    var beam=draw("line",{x1:cx,y1:cy,x2:cx,y2:cy,"class":"r14-scan-beam","aria-hidden":"true"});
+    var probe=draw("g",{"class":"r14-agent-probe","aria-hidden":"true",transform:"translate("+cx+" "+cy+")"});
+    draw("circle",{cx:0,cy:0,r:13,fill:"none",stroke:"var(--r13-accent, #67e8f9)","stroke-width":1.4,"stroke-dasharray":"4 3"},probe);
+    draw("circle",{cx:0,cy:0,r:3,fill:"var(--r13-accent, #67e8f9)"},probe);
+    var coords=[];
     var sonar=draw("g",{"class":"r13-sonar","aria-hidden":"true"});
     draw("circle",{cx:cx,cy:cy,r:42,"class":"r13-sonar-ring"});
     draw("circle",{cx:cx,cy:cy,r:42,"class":"r13-sonar-ring d2"});
@@ -4860,6 +4865,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var ratio=score==null?0:Math.max(0,Math.min(100,score))/100;
       var radius=score==null?126:122-67*ratio;
       var x=cx+radius*c,y=cy+radius*s,tx=cx+145*c,ty=cy+148*s;
+      coords.push([x,y,r.sym]);
       var g=draw("g",{"class":"r5-target "+_r5Side(r),tabindex:0,role:"button","data-pick":i,"aria-label":r.sym+" · "+_r5Score(r)});
       draw("title",{},g,r.sym+" · "+_r5Side(r)+" · skor "+_r5Score(r));
       draw("path",{d:"M"+x+" "+y+"L"+(cx+137*c)+" "+(cy+137*s),stroke:"currentColor","stroke-width":1,"stroke-opacity":.43},g);
@@ -4872,6 +4878,18 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       g.addEventListener("click",function(){onSelect(i);});
       g.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect(i);}});
     });
+    svg._r14SetProbe=function(idx){
+      if(!coords.length)return;
+      var pt=coords[idx%coords.length];
+      beam.setAttribute("x2",pt[0].toFixed(1));
+      beam.setAttribute("y2",pt[1].toFixed(1));
+      probe.setAttribute("transform","translate("+pt[0].toFixed(1)+" "+pt[1].toFixed(1)+")");
+      Array.prototype.forEach.call(svg.querySelectorAll(".r5-target"),function(n){
+        n.classList.toggle("is-scanning",Number(n.getAttribute("data-pick"))===idx);
+      });
+      return pt[2];
+    };
+    if(coords.length)svg._r14SetProbe(0);
     return svg;
   }
 
@@ -4979,10 +4997,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (listed.length>8)extra=listed.slice(8).concat(extra.filter(function(q){return !listed.some(function(x){return x.sym===q.sym;});}));
     var index=visible.findIndex(function(q){return q.sym===_rkManualSym;});
     if(index<0){index=0;_rkManualSym=null;}
+    if (window.__r14ProbeTimer) { clearInterval(window.__r14ProbeTimer); window.__r14ProbeTimer = null; }
     var previous=host.querySelector(".r5-extras[open]");
     _rkTutupPop();
     host.textContent="";
     host.className="r5-radar";
+    var curModeR=(window.QKUK_BOT_BUS&&window.QKUK_BOT_BUS.mode)||"live";
+    host.setAttribute("data-bot-mode", curModeR);
     var head=el("div","r5-heading");
     var title=el("div");
     title.appendChild(el("span","r5-kicker","RADAR AGENT"));
@@ -4995,6 +5016,31 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if(epoch)detail.appendChild(el("time",null,new Date(epoch*1000).toLocaleTimeString("id-ID",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit"})+" WIB"));
     head.appendChild(detail);host.appendChild(head);
     _marketRibbon(host,B);
+    // R14: animated Agent Pipeline Stage Progression Bar synced with QKUK_BOT_BUS & Tata Surya 14.
+    var stageBar=el("div","r14-stage-bar");
+    var stageTrack=el("div","r14-stage-track");
+    var stageIdxMap={live:0,analisa:1,burst:1,reclaim:1,pump2:1,antre:2,hold:2,eksekusi:3,tolak:3};
+    var sIdx=stageIdxMap[curModeR]!=null?stageIdxMap[curModeR]:0;
+    stageBar.setAttribute("data-stage",String(sIdx));
+    var runner=el("span","r14-agent-runner");
+    runner.setAttribute("aria-hidden","true");
+    stageTrack.appendChild(runner);
+    ["1. SCAN","2. ANALISA MTF","3. HARNESS AI",curModeR==="tolak"?"4. TOLAK":"4. EKSEKUSI"].forEach(function(lbl,si){
+      var stBtn=el("span","r14-stage"+(si===sIdx?" on":si<sIdx?" pass":""),lbl);
+      stBtn.setAttribute("data-stage-i",String(si));
+      stageTrack.appendChild(stBtn);
+    });
+    stageBar.appendChild(stageTrack);
+    var quickPills=el("div","r14-quick-modes");
+    [["live","LIVE"],["analisa","SCAN"],["eksekusi","EKSEKUSI"],["tolak","TOLAK"],["reclaim","SMC·OB"],["pump2","PUMP2"]].forEach(function(p){
+      var qb=el("button","r14-qbtn m-"+p[0]+(curModeR===p[0]?" on":""),p[1]);
+      qb.type="button";
+      qb.setAttribute("data-r14-mode",p[0]);
+      qb.onclick=function(){if(window.QKUK_BOT_BUS)window.QKUK_BOT_BUS.setMode(p[0],"radar");};
+      quickPills.appendChild(qb);
+    });
+    stageBar.appendChild(quickPills);
+    host.appendChild(stageBar);
     var body=el("div","r5-body"), tracks=el("div","r5-tracks"), focus=el("section","r5-focus");
     focus.setAttribute("aria-live","polite");
     var action = active ? (F.catatan||("Tahap "+(RK_TAHAP[stage]||"analisis"))) : pending.length ? "Menunggu konfirmasi dari "+pending.length+" setup" : "Belum ada pantauan aktif";
@@ -5044,7 +5090,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       _rkTick();
     }
     var plot=el("div","r5-plot");
-    plot.appendChild(_r5Dial(visible,choose,active,!pending.length));
+    var dialSvg=_r5Dial(visible,choose,active,!pending.length);
+    plot.appendChild(dialSvg);
     plot.appendChild(el("p","r5-legend","Makin dekat pusat, makin tinggi skor. Lingkaran kosong berarti skor belum tersedia."));
     body.appendChild(plot);body.appendChild(focus);
     var banner=el("div","r5-batch");
@@ -5063,7 +5110,30 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       tracks.appendChild(b);
     });
     body.appendChild(tracks);
-    if (visible.length){host.appendChild(body);choose(index,true);}
+    if (visible.length){
+      host.appendChild(body);
+      choose(index,true);
+      var probeIdx=index;
+      function syncScanHighlight(i){
+        var sym=dialSvg._r14SetProbe?dialSvg._r14SetProbe(i):null;
+        Array.prototype.forEach.call(tracks.querySelectorAll(".r5-track"),function(btn){
+          btn.classList.toggle("is-scanning",Number(btn.dataset.pick)===i);
+        });
+        Array.prototype.forEach.call(document.querySelectorAll("#bot-antrean .r5-line"),function(ln){
+          ln.classList.toggle("is-scanning",!!sym && ln.getAttribute("data-sym")===sym);
+        });
+      }
+      syncScanHighlight(probeIdx);
+      var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if(!reduced && visible.length>1){
+        window.__r14ProbeTimer=setInterval(function(){
+          if(!document.body.contains(dialSvg)){clearInterval(window.__r14ProbeTimer);window.__r14ProbeTimer=null;return;}
+          if(_rkManualSym)return;
+          probeIdx=(probeIdx+1)%visible.length;
+          syncScanHighlight(probeIdx);
+        },2400);
+      }
+    }
     else host.appendChild(el("p","r5-empty","Belum ada kandidat yang dilaporkan."));
     var foot=el("div","r5-foot");
     foot.appendChild(el("span",null,action));
@@ -5094,7 +5164,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     ["Pair · kanal","Harga & jarak entry","Posisi harga","Alasan menunggu","Sisa waktu",""].forEach(function(s){heading.appendChild(el("span",null,s));});
     stream.appendChild(heading);
     rows.forEach(function(q){
-      var side=_r5Side(q), line=el("details","r5-line "+side);
+      var side=_r5Side(q), reasonLow=String(q.alasan||"").toLowerCase(), knLow=String(q.kanal||"").toLowerCase();
+      var stCls=knLow==="pump_a1"?"st-pump":knLow==="smc_sweep"?"st-smc":(reasonLow.indexOf("blok")>=0||reasonLow.indexOf("tolak")>=0||reasonLow.indexOf("ditahan")>=0)?"st-blocked":(reasonLow.indexOf("siap")>=0||reasonLow.indexOf("buka")>=0)?"st-ready":"st-wait";
+      var line=el("details","r5-line "+side+" "+stCls);
+      line.setAttribute("data-sym",String(q.sym||""));
       line.dataset.row=key(q);
       line.open=expanded.has(line.dataset.row);
       var top=el("summary","r5-line-main");
@@ -8153,14 +8226,26 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             var node = document.getElementById(id);
             if (node) node.setAttribute("data-bot-mode", m);
           });
-          Array.prototype.forEach.call(document.querySelectorAll(".r13-mode-btn"), function (b) {
-            var on = b.getAttribute("data-r13-mode") === m;
+          Array.prototype.forEach.call(document.querySelectorAll(".r13-mode-btn,.r14-qbtn"), function (b) {
+            var attr = b.getAttribute("data-r13-mode") || b.getAttribute("data-r14-mode");
+            var on = attr === m;
             b.classList.toggle("on", on);
-            b.setAttribute("aria-pressed", on ? "true" : "false");
+            if (b.hasAttribute("data-r13-mode")) b.setAttribute("aria-pressed", on ? "true" : "false");
           });
           var lbl = {analisa:"SCAN",burst:"BURST",eksekusi:"EXEC",tolak:"VETO",antre:"ANTRE",pump2:"PUMP2",reclaim:"SMC·OB",hold:"HOLD"}[m];
           var kEl = document.querySelector("#bot-radar .r5-kind");
           if (kEl && lbl) kEl.textContent = lbl;
+          var sb = document.querySelector("#bot-radar .r14-stage-bar");
+          if (sb) {
+            var sMap = {live:0,analisa:1,burst:1,reclaim:1,pump2:1,antre:2,hold:2,eksekusi:3,tolak:3};
+            var sI = sMap[m] != null ? sMap[m] : 0;
+            sb.setAttribute("data-stage", String(sI));
+            Array.prototype.forEach.call(sb.querySelectorAll(".r14-stage"), function (st, idx) {
+              st.classList.toggle("on", idx === sI);
+              st.classList.toggle("pass", idx < sI);
+              if (idx === 3) st.textContent = m === "tolak" ? "4. TOLAK" : "4. EKSEKUSI";
+            });
+          }
         }
       });
     }
@@ -8600,7 +8685,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             makin bingung dgn 3 garis bersilangan)
      Sumber sama dengan heat table & kartu live resolve: picks admin. */
   /* 20 Okt — BASTION 4H = order block 4h tier premium. */
-  var HR_NAME = { "recovery": "Long Recovery", "csrs": "Macro CS-RS", "rcl4h": "Reclaim 4h", "apex4h": "Apex 4h", "ob": "Engine OB", "30m": "Reversal 30m", "2h": "Harvest 2h", "4h": "Swing 4h", "ob4h": "Bastion 4h", "ob1d": "OB 1 hari", "ob2h": "Scalp 2h", "tile": "Tile 30m", "wlign": "Watcher Ign", "smc4h": "SMC 4h", "combo": "Kombo Shadow", "amd": "Engine AMD", "oiflush": "OI Flush 1h" };
+  var HR_NAME = { "recovery": "Long Recovery", "csrs": "Macro CS-RS", "rcl4h": "Reclaim 4h", "apex4h": "Apex 4h", "ob": "Engine OB", "30m": "Reversal 30m", "2h": "Harvest 2h", "4h": "Swing 4h", "ob4h": "Bastion 4h", "ob1d": "OB 1 hari", "ob2h": "Scalp 2h", "tile": "Tile 30m", "wlign": "Watcher Ign", "smc4h": "SMC 4h", "combo": "Kombo Shadow", "amd": "Engine AMD", "oiflush": "OI Flush 1h", "pump_a1": "Jalur 2 Pump", "smc_sweep": "SMC Sweep+OB" };
   /* 25 Sep — tinggi ter-akhir tiap batang histogram (urut h×kanal), buat
      tween antar segaran: batang MELUNCUR dari tinggi lama ke baru, persis
      histogram divergen di tab Whale. Bentuk array mengikuti urutan render. */

@@ -3307,6 +3307,7 @@
         "QKUK_AT_SMC_SWEEP_LIVE_MODE=smc7_long_not_opp",
         "QKUK_AT_USDTD_MACRO=" + (opts.usdtd ? "1" : "0"),
         "QKUK_AT_R13_EMA50_USDTD_GATE=" + ((opts.ema50 || opts.usdtd) ? "1" : "0"),
+        "QKUK_AT_WLTILE_SHORT_R14_ON=1",
         "QKUK_AT_LONG_KANAL_IZIN=" + izin.join(",")
       ].join("\n");
     }
@@ -3340,15 +3341,181 @@
       }
     };
 
+    var exportBtn = el("button", "bta-btn r14-export-btn", "Ekspor tuning_preset.json");
+    exportBtn.type = "button";
+    exportBtn.onclick = function () {
+      var izin = ["ob", "oiflush"];
+      if (opts.amdLong) izin.push("amd");
+      if (opts.smcLong) izin.push("smc_sweep");
+      var preset = {
+        version: "r14",
+        generated_at: new Date().toISOString(),
+        env_overrides: {
+          QKUK_AT_PUMP_WATCH_A1_ON: opts.pumpOn ? "1" : "0",
+          QKUK_AT_PUMP_TRAIL_R11: opts.pumpTrail ? "1" : "0",
+          QKUK_AT_SMC_SWEEP_LIVE: opts.smcLong ? "1" : "0",
+          QKUK_AT_SMC_SWEEP_LIVE_MODE: "smc7_long_not_opp",
+          QKUK_AT_USDTD_MACRO: opts.usdtd ? "1" : "0",
+          QKUK_AT_R13_EMA50_USDTD_GATE: (opts.ema50 || opts.usdtd) ? "1" : "0",
+          QKUK_AT_WLTILE_SHORT_R14_ON: "1",
+          QKUK_AT_LONG_KANAL_IZIN: izin.join(",")
+        },
+        audit_cmd: "python3 zenbnb/autotrade/tuning_preset.py --diff"
+      };
+      var jsonTxt = JSON.stringify(preset, null, 2);
+      try {
+        var blob = new Blob([jsonTxt], { type: "application/json" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "tuning_preset.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      } catch (_e) {}
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(jsonTxt).catch(function () {});
+      }
+      exportBtn.textContent = "Preset Diekspor ✓";
+      setTimeout(function () { exportBtn.textContent = "Ekspor tuning_preset.json"; }, 1800);
+    };
+
+    var btnRow = el("div", "r14-btn-row");
+    btnRow.appendChild(copyBtn);
+    btnRow.appendChild(exportBtn);
     var right = el("div", "r13-tuner-right");
     right.appendChild(outBox);
     right.appendChild(envPre);
-    right.appendChild(copyBtn);
+    right.appendChild(btnRow);
+    right.appendChild(el("p", "r14-cli-hint", "Audit read-only sebelum terapkan ke .env: python3 zenbnb/autotrade/tuning_preset.py --diff"));
     grid.appendChild(toggles);
     grid.appendChild(right);
     sec.appendChild(grid);
     host.appendChild(sec);
     updateLab();
+  }
+
+  function renderR14AuditPanel(host, ba) {
+    var r14 = ba && ba.r14_audit;
+    if (!r14 || !Array.isArray(r14.engine_matrix) || !r14.engine_matrix.length) return;
+    var sec = el("section", "bta-sec r14-audit");
+    sec.id = "bta-sec-r14";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "Audit Semua Engine R14 · Walk-Forward & Kalibrasi Riil"));
+    hd.appendChild(el("span", "hint", (r14.asof || "—") + " · " + (r14.window || "") + " · biaya 0.20% / stress 0.30%"));
+    sec.appendChild(hd);
+
+    // 1. Real Slippage / Funding Calibration + r10_routes.sqlite
+    var cal = r14.slip_funding_cal || {};
+    var slip = cal.slip_bps || {};
+    var fee = cal.fee_usd || {};
+    var fund = cal.funding_usd || {};
+    var r10 = cal.r10_routes || {};
+    var calGrid = el("div", "r14-cal-grid");
+    [
+      ["Live Closed (excl. WLD)", String(cal.live_closed_n || 0) + " trade"],
+      ["Gross → Net R", sgn(cal.r_gross_sum, 2) + "R → " + sgn(cal.r_net_sum, 2) + "R"],
+      ["Cost Drag R", sgn(-(num(cal.cost_drag_r) || 0), 3) + "R"],
+      ["Slippage Median / P90", (slip.median != null ? slip.median : "—") + " / " + (slip.p90 != null ? slip.p90 : "—") + " bps"],
+      ["Fee / Funding Total", "$" + fmtFixed(fee.sum || 0, 2) + " / $" + fmtFixed(fund.sum || 0, 2)],
+      ["r10_routes Reviews", String(r10.total_reviews || 0) + " · lat " + (r10.avg_latency_ms != null ? r10.avg_latency_ms + " ms" : "—")]
+    ].forEach(function (kv) {
+      var box = el("div", "r13-tuner-kpi");
+      box.appendChild(el("span", null, kv[0]));
+      box.appendChild(el("b", null, kv[1]));
+      calGrid.appendChild(box);
+    });
+    sec.appendChild(calGrid);
+
+    // 2. Daily Walk-Forward Comparison (last 18 active days bars + concise summary)
+    var dwf = (r14.daily_walkforward || []).slice(-18);
+    if (dwf.length) {
+      sec.appendChild(el("h4", "r14-subh", "Walk-Forward Harian (18 Hari Terakhir · R14 Net R vs Before)"));
+      var wfWrap = el("div", "r14-wf-bars");
+      var maxAbs = dwf.reduce(function (m, d) {
+        return Math.max(m, Math.abs(num(d.r14_r) || 0), Math.abs(num(d.before_r) || 0));
+      }, 1);
+      dwf.forEach(function (d) {
+        var col = el("div", "r14-wf-col");
+        var rv = num(d.r14_r) || 0;
+        var bv = num(d.before_r) || 0;
+        var pctH = Math.min(100, Math.max(6, Math.round(Math.abs(rv) / maxAbs * 100)));
+        var bar = el("i", "r14-wf-bar " + (rv >= 0 ? "pos" : "neg"));
+        bar.style.height = pctH + "%";
+        bar.title = d.date + " · R14 " + sgn(rv, 2) + "R (n=" + (d.r14_n || 0) + ") · Before " + sgn(bv, 2) + "R · Live " + sgn(d.live_r || 0, 2) + "R";
+        var stage = el("div", "r14-wf-track");
+        stage.appendChild(bar);
+        col.appendChild(stage);
+        col.appendChild(el("span", null, String(d.date || "").slice(5)));
+        wfWrap.appendChild(col);
+      });
+      sec.appendChild(wfWrap);
+    }
+
+    // 3. Full 42-row Engine Matrix with filter chips
+    sec.appendChild(el("h4", "r14-subh", "Matriks Kesehatan Semua Engine (LONG & SHORT · Backtest + Live)"));
+    var filt = "ALL";
+    var fBar = el("div", "r14-filt-bar");
+    var tblWrap = el("div", "bta-tbl-wrap r14-tbl-wrap");
+    function drawMatrix() {
+      tblWrap.textContent = "";
+      var rows = (r14.engine_matrix || []).filter(function (x) {
+        if (filt === "ALL") return true;
+        if (filt === "LONG" || filt === "SHORT") return String(x.side || "").toUpperCase() === filt;
+        return String(x.status || "").indexOf(filt) === 0;
+      });
+      var tbl = el("table", "bta-tbl r14-tbl");
+      var thead = el("thead");
+      var hr = el("tr");
+      ["Engine", "Sisi", "BT B-N", "B-NetR", "A-N", "A-WR%", "A-NetR", "Stress", "Live N", "Live WR", "Live R", "Status"].forEach(function (h) {
+        hr.appendChild(el("th", null, h));
+      });
+      thead.appendChild(hr);
+      tbl.appendChild(thead);
+      var tb = el("tbody");
+      rows.forEach(function (x) {
+        var tr = el("tr");
+        var st = String(x.status || "");
+        var stCls = st.indexOf("KEEP") === 0 ? "pos" : st.indexOf("DISABLE") === 0 ? "neg" : "warn";
+        [
+          String(x.engine || "").toUpperCase(),
+          String(x.side || "").toUpperCase(),
+          String(x.bt_before_n || 0),
+          sgn(x.bt_before_net_r, 2) + "R",
+          String(x.bt_after_n || 0),
+          x.bt_after_wr != null ? fmtFixed(x.bt_after_wr, 1, "%") : "—",
+          sgn(x.bt_after_net_r, 2) + "R",
+          sgn(x.bt_after_stress_r, 2) + "R",
+          String(x.live_n || 0),
+          x.live_wr != null ? fmtFixed(x.live_wr, 1, "%") : "—",
+          sgn(x.live_net_r, 2) + "R",
+          st.split(" / ")[0]
+        ].forEach(function (val, ci) {
+          var td = el("td", ci === 11 ? ("r14-st " + stCls) : (ci === 6 || ci === 7 || ci === 10) ? (String(val).indexOf("+") === 0 ? "pos" : String(val).indexOf("−") === 0 ? "neg" : "") : "", val);
+          if (ci === 11 && x.rekomendasi) td.title = x.rekomendasi;
+          tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+      tbl.appendChild(tb);
+      tblWrap.appendChild(tbl);
+    }
+    [["ALL", "Semua (" + r14.engine_matrix.length + ")"], ["LONG", "LONG"], ["SHORT", "SHORT"], ["KEEP", "KEEP"], ["TUNE", "TUNE"], ["DISABLE", "DISABLE"]].forEach(function (p) {
+      var b = el("button", "r14-filt-btn" + (p[0] === filt ? " on" : ""), p[1]);
+      b.type = "button";
+      b.onclick = function () {
+        filt = p[0];
+        Array.prototype.forEach.call(fBar.children, function (c) { c.classList.toggle("on", c === b); });
+        drawMatrix();
+      };
+      fBar.appendChild(b);
+    });
+    sec.appendChild(fBar);
+    sec.appendChild(tblWrap);
+    drawMatrix();
+
+    host.appendChild(sec);
   }
 
   /* ── Top-level Mount ── */
@@ -3432,6 +3599,7 @@
     shell.appendChild(kpiBar);
 
     renderForward(shell, ba);
+    renderR14AuditPanel(shell, ba);
     renderTuningLab(shell, ba);
     var sigCtrl = renderSignalsSection(shell, D, ba);
     deferredPickKanal = function (kanal) {
