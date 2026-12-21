@@ -3814,7 +3814,8 @@
       var maxWr = hist.reduce(function (m, h) { return Math.max(m, num(h.wr) || 0); }, 60);
       hist.forEach(function (h) {
         var rowB = el("div", "r16-prog-row");
-        var isLiveVer = String(h.version || "") === "V4_r16_cons" || h.status === "active_r16";
+        var isLiveVer = String(h.version || "") === "V6_r19_cons" || h.status === "active_r19"
+          || (!(hist.some(function (z) { return z.version === "V6_r19_cons"; })) && String(h.version || "") === "V4_r16_cons");
         rowB.appendChild(el("span", "r16-prog-lbl", String(h.label || h.version || "") + (isLiveVer ? " · \u25cf LIVE" : "")));
         var track = el("div", "r16-prog-track");
         var fill = el("i", "r16-prog-fill" + (isLiveVer ? " active" : ""));
@@ -3846,11 +3847,14 @@
         var stKey = String(h.stage || h.version || "");
         var isLive = stKey === "V4_r16_cons";
         var isLiveR17 = stKey === "V5_r17_cons";
+        var isLiveR19 = stKey === "V6_r19_cons";
         var isTierS = stKey === "V4_tier_s_cons";
         var isIdeal = stKey === "V4_r16_ideal";
         var isBase = stKey === "V0_raw";
         var tierSActive = !!(ba && ba.live_engine_map && ba.live_engine_map.tier_s_only);
-        var tr = el("tr", ((isLive || isLiveR17) && !tierSActive) || (isTierS && tierSActive) ? "qk-row-live" : isTierS ? "qk-row-best" : "");
+        var hasR19Row = src.some(function (z) { return String(z.stage || z.version || "") === "V6_r19_cons"; });
+        var isCurActive = isLiveR19 || (!hasR19Row && (isLive || isLiveR17));
+        var tr = el("tr", (isCurActive && !tierSActive) || (isTierS && tierSActive) ? "qk-row-live" : isTierS ? "qk-row-best" : "");
         [
           String(h.label || stKey),
           String(h.side || "ALL").toUpperCase(),
@@ -3872,9 +3876,11 @@
         });
         var tdSt = el("td");
         var bw = el("span", "qk-badges");
-        if (isLive || isLiveR17) {
+        if (isCurActive) {
           bw.appendChild(el("span", tierSActive ? "qk-badge-kompas" : "qk-badge-live", tierSActive ? "NONAKTIF" : "\u25cf AKTIF LIVE"));
           bw.appendChild(el("span", "qk-badge-best", "\u2605 TERBAIK"));
+        } else if (isLive || isLiveR17) {
+          bw.appendChild(el("span", "qk-badge-kompas", "RIWAYAT"));
         } else if (isTierS) {
           if (tierSActive) bw.appendChild(el("span", "qk-badge-live", "\u25cf AKTIF LIVE"));
           bw.appendChild(el("span", "qk-badge-best", "\u2605 WR TERTINGGI"));
@@ -3906,6 +3912,219 @@
     }
     sec.appendChild(wrap);
     drawR16Table();
+    host.appendChild(sec);
+  }
+
+  function renderR19Panel(host, ba) {
+    var r19 = ba && ba.r19_study;
+    if (!r19 || !Array.isArray(r19.exits) || !r19.exits.length) return;
+    var lm = (ba && ba.live_engine_map) || {};
+    var sec = el("section", "bta-sec r19-panel r14-audit");
+    sec.id = "bta-sec-r19";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R18+R19 · Ablasi Gerbang Antrean, Turnamen 11 Strategi Exit & Audit 15 Engine"));
+    hd.appendChild(el("span", "hint",
+      (r19.window || "2026-10-20..2026-12-19") + " · Cohort V6 n=" + String(r19.v6_cohort_n || 0)
+      + " · Rust PSIM SL-First + 10k MC + 5-Fold WF"));
+    sec.appendChild(hd);
+
+    // 1) Interactive Exit Mode Preview Toggle (E10 Max Net R vs E2 High-WR 30/30/40)
+    var p3040Live = !!lm.partial_30_30_40_on;
+    var activePreset = p3040Live ? "E2" : "E10";
+    var modeBanner = el("div", "r14-cal-grid");
+    var modeDetail = el("p", "r14-cli-hint");
+    function paintModeBanner() {
+      modeBanner.textContent = "";
+      [
+        {
+          id: "E10",
+          title: "Mode Max Net R · E10 Asym Best",
+          stat: "+410.15R · WR 58.40% · Stress +370.65R · PF 2.37",
+          note: "LONG Sweep-SL 30% (MFE ≥0.45R → −0.70R) + BE +0.8R + Trail 1.0R; SHORT Trail 1.0R; PARTIAL_TP=0",
+          env: "QKUK_AT_PARTIAL_30_30_40_ON=0",
+          isLive: !p3040Live
+        },
+        {
+          id: "E2",
+          title: "Mode High-WR · E2 30/30/40",
+          stat: "WR 70.38% · SHORT 74.17% · DD 10.7R · Net +321.44R",
+          note: "TP1 30%@+0.8R→BE · TP2 30%@+1.5R→+0.5R · 40% runner trail 0.8R (1-switch preset)",
+          env: "QKUK_AT_PARTIAL_30_30_40_ON=1",
+          isLive: p3040Live
+        }
+      ].forEach(function (cfg) {
+        var card = el("button", "r14-filt-btn r19-mode-card" + (activePreset === cfg.id ? " on" : ""));
+        card.type = "button";
+        card.setAttribute("data-r19-mode", cfg.id);
+        card.style.textAlign = "left";
+        card.style.display = "flex";
+        card.style.flexDirection = "column";
+        card.style.gap = "4px";
+        card.style.padding = "10px 12px";
+        var topR = el("span", "qk-badges");
+        topR.appendChild(el("b", null, cfg.title));
+        if (cfg.isLive) topR.appendChild(el("span", "qk-badge-live", "\u25cf AKTIF LIVE"));
+        topR.appendChild(el("span", "qk-badge-best", cfg.id === "E10" ? "\u2605 MAX NET R" : "\u2605 MAX WR 70.4%"));
+        card.appendChild(topR);
+        card.appendChild(el("span", null, cfg.stat));
+        card.appendChild(el("small", "hint", cfg.note));
+        card.onclick = function () {
+          activePreset = cfg.id;
+          paintModeBanner();
+          modeDetail.textContent = "Preview preset " + cfg.id + " · switch .env: " + cfg.env
+            + " (tidak mengubah file .env otomatis — audit read-only).";
+        };
+        modeBanner.appendChild(card);
+      });
+    }
+    paintModeBanner();
+    modeDetail.textContent = "Switch aktif live di .env: "
+      + (p3040Live ? "QKUK_AT_PARTIAL_30_30_40_ON=1 (E2 High-WR)" : "QKUK_AT_PARTIAL_30_30_40_ON=0 (E10 Max Net R · +410.15R)");
+    sec.appendChild(modeBanner);
+    sec.appendChild(modeDetail);
+
+    // 2) Gate Ablation Highlights (R19 G1-G5)
+    var gates = r19.gates || {};
+    var gateRows = [
+      ["G4 · pd15m Fib 0.5 DIMATIKAN", gates.G4_pd15m_missed_at_t0, "PROMOTE LIVE (PD_RETEST15M=0)", true, "269 winner WR 73.23% / +188.91R diselamatkan (+137.10R total)"],
+      ["G2 · EMA50 2/3 (avail=3 TF)", gates.G2_DELTA_2of3_all, "PROMOTE LIVE (PROP_3TF=1)", true, "Perbaiki bug DOGE ob4h 2/3 TF (WF 5/5)"],
+      ["G5 · 5m EMA9/21 TTL 240m", gates.G5_ema5m_w240_waited, "TTL 240 MNT (G5)", true, "Potong antrean basi 19j → maks 4j"],
+      ["G1 · Gerbang Arah hanya LONG", gates.G1_BLOCKED_br75_all, "TETAP KETAT (HO −3.44R)", false, "Holdout negatif; tetap lindungi short-squeeze"],
+      ["G3 · Pump72h ≥ 30% Non-A1", gates.G3_DELTA_pump_30_45, "TETAP KETAT (WR 34.8%)", false, "smc7 short Pump≥30% −5.07R; jangan dilonggarkan"]
+    ];
+    sec.appendChild(el("h4", "r14-subh", "R19 Ablasi 5 Gerbang Antrean"));
+    var gWrap = el("div", "bta-tbl-wrap r14-tbl-wrap");
+    var gTbl = el("table", "bta-tbl r14-tbl");
+    var gTh = el("thead"), gHr = el("tr");
+    ["Gerbang", "N", "WR%", "Net R", "Stress 0.30%", "Holdout 30%", "WF", "Keputusan", "Catatan"].forEach(function (h) {
+      gHr.appendChild(el("th", null, h));
+    });
+    gTh.appendChild(gHr); gTbl.appendChild(gTh);
+    var gTb = el("tbody");
+    gateRows.forEach(function (gr) {
+      var st = gr[1] || {};
+      var tr = el("tr", gr[3] ? "qk-row-live" : "");
+      [
+        gr[0],
+        String(st.n || 0),
+        fmtFixed(st.wr, 2, "%"),
+        sgn(st.net_r, 2) + "R",
+        sgn(st.stress_r, 2) + "R",
+        sgn(st.ho_net_r, 2) + "R",
+        String(st.wf_pos_folds || 0) + "/5"
+      ].forEach(function (v, ci) {
+        var cls = (ci >= 3 && ci <= 5) ? (String(v).indexOf("+") === 0 ? "pos" : String(v).indexOf("−") === 0 ? "neg" : "") : "";
+        tr.appendChild(el("td", cls, v));
+      });
+      var tdK = el("td");
+      tdK.appendChild(el("span", gr[3] ? "qk-badge-live" : "qk-badge-off", gr[2]));
+      tr.appendChild(tdK);
+      tr.appendChild(el("td", null, gr[4]));
+      gTb.appendChild(tr);
+    });
+    gTbl.appendChild(gTb); gWrap.appendChild(gTbl); sec.appendChild(gWrap);
+
+    // 3) 11-Strategy Exit Tournament Table
+    sec.appendChild(el("h4", "r14-subh", "Turnamen 11 Strategi Exit (Rust PSIM SL-First · E0–E10)"));
+    var exSide = "ALL";
+    var exBar = el("div", "r14-filt-bar");
+    var exWrap = el("div", "bta-tbl-wrap r14-tbl-wrap");
+    function drawExTable() {
+      exWrap.textContent = "";
+      var rows = r19.exits.filter(function (x) { return String(x.side || "ALL").toUpperCase() === exSide; });
+      var tbl = el("table", "bta-tbl r14-tbl r19-exit-tbl");
+      var thd = el("thead"), hr = el("tr");
+      ["Strategi Exit", "N", "WR%", "ΔWR", "Net R", "ΔNet R", "Stress", "Holdout", "WF", "P95 DD", "PF", "Status"].forEach(function (h) {
+        hr.appendChild(el("th", null, h));
+      });
+      thd.appendChild(hr); tbl.appendChild(thd);
+      var tb = el("tbody");
+      rows.forEach(function (x) {
+        var nm = String(x.exit || "");
+        var isE10 = nm === "E10_asym_best";
+        var isE2 = nm === "E2_30_30_40_08_15";
+        var isE1 = nm === "E1_cur_partial_2r_4r";
+        var tr = el("tr", (isE10 && !p3040Live) || (isE2 && p3040Live) ? "qk-row-live" : isE2 ? "qk-row-best" : isE1 ? "qk-row-off" : "");
+        [
+          nm,
+          String(x.n || 0),
+          fmtFixed(x.wr, 2, "%"),
+          sgn(x.d_wr, 2) + "%",
+          sgn(x.net_r, 2) + "R",
+          sgn(x.d_net_r, 2) + "R",
+          sgn(x.stress_r, 2) + "R",
+          sgn(x.ho_net_r, 2) + "R",
+          String(x.wf_pos_folds || 0) + "/5",
+          fmtFixed(x.mc_p95_dd, 1, "R"),
+          fmtFixed(x.pf, 2, "")
+        ].forEach(function (v, ci) {
+          var cls = (ci >= 3 && ci <= 7) ? (String(v).indexOf("+") === 0 ? "pos" : String(v).indexOf("−") === 0 ? "neg" : "") : "";
+          tr.appendChild(el("td", cls, v));
+        });
+        var tdS = el("td");
+        var bw = el("span", "qk-badges");
+        if (isE10) {
+          if (!p3040Live) bw.appendChild(el("span", "qk-badge-live", "\u25cf AKTIF LIVE"));
+          bw.appendChild(el("span", "qk-badge-best", "\u2605 MAX NET R"));
+        } else if (isE2) {
+          if (p3040Live) bw.appendChild(el("span", "qk-badge-live", "\u25cf AKTIF LIVE"));
+          bw.appendChild(el("span", "qk-badge-best", "\u2605 MAX WR 70.4%"));
+        } else if (isE1) {
+          bw.appendChild(el("span", "qk-badge-off", "NONAKTIF (−13.7R)"));
+        } else {
+          bw.appendChild(el("span", "qk-badge-kompas", "BENCHMARK"));
+        }
+        tdS.appendChild(bw); tr.appendChild(tdS);
+        tb.appendChild(tr);
+      });
+      tbl.appendChild(tb); exWrap.appendChild(tbl);
+    }
+    [["ALL", "Semua (ALL)"], ["LONG", "LONG"], ["SHORT", "SHORT"]].forEach(function (sp) {
+      var b = el("button", "r14-filt-btn" + (exSide === sp[0] ? " on" : ""), sp[1]);
+      b.type = "button";
+      b.onclick = function () {
+        exSide = sp[0];
+        Array.prototype.forEach.call(exBar.children, function (c) { c.classList.toggle("on", c === b); });
+        drawExTable();
+      };
+      exBar.appendChild(b);
+    });
+    sec.appendChild(exBar);
+    sec.appendChild(exWrap);
+    drawExTable();
+
+    // 4) Full 15 Active Engines Audit under E10_asym_best
+    if (Array.isArray(r19.engines) && r19.engines.length) {
+      sec.appendChild(el("h4", "r14-subh", "Audit 15 Engine Aktif (E0 vs E10 Asym Best)"));
+      var eWrap = el("div", "bta-tbl-wrap r14-tbl-wrap");
+      var eTbl = el("table", "bta-tbl r14-tbl");
+      var eTh = el("thead"), eHr = el("tr");
+      ["Engine", "Sisi", "N", "E0 WR%", "E0 Net R", "E10 WR%", "E10 Net R", "E10 Stress", "ΔNet R"].forEach(function (h) {
+        eHr.appendChild(el("th", null, h));
+      });
+      eTh.appendChild(eHr); eTbl.appendChild(eTh);
+      var eTb = el("tbody");
+      r19.engines.forEach(function (en) {
+        var tr = el("tr", (num(en.e10_sr) || 0) > 0 ? "qk-row-live" : "");
+        [
+          String(en.engine || ""),
+          String(en.dir || "").toUpperCase(),
+          String(en.n || 0),
+          fmtFixed(en.e0_wr, 1, "%"),
+          sgn(en.e0_net_r, 2) + "R",
+          fmtFixed(en.e10_wr, 1, "%"),
+          sgn(en.e10_net_r, 2) + "R",
+          sgn(en.e10_sr, 2) + "R",
+          sgn(en.d_net_r, 2) + "R"
+        ].forEach(function (v, ci) {
+          var cls = (ci === 4 || ci === 6 || ci === 7 || ci === 8) ? (String(v).indexOf("+") === 0 ? "pos" : String(v).indexOf("−") === 0 ? "neg" : "") : "";
+          tr.appendChild(el("td", cls, v));
+        });
+        eTb.appendChild(tr);
+      });
+      eTbl.appendChild(eTb); eWrap.appendChild(eTbl); sec.appendChild(eWrap);
+    }
+
     host.appendChild(sec);
   }
 
@@ -4143,6 +4362,7 @@
 
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
+    renderR19Panel(shell, ba);
     renderR15ValidationPanel(shell, ba);
     renderR14AuditPanel(shell, ba);
     renderTuningLab(shell, ba);
