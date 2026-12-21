@@ -3814,11 +3814,13 @@
       var maxWr = hist.reduce(function (m, h) { return Math.max(m, num(h.wr) || 0); }, 60);
       hist.forEach(function (h) {
         var rowB = el("div", "r16-prog-row");
+        var hasR21Hist = hist.some(function (z) { return z.version === "V8_r21_unblock"; });
         var hasR20Hist = hist.some(function (z) { return z.version === "V7_r20_cons"; });
         var hasR19Hist = hist.some(function (z) { return z.version === "V6_r19_cons"; });
-        var isLiveVer = String(h.version || "") === "V7_r20_cons" || h.status === "active_r20"
-          || (!hasR20Hist && (String(h.version || "") === "V6_r19_cons" || h.status === "active_r19"))
-          || (!hasR20Hist && !hasR19Hist && String(h.version || "") === "V4_r16_cons");
+        var isLiveVer = String(h.version || "") === "V8_r21_unblock" || h.status === "active_r21"
+          || (!hasR21Hist && (String(h.version || "") === "V7_r20_cons" || h.status === "active_r20"))
+          || (!hasR21Hist && !hasR20Hist && (String(h.version || "") === "V6_r19_cons" || h.status === "active_r19"))
+          || (!hasR21Hist && !hasR20Hist && !hasR19Hist && String(h.version || "") === "V4_r16_cons");
         rowB.appendChild(el("span", "r16-prog-lbl", String(h.label || h.version || "") + (isLiveVer ? " · \u25cf LIVE" : "")));
         var track = el("div", "r16-prog-track");
         var fill = el("i", "r16-prog-fill" + (isLiveVer ? " active" : ""));
@@ -3852,13 +3854,15 @@
         var isLiveR17 = stKey === "V5_r17_cons";
         var isLiveR19 = stKey === "V6_r19_cons";
         var isLiveR20 = stKey === "V7_r20_cons";
+        var isLiveR21 = stKey === "V8_r21_unblock";
         var isTierS = stKey === "V4_tier_s_cons";
         var isIdeal = stKey === "V4_r16_ideal";
         var isBase = stKey === "V0_raw";
         var tierSActive = !!(ba && ba.live_engine_map && ba.live_engine_map.tier_s_only);
+        var hasR21Row = src.some(function (z) { return String(z.stage || z.version || "") === "V8_r21_unblock"; });
         var hasR20Row = src.some(function (z) { return String(z.stage || z.version || "") === "V7_r20_cons"; });
         var hasR19Row = src.some(function (z) { return String(z.stage || z.version || "") === "V6_r19_cons"; });
-        var isCurActive = isLiveR20 || (!hasR20Row && isLiveR19) || (!hasR20Row && !hasR19Row && (isLive || isLiveR17));
+        var isCurActive = isLiveR21 || (!hasR21Row && isLiveR20) || (!hasR21Row && !hasR20Row && isLiveR19) || (!hasR21Row && !hasR20Row && !hasR19Row && (isLive || isLiveR17));
         var tr = el("tr", (isCurActive && !tierSActive) || (isTierS && tierSActive) ? "qk-row-live" : isTierS ? "qk-row-best" : "");
         [
           String(h.label || stKey),
@@ -3917,6 +3921,73 @@
     }
     sec.appendChild(wrap);
     drawR16Table();
+    host.appendChild(sec);
+  }
+
+  function renderR21Panel(host, ba) {
+    var r21 = ba && ba.r21_study;
+    if (!r21 || !Array.isArray(r21.ema921_ablation) || !r21.ema921_ablation.length) return;
+    var sec = el("section", "bta-sec r21-panel r14-audit");
+    sec.id = "bta-sec-r21";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R21 · Execution Unblock (5m EMA9/21 & Maker Slippage)"));
+    hd.appendChild(el("span", "hint", (r21.window || "2026-10-20..2026-12-19") + " · Basis open identik · Promoted: " + String(r21.promoted_ema921 || "—")));
+    sec.appendChild(hd);
+
+    var slip = r21.slippage_tiers || [];
+    var sFb = slip[0] || {};
+    var sPo = slip[2] || {};
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "Live Fallback 59.65 bps (0/3 maker)", val: sgn(sFb.norm_net_r, 2) + "R", sub: "WR " + fmtFixed(sFb.wr, 2, "%") + " · DD " + fmtFixed(sFb.norm_dd, 1, "R") + " · Calmar " + fmtFixed(sFb.calmar, 2, ""), cls: "" },
+      { title: "Target Post-Only 75% (19.43 bps) ● LIVE", val: sgn(sPo.norm_net_r, 2) + "R", sub: "WR " + fmtFixed(sPo.wr, 2, "%") + " · Δ " + sgn(r21.slippage_delta_maker_vs_fallback_norm_r, 2) + "R · Calmar " + fmtFixed(sPo.calmar, 2, ""), cls: "qk-row-live" },
+      { title: "LLM TIER S · btc_ict Dedup", val: "Advisory-Only", sub: "Veto -4.66R dihapus · konteks ~90k→~22k tok", cls: "qk-row-best" },
+      { title: "REST Guard · Rank>150 Bypass", val: "Cap 1000 · ≥$20M", sub: "crash_analyst SQLite 0-REST · GTX 1.5bps/25s", cls: "qk-row-best" }
+    ].forEach(function (c) {
+      var box = el("div", "r14-cal-card " + c.cls);
+      box.appendChild(el("span", "hint", c.title));
+      box.appendChild(el("b", null, c.val));
+      box.appendChild(el("small", "hint", c.sub));
+      kpi.appendChild(box);
+    });
+    sec.appendChild(kpi);
+
+    sec.appendChild(el("h4", "r14-subh", "Ablasi 5m EMA9/21 (G5) — Basis Open Identik"));
+    var w1 = el("div", "bta-tbl-wrap r14-tbl-wrap");
+    var t1 = el("table", "bta-tbl r14-tbl");
+    var th1 = el("thead"), hr1 = el("tr");
+    ["Varian", "N", "WR%", "Norm Net R", "ΔNorm R", "Stress", "Holdout", "WF", "DD", "Calmar", "Status"].forEach(function (h) { hr1.appendChild(el("th", null, h)); });
+    th1.appendChild(hr1); t1.appendChild(th1);
+    var tb1 = el("tbody");
+    r21.ema921_ablation.forEach(function (row) {
+      var isProm = row.name === r21.promoted_ema921;
+      var tr = el("tr", isProm ? "qk-row-live" : "");
+      [row.name, String(row.n || 0), fmtFixed(row.wr, 2, "%"), sgn(row.norm_net_r, 2) + "R", sgn(row.d_norm_r, 2) + "R", sgn(row.norm_stress_r, 2) + "R", sgn(row.norm_ho_r, 2) + "R", String(row.norm_wf || 0) + "/5", fmtFixed(row.norm_dd, 1, "R"), fmtFixed(row.calmar, 2, "")].forEach(function (v) {
+        tr.appendChild(el("td", null, v));
+      });
+      var tdS = el("td");
+      tdS.appendChild(el("span", isProm ? "qk-badge-live" : "qk-badge-kompas", isProm ? "\u25cf AKTIF LIVE" : "REFERENSI"));
+      tr.appendChild(tdS);
+      tb1.appendChild(tr);
+    });
+    t1.appendChild(tb1); w1.appendChild(t1); sec.appendChild(w1);
+
+    sec.appendChild(el("h4", "r14-subh", "Sensitivitas Slippage Live vs LIMIT_GTX Book-Anchor"));
+    var w2 = el("div", "bta-tbl-wrap r14-tbl-wrap");
+    var t2 = el("table", "bta-tbl r14-tbl");
+    var th2 = el("thead"), hr2 = el("tr");
+    ["Tier Biaya", "Cost RT", "N", "WR%", "Norm Net R", "Raw Net R", "Holdout", "DD", "PF", "Calmar"].forEach(function (h) { hr2.appendChild(el("th", null, h)); });
+    th2.appendChild(hr2); t2.appendChild(th2);
+    var tb2 = el("tbody");
+    slip.forEach(function (row) {
+      var isTgt = String(row.tier || "").indexOf("post_only_75pct") === 0;
+      var tr = el("tr", isTgt ? "qk-row-live" : "");
+      [row.tier, fmtFixed(row.cost_bps, 2, " bps"), String(row.n || 0), fmtFixed(row.wr, 2, "%"), sgn(row.norm_net_r, 2) + "R", sgn(row.raw_net_r, 2) + "R", sgn(row.norm_ho_r, 2) + "R", fmtFixed(row.norm_dd, 1, "R"), fmtFixed(row.pf, 2, ""), fmtFixed(row.calmar, 2, "")].forEach(function (v) {
+        tr.appendChild(el("td", null, v));
+      });
+      tb2.appendChild(tr);
+    });
+    t2.appendChild(tb2); w2.appendChild(t2); sec.appendChild(w2);
     host.appendChild(sec);
   }
 
@@ -4544,6 +4615,7 @@
 
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
+    renderR21Panel(shell, ba);
     renderR20Panel(shell, ba);
     renderR19Panel(shell, ba);
     renderR15ValidationPanel(shell, ba);
