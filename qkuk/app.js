@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r22-20261223b";
+  var BUILD = "qkuk-r25-20261223a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -1344,6 +1344,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
               maj: pub.maj || 0, nLong: pub.nLong || 0, nShort: pub.nShort || 0,
               nMaj: pub.nMaj || 0,
               pubTs: pub.ts, btc24h: pub.btc24h,
+              revLong: !!pub.revLong, revLongIgnition: !!pub.revLongIgnition,
+              revLongInfo: pub.revLongInfo || null,
               degraded: !!pub.degraded, degrade_reason: pub.degrade_reason || "",
               majKosong: !!pub.majKosong, majNote: pub.majNote || "",
               ageBtc: pub.age_btc_s, ageMaj: pub.age_maj_s };
@@ -1369,6 +1371,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       var pub2 = DATA.altdir_live || {};
       var V = { dirBtc: 0,
                 maj: pub2.maj || 0, nLong: pub2.nLong || 0, nShort: pub2.nShort || 0, nMaj: pub2.nMaj || 0,
+                revLong: !!pub2.revLong, revLongIgnition: !!pub2.revLongIgnition,
+                revLongInfo: pub2.revLongInfo || null,
                 /* v32: status degraded engine selalu dihormati — refresh browser
                    tak boleh menyembunyikan gate (BTC segar di browser ≠ gelombang
                    grup segar di engine) */
@@ -1701,12 +1705,17 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
        engine dari klines segar & diterbitkan di data.json (sweepN/
        sweepSyms/sweepCrash) — browser hanya mengikuti. */
     var sw = DATA.altdir_live || {};
+    var revLongOn = !!(sw.revLong || V.revLong);
     if (sw.sweepCrash) {
       V.status = "crash"; V.bias = "short"; V.sweepCrash = true;
       V.sweepMin = sw.sweepMin || 6; V.sweepTotal = sw.sweepTotal || 11;
       V.why = "SWEEP KEBAWAH BERSAMAAN (" + (sw.sweepN || 0) + "/" + V.sweepTotal
         + " altcoin: " + ((sw.sweepSyms || []).join(", ") || "?") + ") → CRASH"
         + (usdtNaik ? " + USDT.D naik" : "");
+    } else if (revLongOn && !sw.sweepCrash) {
+      V.status = sw.status || "long"; V.bias = "long"; V.revLong = true;
+      V.revLongInfo = sw.revLongInfo || V.revLongInfo || null;
+      V.why = sw.why || "MTF REVERSAL LONG AKTIF (Rust) — fast MTF + breadth alt + USDT.D turun";
     } else if (semuaMerah && mom < -3 && usdtNaik) {
       V.status = "crash"; V.bias = "short";
       V.why = "semua engine merah + BTC " + sgn(mom, 1) + "% (24 jam) + USDT.D naik — "
@@ -1766,12 +1775,18 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       V.status = "netral"; V.bias = "netral";
       V.why = "skor " + sR + " di zona tengah — USDT.D datar, tanpa konfirmasi kuat";
     }
-    /* histeresis: tahanan rezim engine (altdir_live.bias) hanya berlaku saat
-       USDT.D datar (dirUsdt=0); saat dominan memerintah, gauge ikut USDT.D. */
-    var pubBias = (DATA.altdir_live || {}).bias;
-    var allowBtcLed = (V.bias === "long" && btcLedLong);
-    if (dirUsdt === 0 && pubBias && pubBias !== V.bias && pubBias !== "netral"
-        && V.bias !== "netral" && !V.sweepCrash && !allowBtcLed) {
+    /* R25 — Sinkronkan gauge & Nuansa situs dengan bot (altdir_live) saat data
+       engine segar (<3 jam & tidak degraded). Hindari browser-only btcLedLong
+       menampilkan LONG saat bot SHORT. */
+    var pubBias = sw.bias;
+    var uPub = umurSinyalS(sw.ts);
+    var engineSegar = !!(pubBias && !sw.degraded && uPub != null && uPub < 3 * 3600);
+    if (engineSegar && !V.sweepCrash && !V.revLong) {
+      V.bias = pubBias;
+      V.status = sw.status || (pubBias === "long" ? "long" : pubBias === "short" ? "short" : "netral");
+      if (sw.why) V.why = sw.why;
+    } else if (dirUsdt === 0 && pubBias && pubBias !== V.bias && pubBias !== "netral"
+        && V.bias !== "netral" && !V.sweepCrash && !V.revLong) {
       V.bias = pubBias;
       V.status = (pubBias === "long" ? "long" : pubBias === "short" ? "short" : "netral");
       V.why = "rezim ditahan " + pubBias.toUpperCase() + " — " + V.why;
