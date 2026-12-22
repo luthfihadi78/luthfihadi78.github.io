@@ -4,7 +4,7 @@
   "use strict";
 
   var NS = "http://www.w3.org/2000/svg";
-  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "oiflush", "recovery", "pump_a1", "smc_sweep", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo", "amd"];
+  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "oiflush", "recovery", "smc_sweep", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo", "amd"];
   var ENGINE_META = {
     csrs:   { name: "MACRO CS-RS",     tf: "1h",  color: "#10B981", tvi: "60" },
     rcl4h:  { name: "RECLAIM 4H",      tf: "4h",  color: "#06B6D4", tvi: "240" },
@@ -1741,7 +1741,9 @@
     sh.appendChild(el("span", "hint", "klik kartu engine untuk filter tabel di atas"));
     sec.appendChild(sh);
 
-    var list = (ba && Array.isArray(ba.engine_metrics)) ? ba.engine_metrics : [];
+    var list = (ba && Array.isArray(ba.engine_metrics))
+      ? ba.engine_metrics.filter(function (em) { return String(em.kanal || "").toLowerCase() !== "pump_a1"; })
+      : [];
     if (!list.length) {
       sec.appendChild(el("div", "empty", "Belum ada metrik engine di data.json."));
       host.appendChild(sec);
