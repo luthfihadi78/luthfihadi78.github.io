@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r22-20261223a";
+  var BUILD = "qkuk-r22-20261223b";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -1466,12 +1466,23 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
   /* ═══ 25 Sep v33 — DOMINAN KEMBALI (permintaan user): BTC.D & USDT.D ═══
      Dihapus di v31 atas permintaan yang lama; kini diminta lagi sebagai
-     faktor gauge. Sumber sama seperti sebelum dihapus: CoinGecko /global
-     (market_cap_percentage.btc + anchor baseline v6) + market_chart BTC
-     14 hari (varians) — hash keduanya utk delta & arah. Cache 15 mnt.
+     faktor gauge. Sumber utama: mesin (altdir_live, selisih 3 jam asli).
+     Cadangan bila data mesin >3 jam: CoinGecko /global, nilai sekarang saja
+     tanpa selisih. Cache 15 mnt.
      Bila CoinGecko kebanjiran 429: cache terakhir dipakai selama 24 jam,
      kalau benar-benar kosong gauge otomatis DEGRADED (tidak mengarang). */
   function domGlobal(cb) {
+    /* 23 Des — ANGKA MESIN DULU. Kolomnya "perubahan 3 jam" dalam poin
+       dominasi (pp), tapi yang dimasukkan CoinGecko di bawah adalah perubahan
+       KAPITALISASI BTC 3 HARI (%): BTC turun 4% tampil "BTC.D −3,98pp · 3 jam",
+       USDT.D "+3,80pp", dan skor bergeser ±4. Mesin mengukur selisih 3 jam yang
+       benar tiap jam (dominance_log.csv → altdir_live). */
+    var E = (DATA && DATA.altdir_live) || {}, uE = umurSinyalS(E.ts);
+    if (E.domAda && E.btcdNow && uE != null && uE < 3 * 3600) {
+      cb({ btcd: +E.dBtcd || 0, usdtd: +E.dUsdtd || 0,
+           btcdNow: +E.btcdNow, usdtdNow: +E.usdtdNow || 0 });
+      return;
+    }
     function jadi(dBtc, dUsdt, anchorBtc, usdtdNow) {
       if (GD.btcd == null && isFinite(dBtc)) {
         GD.btcd = dBtc; GD.usdtd = dUsdt;
@@ -1506,29 +1517,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         var d = g && g.data; if (!d) throw 0;
         var usdtdNow = +d.market_cap_percentage.usdt || 0;   /* kunci CoinGecko = "usdt" */
         var anchorBtc = +d.market_cap_percentage.btc || 0;
-        function caps3hari(slug, done) {
-          fetch("https://api.coingecko.com/api/v3/coins/" + slug
-            + "/market_chart?vs_currency=usd&days=14&interval=daily")
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .catch(function () { return null; })
-            .then(function (mc) {
-              if (!mc || !mc.market_caps || mc.market_caps.length < 5) { done(null); return; }
-              var caps = mc.market_caps.map(function (x) { return x[1]; });
-              var n = caps.length;
-              var ref = caps[n - 4] != null ? caps[n - 4] : caps[0];  // 3 hari lalu
-              done(ref ? (caps[n - 1] / ref - 1) * 100 : null);        // Δ% 3 hari
-            });
-        }
-        caps3hari("bitcoin", function (dBtc) {
-          if (dBtc == null) { gone(); return; }
-          /* USDT.D: tak ada seri gratis — pakai arus relatif 3 hari
-             (kap USDT vs kap BTC) sbg proksi; nilai sekarang tetap asli
-             dari /global. Cukup utk arah ↑/↓ gauge. */
-          caps3hari("tether", function (dUsdtCap) {
-            var dUsdt = dUsdtCap == null ? 0 : (dUsdtCap - dBtc);
-            jadi(dBtc, dUsdt, anchorBtc, usdtdNow);
-          });
-        });
+        /* selisih 3 jam tidak tersedia gratis → 0, bukan proksi 3 hari */
+        jadi(0, 0, anchorBtc, usdtdNow);
       })
       .catch(gone);
   }
