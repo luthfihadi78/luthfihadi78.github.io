@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r22-20261222a";
+  var BUILD = "qkuk-r22-20261223a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -6718,9 +6718,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var RS = B.riset || {};
     var RW = B.riwayat || [];
 
-    var modal = num(EL.modal) != null ? num(EL.modal) : (num(B.modal) != null ? num(B.modal) : 136);
+    var modal = num(EL.modal) != null ? num(EL.modal) : (num(B.modal) != null ? num(B.modal) : 500);
     var hasBinance = DB && num(DB.usdt) != null;
-    var saldo = hasBinance ? num(DB.usdt) : (num(EL.sekarang) != null ? num(EL.sekarang) : modal);
+    /* 23 Des — angka utama = equity live bot, satu-satunya yang setara dengan modal.
+       Saldo Binance ikut setoran & posisi manual, jadi ditampilkan terpisah di bawah. */
+    var saldo = num(EL.sekarang) != null ? num(EL.sekarang) : (hasBinance ? num(DB.usdt) : modal);
     var realisasi = num(EL.realisasi) != null ? num(EL.realisasi) : 0;
     var mengambang = num(UP.usd) != null ? num(UP.usd) : (num(EL.mengambang) != null ? num(EL.mengambang) : 0);
     var delta = saldo - modal;
@@ -6737,7 +6739,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     var ico = el("span", "pw-ico");
     ico.appendChild(_walletSvg());
     brand.appendChild(ico);
-    brand.appendChild(el("span", null, hasBinance ? "Dompet Digital · Binance Futures" : "Dompet Equity Live · Bot"));
+    brand.appendChild(el("span", null, "Dompet Digital · Equity Live"));
     top.appendChild(brand);
 
     var statusTxt = arahCls === "pos" ? "\u25b2 BERTAMBAH"
@@ -6767,7 +6769,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     /* Meter pertumbuhan saldo terhadap modal awal (pusat skala 0..2x modal) */
     var meter = el("div", "pw-meter");
     var mh = el("div", "pw-meter-h");
-    mh.appendChild(el("span", null, "Modal awal $" + modal.toFixed(2) + " \u2192 saldo kini $" + saldo.toFixed(2)));
+    mh.appendChild(el("span", null, "Modal awal $" + modal.toFixed(2) + " \u2192 equity kini $" + saldo.toFixed(2)));
     var pctLabel = arahCls === "pos" ? "tumbuh +" + deltaPct.toFixed(1) + "%"
       : arahCls === "neg" ? "turun " + deltaPct.toFixed(1) + "%" : "seimbang 0,0%";
     mh.appendChild(el("b", null, pctLabel));
@@ -6794,7 +6796,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     addMeta("Mengambang", (mengambang < 0 ? "\u2212$" : "+$") + Math.abs(mengambang).toFixed(2),
       mengambang > 0 ? "pos" : mengambang < 0 ? "neg" : "");
     if (hasBinance && num(DB.tersedia) != null) {
-      addMeta("Tersedia", "$" + num(DB.tersedia).toFixed(2), "pos");
+      addMeta("Tersedia di Binance", "$" + num(DB.tersedia).toFixed(2), "pos");
     } else {
       addMeta("Posisi Aktif", String((B.terbuka || []).length) + " open", "");
     }
