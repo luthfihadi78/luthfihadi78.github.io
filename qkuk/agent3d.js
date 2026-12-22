@@ -52,7 +52,6 @@
     { id: "tolak",    cls: "m-tolak",    lbl: "🛡️ Tolak",     hint: "Pratinjau animasi saat sinyal ditolak/veto (perisai heksagonal merah + defleksi paket)" },
     { id: "antre",    cls: "m-antre",    lbl: "⏳ Antre 15m", hint: "Pratinjau animasi saat menunggu pullback Fib 0.5 15m (orbit parkir PD ZONE)" },
     { id: "reclaim",  cls: "m-reclaim",  lbl: "💧 SMC·OB",    hint: "Pratinjau Agent 14 MTF OB, 7-Tahap SMC Liquidity Sweep & USDT.D Inverse Macro" },
-    { id: "pump2",    cls: "m-pump2",    lbl: "🔥 Jalur 2 Pump", hint: "Pantau koin pasca-pump keras durasi panjang di orbit luar menunggu market melemah" },
     { id: "hold",     cls: "m-hold",     lbl: "🟢 Hold",      hint: "Pratinjau animasi saat posisi LIVE dikawal POSISI AI + Exit Lock" }
   ];
 

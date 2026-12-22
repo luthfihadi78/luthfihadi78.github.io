@@ -14,7 +14,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* 22 Nov — BASTION 4H (ob4h) & engine OB 1 HARI (ob1d) masuk ORDER supaya
      ikut tampil di bubbles, watchlist, tab sinyal, dan strip performa. OB 1
      jam TIDAK ditambah: 🧱 BRICK ("ob") memang sudah engine OB bar 1 jam. */
-  var DATA = null, ORDER = ["csrs", "rcl4h", "apex4h", "ob", "tile", "2h", "ob2h", "ob4h", "ob1d", "wlign", "smc4h", "combo", "amd", "oiflush", "recovery", "pump_a1", "smc_sweep"], LEFT = 60;
+  var DATA = null, ORDER = ["csrs", "rcl4h", "apex4h", "ob", "tile", "2h", "ob2h", "ob4h", "ob1d", "wlign", "smc4h", "combo", "amd", "oiflush", "recovery", "smc_sweep"], LEFT = 60;
   /* ⚠️ GitHub Pages menyajikan index.html dgn cache-control 600 dtk, dan tab
      yang dibiarkan terbuka TIDAK PERNAH mengambil ulang HTML-nya sama sekali —
      ia hanya menarik data.json. Akibatnya pembaruan tampilan tak terlihat
@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r21-20261221c";
+  var BUILD = "qkuk-r22-20261222a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -2403,7 +2403,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       [["csrs", "🚀 MACRO CS-RS"], ["rcl4h", "🧲 RECLAIM 4H"], ["apex4h", "⚡ APEX 4H"],
        ["ob", "🧱 BRICK 1H"], ["ob2h", "⭐ SCALP 2H"],
        ["ob4h", "🏰 BASTION 4H"], ["ob1d", "🏛️ OB 1D"], ["tile", "🧱 TILE 30M"],
-       ["wlign", "👁 WATCHER IGN"], ["smc4h", "🔍 SMC 4H"], ["combo", "🧪 KOMBO SHADOW"], ["amd", "🧬 AMD"], ["oiflush", "💧 OI FLUSH"], ["recovery", "Long Recovery"], ["pump_a1", "🔥 JALUR 2 PUMP"], ["smc_sweep", "⚡ SMC SWEEP+OB"]].forEach(function (pas) {
+       ["wlign", "👁 WATCHER IGN"], ["smc4h", "🔍 SMC 4H"], ["combo", "🧪 KOMBO SHADOW"], ["amd", "🧬 AMD"], ["oiflush", "💧 OI FLUSH"], ["recovery", "Long Recovery"], ["smc_sweep", "⚡ SMC SWEEP+OB"]].forEach(function (pas) {
         var t = pas[0], P = perf(t), L = (DATA.live || {})[t] || {};
         var buka = 0;
         (L.sinyal || []).forEach(function (r) { if (String(r.st || "") === "fired") buka++; });
@@ -5055,7 +5055,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     });
     stageBar.appendChild(stageTrack);
     var quickPills=el("div","r14-quick-modes");
-    [["live","LIVE"],["analisa","SCAN"],["eksekusi","EKSEKUSI"],["tolak","TOLAK"],["reclaim","SMC·OB"],["pump2","PUMP2"]].forEach(function(p){
+    [["live","LIVE"],["analisa","SCAN"],["eksekusi","EKSEKUSI"],["tolak","TOLAK"],["reclaim","SMC·OB"]].forEach(function(p){
       var qb=el("button","r14-qbtn m-"+p[0]+(curModeR===p[0]?" on":""),p[1]);
       qb.type="button";
       qb.setAttribute("data-r14-mode",p[0]);
@@ -5178,7 +5178,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
 
   var _ANTRE_UI = { q: "", f: "all" };
   var _PUMP2_UI = { q: "", f: "all" };
-  var _TIER_S_KANAL = { wlob: 1, ob4h: 1, ob2h: 1, "2h": 1, wl2h: 1, pump_a1: 1, ob: 1, amd: 1, smc4h: 1, smc_sweep: 1 };
+  var _TIER_S_KANAL = { wlob: 1, ob4h: 1, ob2h: 1, "2h": 1, wl2h: 1, ob: 1, amd: 1, smc4h: 1, smc_sweep: 1 };
   function _isTierSKanal(k) { return !!_TIER_S_KANAL[String(k || "").toLowerCase()]; }
   function _mkMtfLeds(aligned, avail, obCount, isShort) {
     var av = Math.max(0, Math.min(5, num(avail) != null ? Math.round(num(avail)) : 5));
@@ -5924,14 +5924,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      terpisah visual dari pending.json agar terpantau jelas daftar koin pasca-pump >=30%
      beserta 5 gerbang kesiapan Market Buruk. */
   function botPumpAntrean(PW, B) {
+    /* R22: Jalur 2 Pump-4H (pump_a1) dihapus permanen atas instruksi user. */
     var host = $("#bot-pump-antrean");
     if (!host) return;
     host.innerHTML = "";
-    if (!PW || PW.enabled === false) {
-      host.style.display = "none";
-      return;
-    }
-    host.style.display = "";
+    host.style.display = "none";
+    return;
     var pw = PW || {};
     var mb = pw.market_buruk || {};
     var items = Array.isArray(pw.items) ? pw.items : [];
@@ -8435,7 +8433,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         ["tolak", "🛡️ Tolak"],
         ["antre", "⏳ Antre"],
         ["reclaim", "💧 SMC·OB"],
-        ["pump2", "🔥 Pump 2"],
         ["hold", "🟢 Hold"]
       ].forEach(function (pair) {
         var btn = el("button", "r13-mode-btn m-" + pair[0] + (curMode === pair[0] ? " on" : ""), pair[1]);
@@ -13980,7 +13977,6 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         });
       };
       (((B.antrean || {}).baris_aktif) || []).forEach(function (q) { addCoin(q.sym, q.kanal, q.dir, "Antrean aktif", "5m", "bot-antrean"); });
-      (((B.pump_watch || {}).items) || []).forEach(function (p) { addCoin(p.sym, "PUMP2 " + (p.pump_mode || ""), p.status, "Jalur 2 Pump 4H", "4h", "bot-pump-antrean"); });
       [
         ["Whale on-chain", "whale.html", "Arus whale BTC & ETH"],
         ["Playbook entry", "playbook.html", "Teknik & bobot harness"],

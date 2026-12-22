@@ -3308,18 +3308,35 @@
       if (opts.smcLong) izin.push("smc_sweep");
       izin.push("smc4h");
       envPre.textContent = [
-        "QKUK_AT_PUMP_WATCH_A1_ON=" + (opts.pumpOn ? "1" : "0"),
-        "QKUK_AT_PUMP_TRAIL_R11=" + (opts.pumpTrail ? "1" : "0"),
+        "QKUK_AT_PUMP_WATCH_A1_ON=0",
+        "QKUK_AT_SL_INTEGRITY_MIN_PCT=3.0",
+        "QKUK_AT_SWARM_CRASH_MAX_BTC4H=0.25",
+        "QKUK_AT_SHORT_TRAIL_BE_R=0.0",
+        "QKUK_AT_SHORT_TRAIL_ARM_R=1.2",
+        "QKUK_AT_SHORT_TRAIL_R=1.2",
+        "QKUK_AT_LONG_TRAIL_BE_R=0.8",
+        "QKUK_AT_LONG_TRAIL_ARM_R=0.8",
+        "QKUK_AT_LONG_TRAIL_R=1.0",
+        "QKUK_AT_LONG_TIME_JAM=12",
+        "QKUK_AT_RANGING_TIMING_GATE_ON=1",
+        "QKUK_AT_RANGING_CHOP14_MIN=55.0",
+        "QKUK_AT_RANGING_LONG_SKIP_ON=1",
+        "QKUK_AT_RANGING_LONG_SKIP_CHOP14_MIN=58.0",
+        "QKUK_AT_RANGING_WAIT_MENIT=360",
         "QKUK_AT_SMC_SWEEP_LIVE=" + (opts.smcLong ? "1" : "0"),
-        "QKUK_AT_SMC_SWEEP_LIVE_MODE=both_harness",
+        "QKUK_AT_SMC_SWEEP_LIVE_MODE=smc7_strict_r18",
         "QKUK_AT_SMC_SWEEP_MAX_PER_CYCLE=6",
         "QKUK_AT_SMC_SWEEP_LONG_TIME_JAM=12",
         "QKUK_AT_SMC4H_LONG_R16_ON=1",
         "QKUK_AT_LIMIT_POST_ONLY_ON=1",
-        "QKUK_AT_LIMIT_OFFSET_BPS=8",
-        "QKUK_AT_LIMIT_WAIT_S=12",
+        "QKUK_AT_LIMIT_OFFSET_BPS=1.5",
+        "QKUK_AT_LIMIT_WAIT_S=25",
         "QKUK_AT_LIMIT_FALLBACK_MARKET=1",
         "QKUK_AT_LIMIT_OB_MAX_DIST_PCT=0.8",
+        "QKUK_AT_LIMIT_BOOK_ANCHOR=1",
+        "QKUK_AT_LLM_NO_VETO_TIERS=1",
+        "QKUK_AT_RANK_BYPASS_VOL24=20000000",
+        "QKUK_AT_EMA921_5M_GATE=0",
         "QKUK_AT_USDTD_MACRO=" + (opts.usdtd ? "1" : "0"),
         "QKUK_AT_R13_EMA50_USDTD_GATE=" + ((opts.ema50 || opts.usdtd) ? "1" : "0"),
         "QKUK_AT_WLTILE_SHORT_R14_ON=1",
@@ -3329,7 +3346,7 @@
         "QKUK_AT_LONG_TILE_ASIA_SL4=0",
         "QKUK_AT_SWARM_REV_LONG_KANAL=ob,amd,smc_sweep,smc4h,ob1d,wlob1d",
         "QKUK_AT_SHORT_RSI_ESCAPE_ON=1",
-        "QKUK_AT_SHORT_RSI_ESCAPE_KANAL=2h,wl2h,pump_a1",
+        "QKUK_AT_SHORT_RSI_ESCAPE_KANAL=2h,wl2h",
         "QKUK_AT_PUMP_EMA50_BEAR_RELEASE_ON=0",
         "QKUK_AT_PUMP_EMA50_BEAR_MIN_TF=3",
         "QKUK_AT_TIER_S_ONLY=" + (opts.tierSOnly ? "1" : "0")
@@ -3340,11 +3357,9 @@
       ["ema50", "Gate EMA 50 MTF ≥ 3/5 searah"],
       ["usdtd", "Filter USDT.D Inverse Macro (tidak berlawanan)"],
       ["obMtf", "Wajibkan konfluensi OB MTF (harness comp)"],
-      ["pumpOn", "Aktifkan Jalur 2 Pump (`pump_a1` A+B)"],
-      ["pumpTrail", "Gunakan Exit Trailing R11 pada Jalur 2 Pump"],
-      ["smcLong", "Aktifkan `smc_sweep` LIVE (smc7_long_not_opp)"],
+      ["smcLong", "Aktifkan `smc_sweep` LIVE (smc7_strict_r18)"],
       ["amdLong", "Izinkan AMD di `LONG_KANAL_IZIN`"],
-      ["tierSOnly", "Mode Defensif: Trio TIER S Murni (WR 56.69%, DD 13.0R, QKUK_AT_TIER_S_ONLY=1)"]
+      ["tierSOnly", "Mode Defensif: Trio TIER S Murni (QKUK_AT_TIER_S_ONLY=1)"]
     ].forEach(function (item) {
       var lbl = el("label", "r13-chk");
       var inp = document.createElement("input");
@@ -3373,21 +3388,38 @@
       if (opts.amdLong) izin.push("amd");
       if (opts.smcLong) izin.push("smc_sweep");
       var preset = {
-        version: "r17",
+        version: "r22",
         generated_at: new Date().toISOString(),
         env_overrides: {
-          QKUK_AT_PUMP_WATCH_A1_ON: opts.pumpOn ? "1" : "0",
-          QKUK_AT_PUMP_TRAIL_R11: opts.pumpTrail ? "1" : "0",
+          QKUK_AT_PUMP_WATCH_A1_ON: "0",
+          QKUK_AT_SL_INTEGRITY_MIN_PCT: "3.0",
+          QKUK_AT_SWARM_CRASH_MAX_BTC4H: "0.25",
+          QKUK_AT_SHORT_TRAIL_BE_R: "0.0",
+          QKUK_AT_SHORT_TRAIL_ARM_R: "1.2",
+          QKUK_AT_SHORT_TRAIL_R: "1.2",
+          QKUK_AT_LONG_TRAIL_BE_R: "0.8",
+          QKUK_AT_LONG_TRAIL_ARM_R: "0.8",
+          QKUK_AT_LONG_TRAIL_R: "1.0",
+          QKUK_AT_LONG_TIME_JAM: "12",
+          QKUK_AT_RANGING_TIMING_GATE_ON: "1",
+          QKUK_AT_RANGING_CHOP14_MIN: "55.0",
+          QKUK_AT_RANGING_LONG_SKIP_ON: "1",
+          QKUK_AT_RANGING_LONG_SKIP_CHOP14_MIN: "58.0",
+          QKUK_AT_RANGING_WAIT_MENIT: "360",
           QKUK_AT_SMC_SWEEP_LIVE: opts.smcLong ? "1" : "0",
-          QKUK_AT_SMC_SWEEP_LIVE_MODE: "both_harness",
+          QKUK_AT_SMC_SWEEP_LIVE_MODE: "smc7_strict_r18",
           QKUK_AT_SMC_SWEEP_MAX_PER_CYCLE: "6",
           QKUK_AT_SMC_SWEEP_LONG_TIME_JAM: "12",
           QKUK_AT_SMC4H_LONG_R16_ON: "1",
           QKUK_AT_LIMIT_POST_ONLY_ON: "1",
-          QKUK_AT_LIMIT_OFFSET_BPS: "8",
-          QKUK_AT_LIMIT_WAIT_S: "12",
+          QKUK_AT_LIMIT_OFFSET_BPS: "1.5",
+          QKUK_AT_LIMIT_WAIT_S: "25",
           QKUK_AT_LIMIT_FALLBACK_MARKET: "1",
           QKUK_AT_LIMIT_OB_MAX_DIST_PCT: "0.8",
+          QKUK_AT_LIMIT_BOOK_ANCHOR: "1",
+          QKUK_AT_LLM_NO_VETO_TIERS: "1",
+          QKUK_AT_RANK_BYPASS_VOL24: "20000000",
+          QKUK_AT_EMA921_5M_GATE: "0",
           QKUK_AT_USDTD_MACRO: opts.usdtd ? "1" : "0",
           QKUK_AT_R13_EMA50_USDTD_GATE: (opts.ema50 || opts.usdtd) ? "1" : "0",
           QKUK_AT_WLTILE_SHORT_R14_ON: "1",
@@ -3397,7 +3429,7 @@
           QKUK_AT_LONG_TILE_ASIA_SL4: "0",
           QKUK_AT_SWARM_REV_LONG_KANAL: "ob,amd,smc_sweep,smc4h,ob1d,wlob1d",
           QKUK_AT_SHORT_RSI_ESCAPE_ON: "1",
-          QKUK_AT_SHORT_RSI_ESCAPE_KANAL: "2h,wl2h,pump_a1",
+          QKUK_AT_SHORT_RSI_ESCAPE_KANAL: "2h,wl2h",
           QKUK_AT_PUMP_EMA50_BEAR_RELEASE_ON: "0",
           QKUK_AT_PUMP_EMA50_BEAR_MIN_TF: "3",
           QKUK_AT_TIER_S_ONLY: opts.tierSOnly ? "1" : "0"
@@ -3814,13 +3846,15 @@
       var maxWr = hist.reduce(function (m, h) { return Math.max(m, num(h.wr) || 0); }, 60);
       hist.forEach(function (h) {
         var rowB = el("div", "r16-prog-row");
+        var hasR22Hist = hist.some(function (z) { return z.version === "V9_r22_timing"; });
         var hasR21Hist = hist.some(function (z) { return z.version === "V8_r21_unblock"; });
         var hasR20Hist = hist.some(function (z) { return z.version === "V7_r20_cons"; });
         var hasR19Hist = hist.some(function (z) { return z.version === "V6_r19_cons"; });
-        var isLiveVer = String(h.version || "") === "V8_r21_unblock" || h.status === "active_r21"
-          || (!hasR21Hist && (String(h.version || "") === "V7_r20_cons" || h.status === "active_r20"))
-          || (!hasR21Hist && !hasR20Hist && (String(h.version || "") === "V6_r19_cons" || h.status === "active_r19"))
-          || (!hasR21Hist && !hasR20Hist && !hasR19Hist && String(h.version || "") === "V4_r16_cons");
+        var isLiveVer = String(h.version || "") === "V9_r22_timing" || h.status === "active_r22"
+          || (!hasR22Hist && (String(h.version || "") === "V8_r21_unblock" || h.status === "active_r21"))
+          || (!hasR22Hist && !hasR21Hist && (String(h.version || "") === "V7_r20_cons" || h.status === "active_r20"))
+          || (!hasR22Hist && !hasR21Hist && !hasR20Hist && (String(h.version || "") === "V6_r19_cons" || h.status === "active_r19"))
+          || (!hasR22Hist && !hasR21Hist && !hasR20Hist && !hasR19Hist && String(h.version || "") === "V4_r16_cons");
         rowB.appendChild(el("span", "r16-prog-lbl", String(h.label || h.version || "") + (isLiveVer ? " · \u25cf LIVE" : "")));
         var track = el("div", "r16-prog-track");
         var fill = el("i", "r16-prog-fill" + (isLiveVer ? " active" : ""));
@@ -3855,14 +3889,16 @@
         var isLiveR19 = stKey === "V6_r19_cons";
         var isLiveR20 = stKey === "V7_r20_cons";
         var isLiveR21 = stKey === "V8_r21_unblock";
+        var isLiveR22 = stKey === "V9_r22_timing";
         var isTierS = stKey === "V4_tier_s_cons";
         var isIdeal = stKey === "V4_r16_ideal";
         var isBase = stKey === "V0_raw";
         var tierSActive = !!(ba && ba.live_engine_map && ba.live_engine_map.tier_s_only);
+        var hasR22Row = src.some(function (z) { return String(z.stage || z.version || "") === "V9_r22_timing"; });
         var hasR21Row = src.some(function (z) { return String(z.stage || z.version || "") === "V8_r21_unblock"; });
         var hasR20Row = src.some(function (z) { return String(z.stage || z.version || "") === "V7_r20_cons"; });
         var hasR19Row = src.some(function (z) { return String(z.stage || z.version || "") === "V6_r19_cons"; });
-        var isCurActive = isLiveR21 || (!hasR21Row && isLiveR20) || (!hasR21Row && !hasR20Row && isLiveR19) || (!hasR21Row && !hasR20Row && !hasR19Row && (isLive || isLiveR17));
+        var isCurActive = isLiveR22 || (!hasR22Row && isLiveR21) || (!hasR22Row && !hasR21Row && isLiveR20) || (!hasR22Row && !hasR21Row && !hasR20Row && isLiveR19) || (!hasR22Row && !hasR21Row && !hasR20Row && !hasR19Row && (isLive || isLiveR17));
         var tr = el("tr", (isCurActive && !tierSActive) || (isTierS && tierSActive) ? "qk-row-live" : isTierS ? "qk-row-best" : "");
         [
           String(h.label || stKey),
@@ -3921,6 +3957,112 @@
     }
     sec.appendChild(wrap);
     drawR16Table();
+    host.appendChild(sec);
+  }
+
+  function renderR22Panel(host, ba) {
+    var r22 = ba && ba.r22_study;
+    if (!r22 || !r22.v9_r22_promoted) return;
+    var sec = el("section", "bta-sec r22-panel r14-audit");
+    sec.id = "bta-sec-r22";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R22 · SL-Integrity, Asymmetric Ranging Hold & Ex-pump_a1"));
+    hd.appendChild(el("span", "hint", (r22.window || "2026-10-20..2026-12-19") + " · Promoted: " + String(r22.v9_r22_promoted.name || "—") + " · Jalur 2 pump_a1 DIHAPUS"));
+    sec.appendChild(hd);
+
+    var cBase = (r22.v8_r21_core_open && r22.v8_r21_core_open.ALL) || {};
+    var cBaseL = (r22.v8_r21_core_open && r22.v8_r21_core_open.LONG) || {};
+    var cBaseS = (r22.v8_r21_core_open && r22.v8_r21_core_open.SHORT) || {};
+    var cFull = (r22.v8_r21_full && r22.v8_r21_full.norm && r22.v8_r21_full.norm.ALL) || {};
+    var pAll = (r22.v9_r22_promoted.open_norm && r22.v9_r22_promoted.open_norm.ALL) || {};
+    var pL = (r22.v9_r22_promoted.open_norm && r22.v9_r22_promoted.open_norm.LONG) || {};
+    var pS = (r22.v9_r22_promoted.open_norm && r22.v9_r22_promoted.open_norm.SHORT) || {};
+    var cr = r22.v8_r21_sl_crushed || {};
+    var bt = r22.v9_r22_promoted.boot_vs_r21_core_open || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "V8 R21 Core (ex-pump_a1 · open)", val: sgn(cBase.net_r, 2) + "R", sub: "N=" + (cBase.n || 0) + " · WR " + fmtFixed(cBase.wr, 2, "%") + " (L " + fmtFixed(cBaseL.wr, 1, "%") + " / S " + fmtFixed(cBaseS.wr, 1, "%") + ") · Cal " + fmtFixed(cBase.calmar, 2, "") },
+      { title: "V9 R22 Live ● LIVE (RS6 + E6L/T5S)", val: sgn(pAll.net_r, 2) + "R", sub: "N=" + (pAll.n || 0) + " · WR " + fmtFixed(pAll.wr, 2, "%") + " (L " + fmtFixed(pL.wr, 1, "%") + " / S " + fmtFixed(pS.wr, 1, "%") + ") · Cal " + fmtFixed(pAll.calmar, 2, "") + " · p=" + fmtFixed(bt.p_pos, 1, "%") },
+      { title: "V8 R21 Full (incl. pump_a1 · parity)", val: sgn(cFull.net_r, 2) + "R", sub: "N=" + (cFull.n || 0) + " · WR " + fmtFixed(cFull.wr, 2, "%") + " · Jalur 2 dihapus permanen" },
+      { title: "SL-Crushed 1.77% (Fixed-Notional)", val: sgn(cr.fixed_notional_pct_sum, 1) + "%", sub: "vs Core " + sgn(cr.core_fixed_notional_pct_sum, 1) + "% (penyebut R mengecoh)" }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    // Dec 21-22 Live Forensic Replay Table
+    var rep = r22.live_replay_dec22 || [];
+    if (rep.length) {
+      var hRep = el("div", "r14-sub-h", "Replay Forensik Live 21–22 Des (SL Terpangkas vs SL Struktural ≥3% · Exit R22)");
+      sec.appendChild(hRep);
+      var rw = el("div", "bta-tbl-wrap r14-tbl-wrap");
+      var rt = el("table", "bta-tbl r14-tbl");
+      var rh = el("thead"), rtr = el("tr");
+      ["Waktu WIB", "Pair", "Kanal", "Aktual", "SL%", "SL Asli%", "MAE%", "MFE%", "Kini%", "3% R22 R", "BTC 4h", "CHOP14"].forEach(function (h) { rtr.appendChild(el("th", null, h)); });
+      rh.appendChild(rtr); rt.appendChild(rh);
+      var rtb = el("tbody");
+      rep.forEach(function (x) {
+        var tr = el("tr", x.sl_crushed ? "qk-row-warn" : "");
+        [
+          String(x.t_wib || ""),
+          String(x.sym || ""),
+          String(x.kanal || ""),
+          String(x.act_hasil || "") + (x.act_r != null ? " " + sgn(x.act_r, 2) + "R" : ""),
+          fmtFixed(x.sl_act_pct, 2, "%"),
+          fmtFixed(x.sl_asli_pct, 2, "%"),
+          fmtFixed(x.mae_pct, 2, "%"),
+          fmtFixed(x.mfe_pct, 2, "%"),
+          sgn(x.now_pct, 2) + "%",
+          x.sim_3pct_r22_r != null ? sgn(x.sim_3pct_r22_r, 2) + "R" : "—",
+          x.btc_4h != null ? sgn(x.btc_4h, 2) + "%" : "—",
+          x.chop14 != null ? fmtFixed(x.chop14, 1, "") : "—"
+        ].forEach(function (v, ci) {
+          var cls = (ci === 8 || ci === 9) ? (String(v).indexOf("+") === 0 ? "pos" : String(v).indexOf("−") === 0 || String(v).indexOf("-") === 0 ? "neg" : "") : "";
+          tr.appendChild(el("td", cls, v));
+        });
+        rtb.appendChild(tr);
+      });
+      rt.appendChild(rtb); rw.appendChild(rt); sec.appendChild(rw);
+    }
+
+    // Pillar 4B Dual-Winner Summary Table
+    var p4b = r22.p4b_summary || [];
+    if (p4b.length) {
+      sec.appendChild(el("div", "r14-sub-h", "Ablasi Dual-Winner Asimetris (SHORT Ranging Hold × Trailing Tanpa BE Prematur × LONG 12j)"));
+      var pw = el("div", "bta-tbl-wrap r14-tbl-wrap");
+      var pt = el("table", "bta-tbl r14-tbl");
+      var ph = el("thead"), ptr = el("tr");
+      ["Kombinasi", "N", "ALL WR", "LONG WR / R", "SHORT WR / R", "Net R", "Stress 0.30%", "HO 30%", "WF", "Calmar", "Status"].forEach(function (h) { ptr.appendChild(el("th", null, h)); });
+      ph.appendChild(ptr); pt.appendChild(ph);
+      var ptb = el("tbody");
+      p4b.forEach(function (row) {
+        var a = (row.ev && row.ev.ALL) || {}, l = (row.ev && row.ev.LONG) || {}, s = (row.ev && row.ev.SHORT) || {};
+        var isProm = row.name === r22.v9_r22_promoted.name;
+        var tr = el("tr", isProm ? "qk-row-live" : (row.dual_winner ? "qk-row-best" : ""));
+        [
+          String(row.name || ""),
+          String(a.n || 0),
+          fmtFixed(a.wr, 2, "%"),
+          fmtFixed(l.wr, 2, "%") + " / " + sgn(l.net_r, 1) + "R",
+          fmtFixed(s.wr, 2, "%") + " / " + sgn(s.net_r, 1) + "R",
+          sgn(a.net_r, 2) + "R",
+          sgn(a.stress_r, 2) + "R",
+          sgn(a.ho_net_r, 2) + "R",
+          String(a.wf_pos_folds || 0) + "/5",
+          fmtFixed(a.calmar, 2, ""),
+          isProm ? "● AKTIF LIVE" : (row.dual_winner ? "★ DUAL WINNER" : "REF")
+        ].forEach(function (v, ci) {
+          tr.appendChild(el("td", ci === 10 && isProm ? "pos" : "", v));
+        });
+        ptb.appendChild(tr);
+      });
+      pt.appendChild(ptb); pw.appendChild(pt); sec.appendChild(pw);
+    }
     host.appendChild(sec);
   }
 
@@ -4615,6 +4757,7 @@
 
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
+    renderR22Panel(shell, ba);
     renderR21Panel(shell, ba);
     renderR20Panel(shell, ba);
     renderR19Panel(shell, ba);
