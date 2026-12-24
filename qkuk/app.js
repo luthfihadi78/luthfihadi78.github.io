@@ -2519,6 +2519,15 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           if (pd.dol) {
             tip += "\nDraw on Liquidity: " + pd.dol;
           }
+          if (pd.sr) {
+            tip += "\nSupport 1h: " + fp(pd.sr.sup) + " (" + (pd.sr.sup_p != null ? Number(pd.sr.sup_p).toFixed(1) + "%" : "—") + ")"
+              + "\nResistance 1h: " + fp(pd.sr.res) + " (" + (pd.sr.res_p != null ? Number(pd.sr.res_p).toFixed(1) + "%" : "—") + ")"
+              + "\nRuang S/R: " + (pd.sr.room_r != null ? Number(pd.sr.room_r).toFixed(1) + "R" : "—")
+              + (pd.sr.ssl ? "\nSSL Sweep 1h: YA" : "")
+              + (pd.sr.bsl ? "\nBSL Sweep 1h: YA" : "")
+              + (pd.sr.ob_brk ? "\nOB Breaker 1h: YA" : "")
+              + (pd.sr.mss ? "\n1H MSS: YA" : "");
+          }
           if (pd.tp_z) {
             tip += "\nTarget TP di " + pd.tp_z + " (Fib " + pd.tp_pos + ")";
           }
@@ -2537,6 +2546,20 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             ql.style.marginLeft = "3px";
             ql.title = "EQL (Equal Low · " + pd.eql.st + ") @ " + fp(pd.eql.lv);
             td.appendChild(ql);
+          }
+          if (pd.sr) {
+            if (pd.sr.rdy) {
+              var brk = el("span", "bc-chip " + (String(r.dir || "").toLowerCase() === "short" ? "neg" : "pos"),
+                "⚡BRK·MSS");
+              brk.style.marginLeft = "3px";
+              brk.title = "1H OB Breaker + MSS (" + pd.sr.sc + "/3) · ruang " + (pd.sr.room_r != null ? pd.sr.room_r + "R" : "—");
+              td.appendChild(brk);
+            } else if (pd.sr.st === "DEKAT_SUP" || pd.sr.st === "DEKAT_RES") {
+              var srChip = el("span", "bc-chip warn", pd.sr.st === "DEKAT_SUP" ? "SUP" : "RES");
+              srChip.style.marginLeft = "3px";
+              srChip.title = "S/R 1h: SUP " + fp(pd.sr.sup) + " · RES " + fp(pd.sr.res) + " · ruang " + (pd.sr.room_r != null ? pd.sr.room_r + "R" : "—");
+              td.appendChild(srChip);
+            }
           }
           return td; } });
     if (gabung) kolom.push({ h: "jenis", c: function (r) {
@@ -5796,6 +5819,26 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             var tgl = ap.mss ? "MSS" : ap.bos ? "BOS" : ap.retest ? "retest" : "";
             td.appendChild(el("em", "antre-sub",
               "pantau: " + ap.status + (tgl ? " \u00b7 " + tgl : "")));
+          }
+          var srq = (r.pd && r.pd.sr) ? r.pd.sr : null;
+          if (srq) {
+            var srTxt = srq.rdy
+              ? ("⚡BRK·MSS " + (srq.sc || 0) + "/3")
+              : (srq.st === "DEKAT_SUP" ? "SUP" : srq.st === "DEKAT_RES" ? "RES" : "S/R");
+            var srCls = srq.rdy
+              ? (String(r.dir || "").toLowerCase() === "short" ? "neg" : "pos")
+              : (srq.st === "DEKAT_SUP" || srq.st === "DEKAT_RES" ? "warn" : "mut");
+            var srLine = el("em", "antre-sub");
+            var srChipQ = el("span", "bc-chip " + srCls, srTxt);
+            srChipQ.title = "SUP 1h " + fp(srq.sup) + " · RES 1h " + fp(srq.res)
+              + (srq.room_r != null ? " · ruang " + Number(srq.room_r).toFixed(1) + "R" : "")
+              + (srq.ssl ? " · SSL⚡" : "") + (srq.bsl ? " · BSL⚡" : "")
+              + (srq.ob_brk ? " · OB-BRK" : "") + (srq.mss ? " · 1H-MSS" : "");
+            srLine.appendChild(srChipQ);
+            if (srq.room_r != null) {
+              srLine.appendChild(el("span", "dim", " ruang " + Number(srq.room_r).toFixed(1) + "R"));
+            }
+            td.appendChild(srLine);
           }
           /* 4 Des (Upgrade #3) — Pullback Proximity Bar: seberapa dekat ke Fib 0.5 / entry / trigger */
           if (r.status_antre === "Menunggu" || !r.status_antre) {
