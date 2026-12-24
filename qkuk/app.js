@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r25-20261223a";
+  var BUILD = "qkuk-r26-20261224a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -2548,14 +2548,20 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             td.appendChild(ql);
           }
           if (pd.sr) {
-            if (pd.sr.rdy) {
-              var brk = el("span", "bc-chip " + (String(r.dir || "").toLowerCase() === "short" ? "neg" : "pos"),
-                "⚡BRK·MSS");
+            var isShortSr = String(r.dir || "").toLowerCase() === "short";
+            if (!isShortSr && pd.sr.rdy) {
+              var brk = el("span", "bc-chip pos", "⚡BRK·MSS");
               brk.style.marginLeft = "3px";
-              brk.title = "1H OB Breaker + MSS (" + pd.sr.sc + "/3) · ruang " + (pd.sr.room_r != null ? pd.sr.room_r + "R" : "—");
+              brk.title = "1H Bearish OB Breaker + MSS (" + pd.sr.sc + "/3 · LONG-only) · ruang " + (pd.sr.room_r != null ? pd.sr.room_r + "R" : "—");
               td.appendChild(brk);
+            } else if (isShortSr && pd.sr.st === "TEMBUS_SUP") {
+              var wSup = el("span", "bc-chip neg", "⚠SUP");
+              wSup.style.marginLeft = "3px";
+              wSup.title = "Peringatan chase SHORT: harga sudah tembus support 1h (audit R22: 27.3% WR / −0.244R)";
+              td.appendChild(wSup);
             } else if (pd.sr.st === "DEKAT_SUP" || pd.sr.st === "DEKAT_RES") {
-              var srChip = el("span", "bc-chip warn", pd.sr.st === "DEKAT_SUP" ? "SUP" : "RES");
+              var srClsZ = (!isShortSr && pd.sr.st === "DEKAT_SUP") || (isShortSr && pd.sr.st === "DEKAT_RES") ? "pos" : "warn";
+              var srChip = el("span", "bc-chip " + srClsZ, pd.sr.st === "DEKAT_SUP" ? "SUP" : "RES");
               srChip.style.marginLeft = "3px";
               srChip.title = "S/R 1h: SUP " + fp(pd.sr.sup) + " · RES " + fp(pd.sr.res) + " · ruang " + (pd.sr.room_r != null ? pd.sr.room_r + "R" : "—");
               td.appendChild(srChip);
@@ -5822,18 +5828,25 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           }
           var srq = (r.pd && r.pd.sr) ? r.pd.sr : null;
           if (srq) {
-            var srTxt = srq.rdy
+            var isShortQ = String(r.dir || "").toLowerCase() === "short";
+            var srTxt = (!isShortQ && srq.rdy)
               ? ("⚡BRK·MSS " + (srq.sc || 0) + "/3")
-              : (srq.st === "DEKAT_SUP" ? "SUP" : srq.st === "DEKAT_RES" ? "RES" : "S/R");
-            var srCls = srq.rdy
-              ? (String(r.dir || "").toLowerCase() === "short" ? "neg" : "pos")
-              : (srq.st === "DEKAT_SUP" || srq.st === "DEKAT_RES" ? "warn" : "mut");
+              : (isShortQ && srq.st === "TEMBUS_SUP")
+                ? "⚠SUP"
+                : (srq.st === "DEKAT_SUP" ? "SUP" : srq.st === "DEKAT_RES" ? "RES" : "S/R");
+            var srCls = (!isShortQ && srq.rdy)
+              ? "pos"
+              : (isShortQ && srq.st === "TEMBUS_SUP")
+                ? "neg"
+                : ((!isShortQ && srq.st === "DEKAT_SUP") || (isShortQ && srq.st === "DEKAT_RES"))
+                  ? "pos"
+                  : (srq.st === "DEKAT_SUP" || srq.st === "DEKAT_RES" ? "warn" : "mut");
             var srLine = el("em", "antre-sub");
             var srChipQ = el("span", "bc-chip " + srCls, srTxt);
             srChipQ.title = "SUP 1h " + fp(srq.sup) + " · RES 1h " + fp(srq.res)
               + (srq.room_r != null ? " · ruang " + Number(srq.room_r).toFixed(1) + "R" : "")
               + (srq.ssl ? " · SSL⚡" : "") + (srq.bsl ? " · BSL⚡" : "")
-              + (srq.ob_brk ? " · OB-BRK" : "") + (srq.mss ? " · 1H-MSS" : "");
+              + ((!isShortQ && srq.ob_brk) ? " · OB-BRK" : "") + (srq.mss ? " · 1H-MSS" : "");
             srLine.appendChild(srChipQ);
             if (srq.room_r != null) {
               srLine.appendChild(el("span", "dim", " ruang " + Number(srq.room_r).toFixed(1) + "R"));
