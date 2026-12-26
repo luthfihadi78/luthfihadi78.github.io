@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r26-20261226a";
+  var BUILD = "qkuk-r26-20261226c";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -6145,11 +6145,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     });
     box.appendChild(grid);
     if (pw.updated_wib) {
-      var mLev = (DATA && DATA.bot && DATA.bot.leverage) || 10;
       var mRisk = pw.max_risk_usdt != null ? pw.max_risk_usdt : 10;
       var mExit = pw.trail_r11 ? "Exit Trail R11 (BE +0.8R / trail 1R)" : "noBE";
       box.appendChild(el("p", "cap", "Diperbarui 0-API dari hub 1h: " + pw.updated_wib
-        + " · Vol 24j ≥ $10M · Lev tetap " + mLev + "x · Cap rugi ≤$" + mRisk + " · " + mExit + "."));
+        + " · Vol 24j ≥ $10M · Lev maks. tiap pair · Cap rugi ≤$" + mRisk + " · " + mExit + "."));
     }
     host.appendChild(box);
     _applyPump2Filter(host);
@@ -7503,7 +7502,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (_modeDesc) {
       _modeDesc.textContent = (_mStr === "live" ? "akun LIVE Binance" : "akun " + _mStr + " Binance")
         + " · " + (B.margin || "CROSSED")
-        + " · leverage tetap " + (B.leverage == null ? "—" : B.leverage + "x")
+        + " · leverage maksimum tiap pair"
         + (B.margin_min_usd && B.margin_max_usd ? " · margin " + B.margin_min_usd + "–" + B.margin_max_usd + " USDT/posisi" : "")
         + " · maks " + (B.maks_posisi || "—") + " posisi";
     }
@@ -7555,7 +7554,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           + (DB.margin_ratio_pct != null ? " · margin ratio " + (+DB.margin_ratio_pct).toFixed(2) + "%" : "");
         sum.appendChild(cDB);
       }
-      sum.appendChild(chip("leverage", "x" + (B.leverage == null ? "—" : B.leverage)));
+      sum.appendChild(chip("leverage", "maks. tiap pair"));
       sum.appendChild(chip("margin", B.margin || "—"));
       sum.appendChild(chip("posisi", posOpen + "/" + (B.maks_posisi || "—"), posOpen ? "pos" : "mut"));
       var RC = B.risiko_crossed;
