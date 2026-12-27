@@ -3646,7 +3646,11 @@
     var v2 = hist.filter(function (x) { return String(x.version || "").indexOf("V2_") === 0; })[0] || v0;
     var v4 = hist.filter(function (x) { return String(x.version || "").indexOf("V4_") === 0; })[0] || hist[hist.length - 1] || {};
     var v3 = hist.filter(function (x) { return String(x.version || "").indexOf("V3_") === 0; })[0] || v4;
-    var vCur = hist.filter(function (x) { return String(x.version || "") === "V10_r26_live" || x.status === "active_r26"; })[0]
+    var actVer = String(th.active_version || "");
+    var vCur = (actVer ? hist.filter(function (x) { return String(x.version || "") === actVer; })[0] : null)
+      || hist.filter(function (x) { return String(x.version || "") === "V12_r31_live" || x.status === "active_r31"; })[0]
+      || hist.filter(function (x) { return String(x.version || "") === "V11_r28_live" || x.status === "active_r28"; })[0]
+      || hist.filter(function (x) { return String(x.version || "") === "V10_r26_live" || x.status === "active_r26"; })[0]
       || hist.filter(function (x) { return String(x.version || "") === "V9_r22_timing" || x.status === "active_r22"; })[0]
       || hist[hist.length - 1] || v4;
     var tierSAll = (r16.tier_s_summary && r16.tier_s_summary.ALL) || null;
@@ -3855,17 +3859,21 @@
       var maxWr = hist.reduce(function (m, h) { return Math.max(m, num(h.wr) || 0); }, 60);
       hist.forEach(function (h) {
         var rowB = el("div", "r16-prog-row");
+        var hasR31Hist = hist.some(function (z) { return z.version === "V12_r31_live" || z.status === "active_r31"; });
+        var hasR28Hist = hist.some(function (z) { return z.version === "V11_r28_live" || z.status === "active_r28"; });
         var hasR26Hist = hist.some(function (z) { return z.version === "V10_r26_live" || z.status === "active_r26"; });
         var hasR22Hist = hist.some(function (z) { return z.version === "V9_r22_timing"; });
         var hasR21Hist = hist.some(function (z) { return z.version === "V8_r21_unblock"; });
         var hasR20Hist = hist.some(function (z) { return z.version === "V7_r20_cons"; });
         var hasR19Hist = hist.some(function (z) { return z.version === "V6_r19_cons"; });
-        var isLiveVer = String(h.version || "") === "V10_r26_live" || h.status === "active_r26"
-          || (!hasR26Hist && (String(h.version || "") === "V9_r22_timing" || h.status === "active_r22"))
-          || (!hasR26Hist && !hasR22Hist && (String(h.version || "") === "V8_r21_unblock" || h.status === "active_r21"))
-          || (!hasR26Hist && !hasR22Hist && !hasR21Hist && (String(h.version || "") === "V7_r20_cons" || h.status === "active_r20"))
-          || (!hasR26Hist && !hasR22Hist && !hasR21Hist && !hasR20Hist && (String(h.version || "") === "V6_r19_cons" || h.status === "active_r19"))
-          || (!hasR26Hist && !hasR22Hist && !hasR21Hist && !hasR20Hist && !hasR19Hist && String(h.version || "") === "V4_r16_cons");
+        var isLiveVer = String(h.version || "") === "V12_r31_live" || h.status === "active_r31"
+          || (!hasR31Hist && (String(h.version || "") === "V11_r28_live" || h.status === "active_r28"))
+          || (!hasR31Hist && !hasR28Hist && (String(h.version || "") === "V10_r26_live" || h.status === "active_r26"))
+          || (!hasR31Hist && !hasR28Hist && !hasR26Hist && (String(h.version || "") === "V9_r22_timing" || h.status === "active_r22"))
+          || (!hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && (String(h.version || "") === "V8_r21_unblock" || h.status === "active_r21"))
+          || (!hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && !hasR21Hist && (String(h.version || "") === "V7_r20_cons" || h.status === "active_r20"))
+          || (!hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && !hasR21Hist && !hasR20Hist && (String(h.version || "") === "V6_r19_cons" || h.status === "active_r19"))
+          || (!hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && !hasR21Hist && !hasR20Hist && !hasR19Hist && String(h.version || "") === "V4_r16_cons");
         rowB.appendChild(el("span", "r16-prog-lbl", String(h.label || h.version || "") + (isLiveVer ? " · \u25cf LIVE" : "")));
         var track = el("div", "r16-prog-track");
         var fill = el("i", "r16-prog-fill" + (isLiveVer ? " active" : ""));
@@ -3902,16 +3910,20 @@
         var isLiveR21 = stKey === "V8_r21_unblock";
         var isLiveR22 = stKey === "V9_r22_timing";
         var isLiveR26 = stKey === "V10_r26_live";
+        var isLiveR28 = stKey === "V11_r28_live";
+        var isLiveR31 = stKey === "V12_r31_live";
         var isTierS = stKey === "V4_tier_s_cons";
         var isIdeal = stKey === "V4_r16_ideal";
         var isBase = stKey === "V0_raw";
         var tierSActive = !!(ba && ba.live_engine_map && ba.live_engine_map.tier_s_only);
+        var hasR31Row = src.some(function (z) { return String(z.stage || z.version || "") === "V12_r31_live"; });
+        var hasR28Row = src.some(function (z) { return String(z.stage || z.version || "") === "V11_r28_live"; });
         var hasR26Row = src.some(function (z) { return String(z.stage || z.version || "") === "V10_r26_live"; });
         var hasR22Row = src.some(function (z) { return String(z.stage || z.version || "") === "V9_r22_timing"; });
         var hasR21Row = src.some(function (z) { return String(z.stage || z.version || "") === "V8_r21_unblock"; });
         var hasR20Row = src.some(function (z) { return String(z.stage || z.version || "") === "V7_r20_cons"; });
         var hasR19Row = src.some(function (z) { return String(z.stage || z.version || "") === "V6_r19_cons"; });
-        var isCurActive = isLiveR26 || (!hasR26Row && isLiveR22) || (!hasR26Row && !hasR22Row && isLiveR21) || (!hasR26Row && !hasR22Row && !hasR21Row && isLiveR20) || (!hasR26Row && !hasR22Row && !hasR21Row && !hasR20Row && isLiveR19) || (!hasR26Row && !hasR22Row && !hasR21Row && !hasR20Row && !hasR19Row && (isLive || isLiveR17));
+        var isCurActive = isLiveR31 || (!hasR31Row && isLiveR28) || (!hasR31Row && !hasR28Row && isLiveR26) || (!hasR31Row && !hasR28Row && !hasR26Row && isLiveR22) || (!hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && isLiveR21) || (!hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && !hasR21Row && isLiveR20) || (!hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && !hasR21Row && !hasR20Row && isLiveR19) || (!hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && !hasR21Row && !hasR20Row && !hasR19Row && (isLive || isLiveR17));
         var tr = el("tr", (isCurActive && !tierSActive) || (isTierS && tierSActive) ? "qk-row-live" : isTierS ? "qk-row-best" : "");
         [
           String(h.label || stKey),
@@ -3970,6 +3982,142 @@
     }
     sec.appendChild(wrap);
     drawR16Table();
+    host.appendChild(sec);
+  }
+
+  function renderR31Panel(host, ba) {
+    var r31 = ba && ba.r31_study;
+    if (!r31 || !r31.variants || !r31.variants.m8_r31_live) return;
+    var sec = el("section", "bta-sec r31-panel r14-audit");
+    sec.id = "bta-sec-r31";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R31 · Backtest Kausal Menyeluruh (R22→R26→R28→R29→R30→R31) + Forward OOS 8 Hari"));
+    hd.appendChild(el("span", "hint", (r31.window || "2026-10-20..2026-12-19") + " · " + (r31.decision || "—") + " (10k MC, COST_PO)"));
+    sec.appendChild(hd);
+
+    var vs = r31.variants || {}, bt = r31.bootstrap_vs_m5 || {}, bm = r31.bootstrap_milestones || {};
+    var m5 = vs.m5_r28_live || {}, m8 = vs.m8_r31_live || {};
+    var m5A = m5.ALL || {}, m8A = m8.ALL || {}, m8L = m8.LONG || {}, m8S = m8.SHORT || {};
+    var b85 = bm.m8_vs_m5_all || {}, b85L = bm.m8_vs_m5_long || {}, b85S = bm.m8_vs_m5_short || {};
+    var b82 = bm.m8_vs_m2_all || {}, b80 = bm.m8_vs_m0_all || {};
+    var oos = r31.forward_oos_8d || {}, ov = oos.variants || {}, ot = oos.telemetry || {};
+    var oBase = (ov.oos_r28_base && ov.oos_r28_base.ALL) || {}, oR31 = (ov.oos_r31_live && ov.oos_r31_live.ALL) || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "M5 · R28 (Sebelum)", val: sgn(m5A.net_r, 2) + "R", sub: "N=" + (m5A.n || 0) + " · WR " + fmtFixed(m5A.wr, 2, "%") + " · Cal " + fmtFixed(m5A.calmar, 2, "") },
+      { title: "M8 · R31 Live (AKTIF)", val: sgn(m8A.net_r, 2) + "R", sub: "N=" + (m8A.n || 0) + " · WR " + fmtFixed(m8A.wr, 2, "%") + " (L " + fmtFixed(m8L.wr, 1, "%") + " / S " + fmtFixed(m8S.wr, 1, "%") + ") · DD " + fmtFixed(m8A.mc_p95_dd, 1, "R") },
+      { title: "Signifikansi Bootstrap (10k)", val: sgn(b85.delta_r, 2) + "R", sub: "p=" + fmtFixed(b85.p_pos, 1, "%") + " vs R28 [" + sgn(b85.ci_lo, 1) + "," + sgn(b85.ci_hi, 1) + "] · L " + sgn(b85L.delta_r, 1) + "R / S " + sgn(b85S.delta_r, 1) + "R · vs R22 " + sgn(b80.delta_r, 1) + "R" },
+      { title: "Forward OOS 8 Hari (Dec 20–27)", val: sgn(oR31.net_r, 2) + "R", sub: "R28 " + fmtFixed(oBase.wr, 1, "%") + "/" + sgn(oBase.net_r, 1) + "R → R31 " + fmtFixed(oR31.wr, 1, "%") + "/" + sgn(oR31.net_r, 1) + "R · anom=" + (ot.anomaly_blocked_n || 0) + " · flush=" + (ot.flush_sup_held_n || 0) }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    var w1 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t1 = el("table", "bta-tbl r14-tbl");
+    var h1 = el("thead"), hr1 = el("tr");
+    ["Varian", "Sisi", "N", "WR%", "Net R", "Avg R", "Stress 0.30%", "HO 30%", "WF", "P95 DD", "Calmar", "PF", "ΔR vs R28"].forEach(function (h) { hr1.appendChild(el("th", null, h)); });
+    h1.appendChild(hr1); t1.appendChild(h1);
+    var tb1 = el("tbody");
+    [
+      ["M0 · R22 Promoted", "m0_r22_promoted", false],
+      ["M2 · R26 Live", "m2_r26_live", false],
+      ["M5 · R28 Live", "m5_r28_live", false],
+      ["M6 · R29 (+SYNC)", "m6_r29_sync", false],
+      ["M7 · R30 (+Anom+Dom)", "m7_r30_anom_dom", false],
+      ["M8 · R31 Live", "m8_r31_live", true]
+    ].forEach(function (cfgR) {
+      var obj = vs[cfgR[1]];
+      if (!obj) return;
+      ["ALL", "LONG", "SHORT"].forEach(function (sd) {
+        var v = obj[sd];
+        if (!v) return;
+        var btxt = "—";
+        if (sd === "ALL" && bt[cfgR[1]]) {
+          btxt = sgn(bt[cfgR[1]].delta_r, 2) + "R (" + fmtFixed(bt[cfgR[1]].p_pos, 1, "%") + ")";
+        }
+        var tr = el("tr", cfgR[2] && sd === "ALL" ? "qk-row-live" : "");
+        [
+          cfgR[0], sd, String(v.n || 0), fmtFixed(v.wr, 2, "%"),
+          sgn(v.net_r, 2) + "R", sgn(v.avg_r, 3) + "R", sgn(v.stress_r, 2) + "R", sgn(v.ho_net_r, 2) + "R",
+          String(v.wf_pos_folds || 0) + "/5", fmtFixed(v.mc_p95_dd, 1, "R"),
+          fmtFixed(v.calmar, 2, ""), fmtFixed(v.pf, 2, ""), btxt
+        ].forEach(function (val, ci) {
+          var cls = (ci >= 4 && ci <= 7 || ci === 12) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 ? "neg" : "")) : "";
+          tr.appendChild(el("td", cls, val));
+        });
+        tb1.appendChild(tr);
+      });
+    });
+    t1.appendChild(tb1); w1.appendChild(t1); sec.appendChild(w1);
+
+    var w2 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t2 = el("table", "bta-tbl r14-tbl");
+    var h2 = el("thead"), hr2 = el("tr");
+    ["Ablasi Komponen (solo di atas R28)", "N", "WR%", "Net R", "P95 DD", "Calmar", "PF", "ΔR vs R28", "CI95", "p_pos", "ΔWR"].forEach(function (h) { hr2.appendChild(el("th", null, h)); });
+    h2.appendChild(hr2); t2.appendChild(h2);
+    var tb2 = el("tbody");
+    [
+      ["+ R29 SYNC_ACTIVE saja", "abl_r29_sync_only"],
+      ["+ R30 Ban & Anomaly Guard saja", "abl_r30_anom_only"],
+      ["+ R30 Dom Rotation (BTC.D+USDT.D)", "abl_r30_dom_only"],
+      ["+ R31 Pre-Dump SHORT Prio saja", "abl_r31_predump_prio_only"],
+      ["+ R31 Flush DEKAT_SUP Hold saja", "abl_r31_flush_sup_hold_only"]
+    ].forEach(function (ab) {
+      var v = vs[ab[1]] && vs[ab[1]].ALL;
+      var bv = bt[ab[1]];
+      if (!v || !bv) return;
+      var tr = el("tr", bv.delta_r > 0 && bv.p_pos >= 80 ? "qk-row-live" : "");
+      [
+        ab[0], String(v.n || 0), fmtFixed(v.wr, 2, "%"), sgn(v.net_r, 2) + "R",
+        fmtFixed(v.mc_p95_dd, 1, "R"), fmtFixed(v.calmar, 2, ""), fmtFixed(v.pf, 2, ""),
+        sgn(bv.delta_r, 2) + "R", "[" + sgn(bv.ci_lo, 2) + "," + sgn(bv.ci_hi, 2) + "]",
+        fmtFixed(bv.p_pos, 1, "%"), sgn(bv.delta_wr, 2) + "pp"
+      ].forEach(function (val, ci) {
+        var cls = (ci === 3 || ci === 7 || ci === 10) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 ? "neg" : "")) : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb2.appendChild(tr);
+    });
+    t2.appendChild(tb2); w2.appendChild(t2); sec.appendChild(w2);
+
+    if (ov.oos_r28_base && ov.oos_r31_live) {
+      var w3 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t3 = el("table", "bta-tbl r14-tbl");
+      var h3 = el("thead"), hr3 = el("tr");
+      ["Forward OOS 8 Hari (Dec 20–27)", "Sisi", "N", "Hari", "WR%", "Net R", "Avg R", "PF"].forEach(function (h) { hr3.appendChild(el("th", null, h)); });
+      h3.appendChild(hr3); t3.appendChild(h3);
+      var tb3 = el("tbody");
+      [
+        ["OOS · R28 Base (pre-R30/R31)", ov.oos_r28_base, false],
+        ["OOS · R30 (+Ban/Anom + Dom)", ov.oos_r30_anom_dom, false],
+        ["OOS · R31 Live (+PreDump + FlushSup)", ov.oos_r31_live, true]
+      ].forEach(function (oc) {
+        if (!oc[1]) return;
+        ["ALL", "LONG", "SHORT"].forEach(function (sd) {
+          var v = oc[1][sd];
+          if (!v) return;
+          var tr = el("tr", oc[2] && sd === "ALL" ? "qk-row-live" : "");
+          [
+            oc[0], sd, String(v.n || 0), String(v.days || 0),
+            fmtFixed(v.wr, 2, "%"), sgn(v.net_r, 2) + "R", sgn(v.avg_r, 3) + "R", fmtFixed(v.pf, 2, "")
+          ].forEach(function (val, ci) {
+            var cls = (ci === 5 || ci === 6) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 ? "neg" : "")) : "";
+            tr.appendChild(el("td", cls, val));
+          });
+          tb3.appendChild(tr);
+        });
+      });
+      t3.appendChild(tb3); w3.appendChild(t3); sec.appendChild(w3);
+    }
+
+    if (r31.notes && r31.notes.length) {
+      var ul = el("div", "bta-tel-note");
+      ul.textContent = r31.notes.join(" · ");
+      sec.appendChild(ul);
+    }
     host.appendChild(sec);
   }
 
@@ -5044,6 +5192,7 @@
 
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
+    renderR31Panel(shell, ba);
     renderR28Panel(shell, ba);
     renderR27Panel(shell, ba);
     renderR26Panel(shell, ba);
