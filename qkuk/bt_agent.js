@@ -3973,6 +3973,100 @@
     host.appendChild(sec);
   }
 
+  function renderR28Panel(host, ba) {
+    var r28 = ba && ba.r28_study;
+    if (!r28 || !r28.variants || !r28.variants.m5_r28_live) return;
+    var sec = el("section", "bta-sec r28-panel r14-audit");
+    sec.id = "bta-sec-r28";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R28 · M4_scoped (5-Kanal OB-Queue) + S/R 1H Kausal + Tab Tuning OOS-Gated"));
+    hd.appendChild(el("span", "hint", (r28.window || "2026-10-20..2026-12-19") + " · " + (r28.decision || "—") + " (10k MC, COST_PO)"));
+    sec.appendChild(hd);
+
+    var vs = r28.variants || {}, bt = r28.bootstrap_vs_m2 || {};
+    var m2 = vs.m2_r26_live || {}, m5 = vs.m5_r28_live || {};
+    var m2A = m2.ALL || {}, m5A = m5.ALL || {}, m5L = m5.LONG || {}, m5S = m5.SHORT || {};
+    var b52 = bt.m5_r28_live || {}, b50 = bt.m5_vs_m0 || {};
+    var og = ba.oos_gate || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "M2 · R26 Live", val: sgn(m2A.net_r, 2) + "R", sub: "N=" + (m2A.n || 0) + " · WR " + fmtFixed(m2A.wr, 2, "%") + " · Cal " + fmtFixed(m2A.calmar, 2, "") },
+      { title: "M5 · R28 Live (AKTIF)", val: sgn(m5A.net_r, 2) + "R", sub: "N=" + (m5A.n || 0) + " · WR " + fmtFixed(m5A.wr, 2, "%") + " (L " + fmtFixed(m5L.wr, 1, "%") + " / S " + fmtFixed(m5S.wr, 1, "%") + ") · DD " + fmtFixed(m5A.mc_p95_dd, 1, "R") },
+      { title: "Bootstrap vs R26 / R22", val: sgn(b52.delta_r, 2) + "R", sub: "p=" + fmtFixed(b52.p_pos, 1, "%") + " vs R26 · " + sgn(b50.delta_r, 2) + "R (p=" + fmtFixed(b50.p_pos, 1, "%") + ") vs R22" },
+      { title: "OOS Gate Antrean Harian", val: (og.long_allowed === false ? "L:OFF" : "L:14h") + " · " + (og.short_allowed === false ? "S:OFF" : "S:35h"), sub: "L " + sgn(og.long_oos_delta_r, 1) + "R · S " + sgn(og.short_oos_delta_r, 1) + "R (EB25)" }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    var w1 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t1 = el("table", "bta-tbl r14-tbl");
+    var h1 = el("thead"), hr1 = el("tr");
+    ["Varian", "Sisi", "N", "WR%", "Net R", "Stress 0.30%", "HO 30%", "WF", "P95 DD", "Calmar", "PF"].forEach(function (h) { hr1.appendChild(el("th", null, h)); });
+    h1.appendChild(hr1); t1.appendChild(h1);
+    var tb1 = el("tbody");
+    [
+      ["M0 · R22 Promoted", vs.m0_r22_promoted, false],
+      ["M2 · R26 Live", vs.m2_r26_live, false],
+      ["M4_scoped · H3 (5 kanal)", vs.m4_scoped_h3, false],
+      ["M_SR_Block+Boost (1.15×)", vs.m_sr_block_boost, false],
+      ["M5 · R28 Live", vs.m5_r28_live, true],
+      ["Ref · +wl2h_SUP non-REV", vs.m_wl2h_sup_ref, false],
+      ["Ref · Hard-block LONG RES", vs.m_long_nores_ref, false]
+    ].forEach(function (cfgR) {
+      if (!cfgR[1]) return;
+      ["ALL", "LONG", "SHORT"].forEach(function (sd) {
+        var v = cfgR[1][sd];
+        if (!v) return;
+        var tr = el("tr", cfgR[2] && sd === "ALL" ? "qk-row-live" : "");
+        [
+          cfgR[0], sd, String(v.n || 0), fmtFixed(v.wr, 2, "%"),
+          sgn(v.net_r, 2) + "R", sgn(v.stress_r, 2) + "R", sgn(v.ho_net_r, 2) + "R",
+          String(v.wf_pos_folds || 0) + "/5",
+          fmtFixed(v.mc_p95_dd, 1, "R"), fmtFixed(v.calmar, 2, ""), fmtFixed(v.pf, 2, "")
+        ].forEach(function (val, ci) {
+          var cls = (ci >= 4 && ci <= 6) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 ? "neg" : "")) : "";
+          tr.appendChild(el("td", cls, val));
+        });
+        tb1.appendChild(tr);
+      });
+    });
+    t1.appendChild(tb1); w1.appendChild(t1); sec.appendChild(w1);
+
+    var srList = (ba.sr_compositions || []).slice(0, 12);
+    if (srList.length) {
+      var w2 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t2 = el("table", "bta-tbl r14-tbl");
+      var h2 = el("thead"), hr2 = el("tr");
+      ["Komposisi S/R 1H (Harian)", "N/Hari", "WR%", "Avg R", "Stress 0.30%", "-BestD", "Status", "Bobot"].forEach(function (h) { hr2.appendChild(el("th", null, h)); });
+      h2.appendChild(hr2); t2.appendChild(h2);
+      var tb2 = el("tbody");
+      srList.forEach(function (r) {
+        var tr = el("tr", r.status === "PROMOTED" ? "qk-row-live" : "");
+        [
+          String(r.key || ""), String(r.n || 0) + "/" + String(r.days || 0) + "h",
+          fmtFixed(r.wr, 1, "%"), sgn(r.avg_r, 3) + "R", sgn(r.stress_r, 1) + "R",
+          sgn(r.drop_best_day_r, 1) + "R", String(r.status || "WATCH"), sgn(r.bobot, 3)
+        ].forEach(function (val, ci) {
+          var cls = (ci >= 3 && ci <= 5) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 ? "neg" : "")) : "";
+          tr.appendChild(el("td", cls, val));
+        });
+        tb2.appendChild(tr);
+      });
+      t2.appendChild(tb2); w2.appendChild(t2); sec.appendChild(w2);
+    }
+
+    if (r28.notes && r28.notes.length) {
+      var ul = el("div", "bta-tel-note");
+      ul.textContent = r28.notes.join(" · ");
+      sec.appendChild(ul);
+    }
+    host.appendChild(sec);
+  }
+
   function renderR27Panel(host, ba) {
     var r27 = ba && ba.r27_study;
     if (!r27 || !r27.m4_r27_candidate) return;
@@ -4950,6 +5044,7 @@
 
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
+    renderR28Panel(shell, ba);
     renderR27Panel(shell, ba);
     renderR26Panel(shell, ba);
     renderR22Panel(shell, ba);
