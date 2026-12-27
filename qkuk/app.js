@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r26-20261226c";
+  var BUILD = "qkuk-r27-20261227a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -1169,6 +1169,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         fm.appendChild(el("span", "gm-op", "+"));
         addChip("dHv", sgn(V.dHv, 1), V.dHv > 0 ? "pos" : "neg");
       }
+      if (V.dBreadth) {
+        fm.appendChild(el("span", "gm-op", "+"));
+        addChip("Alt1h", sgn(V.dBreadth, 1), V.dBreadth > 0 ? "pos" : "neg");
+      }
       var eq = el("span", "gm-eq");
       eq.appendChild(document.createTextNode("= skor "));
       eq.appendChild(el("b", null, sgn(scVal, 1)));
@@ -1760,9 +1764,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     } else if (sR <= -G35.thExtreme && domAda && mom < -3) {
       V.status = "crash"; V.bias = "short";
       V.why = "skor " + sR + " + BTC " + sgn(mom, 1) + "% (24 jam) — risk-off dalam";
-    } else if (sR >= G35.thExtreme && domAda && dBF < 0 && mom > -1) {
+    } else if (sR >= G35.thExtreme && domAda && dBF <= -0.10 && mom > -1
+               && (sw.altUp1hPct == null || +sw.altUp1hPct >= 60)) {
       V.status = "altseason"; V.bias = "long";
-      V.why = "skor " + sR + " + BTC.D turun (uang rotasi ke alt) + BTC tak jatuh";
+      V.why = "skor " + sR + " + BTC.D " + sgn(dBF, 2) + "pp (rotasi ke alt) + BTC tak jatuh";
     } else if (sR >= G35.thLong) {
       V.status = "long"; V.bias = "long";
       V.why = domAda ? "skor " + sR + " — mayoritas + BTC sepakat (USDT.D datar)"
@@ -1784,6 +1789,12 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (engineSegar && !V.sweepCrash && !V.revLong) {
       V.bias = pubBias;
       V.status = sw.status || (pubBias === "long" ? "long" : pubBias === "short" ? "short" : "netral");
+      if (sw.score_raw != null) V.scoreRaw = Math.round(Number(sw.score_raw) * 10) / 10;
+      if (sw.score != null) V.score = sw.score;
+      if (sw.dHv2 != null) V.dHv = sw.dHv2;
+      if (sw.dBreadth != null) V.dBreadth = sw.dBreadth;
+      if (sw.altUp1hPct != null) V.altUp1hPct = sw.altUp1hPct;
+      if (sw.altCond) { V.altCond = sw.altCond; V.altWhy = sw.altWhy || V.altWhy; }
       if (sw.why) V.why = sw.why;
     } else if (dirUsdt === 0 && pubBias && pubBias !== V.bias && pubBias !== "netral"
         && V.bias !== "netral" && !V.sweepCrash && !V.revLong) {

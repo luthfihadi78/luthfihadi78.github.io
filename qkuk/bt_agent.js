@@ -2530,7 +2530,7 @@
     var prevWr = num(tl.prev_tuned_wr);
     var dPrev = num(tl.delta_wr_vs_prev);
     var dRaw = num(tl.delta_wr_vs_raw != null ? tl.delta_wr_vs_raw : (tunedWr != null && rawWr != null ? tunedWr - rawWr : null));
-    var isRising = Boolean(tl.is_rising || (dPrev != null && dPrev > 0) || (dRaw != null && dRaw >= 1.0));
+    var isRising = Boolean(tl.is_rising);
     var cumEvalN = num(tl.cum_eval_n != null ? tl.cum_eval_n : tl.raw_n || sj.n) || 0;
     var daysTracked = num(tl.days_tracked) || ((ba && Array.isArray(ba.daily_reports_history)) ? ba.daily_reports_history.length : 0);
 
@@ -2587,12 +2587,16 @@
     }
 
     var tuneCls = tunedWr != null && (dRaw == null || dRaw >= 0) ? "pos" : "warn";
-    var tuneSub = "Raw " + fmtFixed(rawWr, 1, "%")
+    var tuneSub = "In-sample 14h · Raw " + fmtFixed(rawWr, 1, "%")
       + (dRaw != null ? " (" + sgn(dRaw, 1) + "pp)" : "")
       + (prevWr != null ? " · Kmrin " + fmtFixed(prevWr, 1, "%") : "")
       + " · " + (tunedNetR != null ? sgn(tunedNetR, 2) + "R" : fmtFixed(rawNetR, 2, "R"))
       + " (n" + (tl.tuned_n != null ? tl.tuned_n : (sj.n || 0)) + ")";
-    addCard("Winrate Tuning LIVE", (isRising ? "🔥 " : "") + fmtFixed(tunedWr, 1, "%"), tuneCls, tuneSub);
+    if (tl.oos_tuned_n > 0) {
+      tuneSub = "OOS WF: " + fmtFixed(tl.oos_tuned_wr, 1, "%")
+        + " (" + sgn(tl.oos_delta_wr, 1) + "pp) · " + sgn(tl.oos_tuned_net_r, 2) + "R | " + tuneSub;
+    }
+    addCard("Winrate Tuning LIVE (In-Sample vs OOS)", (isRising ? "🔥 " : "") + fmtFixed(tl.oos_tuned_n > 0 ? tl.oos_tuned_wr : tunedWr, 1, "%"), tl.oos_tuned_n > 0 ? (num(tl.oos_delta_r) > 0 && num(tl.oos_delta_wr) > 0 ? "pos" : "warn") : tuneCls, tuneSub);
 
     // Live table pass% initialized from snapshot and immediately refreshed on live prices
     var initRows = collectRows(data);
@@ -3969,6 +3973,72 @@
     host.appendChild(sec);
   }
 
+  function renderR27Panel(host, ba) {
+    var r27 = ba && ba.r27_study;
+    if (!r27 || !r27.m4_r27_candidate) return;
+    var sec = el("section", "bta-sec r27-panel r14-audit");
+    sec.id = "bta-sec-r27";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R27 · Bar Tertutup, SL/ATR Short 5.0×, Antrean 1H OB Rejection/Reclaim (H3) & Gauge Alt1h"));
+    hd.appendChild(el("span", "hint", (r27.window || "2026-10-20..2026-12-19") + " · Apples-to-apples vs R22 & R26 (10k MC, COST_PO)"));
+    sec.appendChild(hd);
+
+    var m0 = r27.m0_r22_promoted || {}, m2 = r27.m2_r26_live || {}, m4 = r27.m4_r27_candidate || {};
+    var bt42 = (r27.bootstrap_ci95 && r27.bootstrap_ci95.m4_vs_m2) || {};
+    var bt40 = (r27.bootstrap_ci95 && r27.bootstrap_ci95.m4_vs_m0) || {};
+    var m2A = m2.ALL || {}, m4A = m4.ALL || {}, m4L = m4.LONG || {}, m4S = m4.SHORT || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "M2 · R26 Live Baseline", val: sgn(m2A.net_r, 2) + "R", sub: "N=" + (m2A.n || 0) + " · WR " + fmtFixed(m2A.wr, 2, "%") + " · Cal " + fmtFixed(m2A.calmar, 2, "") },
+      { title: "M4 · Uji H3 OB Queue (SHADOW)", val: sgn(m4A.net_r, 2) + "R", sub: "N=" + (m4A.n || 0) + " · WR " + fmtFixed(m4A.wr, 2, "%") + " (L " + fmtFixed(m4L.wr, 1, "%") + " / S " + fmtFixed(m4S.wr, 1, "%") + ") · Cal " + fmtFixed(m4A.calmar, 2, "") },
+      { title: "Bootstrap vs R26 / vs R22", val: sgn(bt42.delta_r, 2) + "R", sub: "p=" + fmtFixed(bt42.p_pos, 1, "%") + " vs R26 · " + sgn(bt40.delta_r, 2) + "R (p=" + fmtFixed(bt40.p_pos, 1, "%") + ") vs R22" },
+      { title: "Audit Tab Tuning (OOS WF)", val: r27.tuning_audit ? fmtFixed(r27.tuning_audit.oos_tuned_wr, 1, "%") : "—", sub: r27.tuning_audit ? ("In-sample " + fmtFixed(r27.tuning_audit.is_tuned_wr, 1, "%") + " vs OOS " + fmtFixed(r27.tuning_audit.oos_raw_wr, 1, "%") + "→" + fmtFixed(r27.tuning_audit.oos_tuned_wr, 1, "%") + " (" + sgn(r27.tuning_audit.oos_tuned_net_r, 2) + "R)") : "21d walk-forward" }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    var w1 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t1 = el("table", "bta-tbl r14-tbl");
+    var h1 = el("thead"), hr1 = el("tr");
+    ["Varian", "Sisi", "N", "WR%", "Net R", "Stress 0.30%", "HO 30%", "WF", "P95 DD", "Calmar", "PF"].forEach(function (h) { hr1.appendChild(el("th", null, h)); });
+    h1.appendChild(hr1); t1.appendChild(h1);
+    var tb1 = el("tbody");
+    [
+      ["M0 · R22 Promoted", m0, false],
+      ["M2 · R26 Live", m2, true],
+      ["M4 · Uji H3 OB Queue (SHADOW · -7.26R)", m4, false]
+    ].forEach(function (cfgR) {
+      ["ALL", "LONG", "SHORT"].forEach(function (sd) {
+        var v = cfgR[1][sd];
+        if (!v) return;
+        var tr = el("tr", cfgR[2] && sd === "ALL" ? "qk-row-live" : "");
+        [
+          cfgR[0], sd, String(v.n || 0), fmtFixed(v.wr, 2, "%"),
+          sgn(v.net_r, 2) + "R", sgn(v.stress_r, 2) + "R", sgn(v.ho_net_r, 2) + "R",
+          String(v.wf_pos_folds || 0) + "/5",
+          fmtFixed(v.mc_p95_dd, 1, "R"), fmtFixed(v.calmar, 2, ""), fmtFixed(v.pf, 2, "")
+        ].forEach(function (val, ci) {
+          var cls = (ci >= 4 && ci <= 6) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 ? "neg" : "")) : "";
+          tr.appendChild(el("td", cls, val));
+        });
+        tb1.appendChild(tr);
+      });
+    });
+    t1.appendChild(tb1); w1.appendChild(t1); sec.appendChild(w1);
+
+    if (r27.notes && r27.notes.length) {
+      var ul = el("div", "bta-tel-note");
+      ul.textContent = r27.notes.join(" · ");
+      sec.appendChild(ul);
+    }
+    host.appendChild(sec);
+  }
+
   function renderR26Panel(host, ba) {
     var r26 = ba && ba.r26_study;
     if (!r26 || !r26.m2_r26_promoted || !r26.m0_r22_promoted) return;
@@ -4880,6 +4950,7 @@
 
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
+    renderR27Panel(shell, ba);
     renderR26Panel(shell, ba);
     renderR22Panel(shell, ba);
     renderR21Panel(shell, ba);
