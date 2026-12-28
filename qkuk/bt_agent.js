@@ -3648,6 +3648,7 @@
     var v3 = hist.filter(function (x) { return String(x.version || "").indexOf("V3_") === 0; })[0] || v4;
     var actVer = String(th.active_version || "");
     var vCur = (actVer ? hist.filter(function (x) { return String(x.version || "") === actVer; })[0] : null)
+      || hist.filter(function (x) { return String(x.version || "") === "V15_r34_live" || x.status === "active_r34"; })[0]
       || hist.filter(function (x) { return String(x.version || "") === "V14_r33_live" || x.status === "active_r33"; })[0]
       || hist.filter(function (x) { return String(x.version || "") === "V13_r32_live" || x.status === "active_r32"; })[0]
       || hist.filter(function (x) { return String(x.version || "") === "V12_r31_live" || x.status === "active_r31"; })[0]
@@ -3992,6 +3993,169 @@
     }
     sec.appendChild(wrap);
     drawR16Table();
+    host.appendChild(sec);
+  }
+
+  function renderDailyUpgradeMemoryPanel(host, ba) {
+    var dum = (ba && ba.daily_upgrade_memory) || {};
+    var pL = Array.isArray(dum.promoted_long) ? dum.promoted_long : [];
+    var pS = Array.isArray(dum.promoted_short) ? dum.promoted_short : [];
+    var rC = Array.isArray(dum.research_candidates) ? dum.research_candidates : [];
+    var av = Array.isArray(dum.avoid_list) ? dum.avoid_list : [];
+    if (!pL.length && !pS.length && !rC.length && !av.length) return;
+
+    var sec = el("section", "bta-sec r34-mem r14-audit");
+    sec.id = "bta-sec-daily-mem";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "Memori Komposisi Harian Agent Harness (Auto-Upgrade · " + String(dum.tanggal || "—") + ")"));
+    hd.appendChild(el("span", "hint", "PROMOTED: N≥15 · ≥5h · WR≥50% · Stress>0 · -BestDay>0 · bobot antrean aktif langsung"));
+    sec.appendChild(hd);
+
+    var badges = el("div", "r14-cal-grid");
+    [
+      { title: "PROMOTED LONG", val: String(pL.length) + " komposisi", sub: "Aktif ke Agent Harness & bobot antrean S/R 1H" },
+      { title: "PROMOTED SHORT", val: String(pS.length) + " komposisi", sub: String(dum.amd_sl_note || "AMD SHORT SL <= 3.5%") },
+      { title: "Kandidat Riset Upgrade", val: String(rC.length) + " komposisi", sub: "Kanal nonaktif/kompas (bukan izin order live)" },
+      { title: "Hindari / Demote", val: String(av.length) + " komposisi", sub: "Ditahan prioritas & pengingat risiko LLM" }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      badges.appendChild(d);
+    });
+    sec.appendChild(badges);
+
+    var w = el("div", "bta-tbl-wrap r14-tbl-wrap"), t = el("table", "bta-tbl r14-tbl");
+    var th = el("thead"), hr = el("tr");
+    ["Status", "Komposisi", "N / Hari", "WR%", "Avg R", "Net R", "Stress 0.30%", "-BestDay", "Bobot"].forEach(function (h) {
+      hr.appendChild(el("th", null, h));
+    });
+    th.appendChild(hr); t.appendChild(th);
+    var tb = el("tbody");
+    var merged = [];
+    pL.slice(0, 6).forEach(function (x) { merged.push(["PROMOTED L", x, "qk-row-live"]); });
+    pS.slice(0, 6).forEach(function (x) { merged.push(["PROMOTED S", x, "qk-row-live"]); });
+    rC.slice(0, 6).forEach(function (x) { merged.push(["RISET ONLY", x, ""]); });
+    av.slice(0, 6).forEach(function (x) { merged.push([String(x.status || "DEMOTE"), x, "qk-row-off"]); });
+    merged.forEach(function (item) {
+      var lbl = item[0], r = item[1] || {}, tr = el("tr", item[2]);
+      [
+        lbl,
+        String(r.key || "—"),
+        String(r.n || 0) + (r.days ? (" / " + String(r.days) + "h") : ""),
+        fmtFixed(r.wr, 1, "%"),
+        sgn(r.avg_r, 3) + "R",
+        sgn(r.net_r, 2) + "R",
+        r.stress_r != null ? (sgn(r.stress_r, 2) + "R") : "—",
+        r.drop_best_day_r != null ? (sgn(r.drop_best_day_r, 2) + "R") : "—",
+        r.bobot ? sgn(r.bobot, 3) : "0"
+      ].forEach(function (val, ci) {
+        var cls = (ci >= 4 && ci <= 7) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 ? "neg" : "")) : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); w.appendChild(t); sec.appendChild(w);
+    host.appendChild(sec);
+  }
+
+  function renderR34Panel(host, ba) {
+    var r34 = ba && ba.r34_study;
+    var vs = r34 && r34.variants_61d;
+    if (!vs || !vs.m11_r34_live_on_r31) return;
+    var sec = el("section", "bta-sec r34-panel r14-audit");
+    sec.id = "bta-sec-r34";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R34 · Uji Gate Ban-Only, Riset short|tile|DEKAT_RES & AMD LONG TEMBUS_RES"));
+    hd.appendChild(el("span", "hint", (r34.window_61d || "2026-10-20..2026-12-19") + " · Pre-registered gates"));
+    sec.appendChild(hd);
+
+    var dec = r34.decisions || {}, bt = r34.bootstrap_61d || {}, ts = r34.tile_short_standalone_61d || {};
+    var oos = r34.oos_10d || {}, oTile = oos.tile_short_oos || {}, oAmd = oos.amd_long_tembus_res_oos || {};
+    var m11A = (vs.m11_r34_live_on_r31 && vs.m11_r34_live_on_r31.ALL) || {};
+    var r34aA = (vs.r34a_ban_only_on_r33 && vs.r34a_ban_only_on_r33.ALL) || {};
+    var b34a = bt.r34a_vs_m10_all || {}, b34b = bt.r34b_vs_r34a_all || {}, b34c = bt.r34c_vs_r34a_all || {};
+    var t61 = ts.tile_s_dekat_res || {}, tOos = oTile.tile_short_dekat_res || {}, aOos = oAmd.amd_long_tembus_res_only || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "M11 · R34 Live (AKTIF)", val: sgn(m11A.net_r, 2) + "R", sub: "N=" + (m11A.n || 0) + " · WR " + fmtFixed(m11A.wr, 2, "%") + " · DD " + fmtFixed(m11A.mc_p95_dd, 1, "R") + " · PF " + fmtFixed(m11A.pf, 2, "") },
+      { title: "Gate 1 · Ban-Only vs 72j", val: (dec.promote_ban_only ? "PROMOTED" : "HOLD (72j)"), sub: "R34a " + sgn(r34aA.net_r, 2) + "R (Δ " + sgn(b34a.delta_r, 2) + "R, p=" + fmtFixed(b34a.p_pos, 1, "%") + " vs M10)" },
+      { title: "Gate 2 · tile|DEKAT_RES", val: (dec.promote_tile_short_dekat_res ? "PROMOTED" : "RISET ONLY"), sub: "61h WR " + fmtFixed(t61.wr, 1, "%") + " / WF " + (t61.wf_pos_folds || 0) + "/5 / p=" + fmtFixed(b34b.p_pos, 1, "%") + " · OOS " + sgn(tOos.net_r, 1) + "R" },
+      { title: "Gate 3 · AMD L TEMBUS_RES", val: (dec.promote_amd_long_hard_block_tembus_res ? "HARD BLOCK" : "PENALTI -0.20"), sub: "61h Δ " + sgn(b34c.delta_r, 2) + "R (p=" + fmtFixed(b34c.p_pos, 1, "%") + ") · OOS " + sgn(aOos.net_r, 2) + "R (N=" + (aOos.n || 0) + ")" }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    var w1 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t1 = el("table", "bta-tbl r14-tbl");
+    var h1 = el("thead"), hr1 = el("tr");
+    ["Varian (61h, 1×/sinyal)", "ALL N", "WR%", "Net R", "Stress 0.30%", "P95 DD", "Calmar", "PF", "LONG N/WR/R", "SHORT N/WR/R"].forEach(function (h) {
+      hr1.appendChild(el("th", null, h));
+    });
+    h1.appendChild(hr1); t1.appendChild(h1);
+    var tb1 = el("tbody");
+    [
+      ["M0 · R22 Promoted", "m0_r22_promoted", false],
+      ["M5 · R28 Live", "m5_r28_live", false],
+      ["M8 · R31 Live (WR terbaik)", "m8_r31_live", false],
+      ["M9 · R32 Live on R31", "m9_r32_live_on_r31", false],
+      ["M10 · R33 Live on R31", "m10_r33_live_on_r31", false],
+      ["R34a · Ban-Only on R33", "r34a_ban_only_on_r33", false],
+      ["R34b · +tile|DEKAT_RES", "r34b_plus_tile_dekat_res", false],
+      ["R34c · +AMD L Hard Block TR", "r34c_amd_hard_block_tembus_res", false],
+      ["M11 · R34 Live on R31 (AKTIF)", "m11_r34_live_on_r31", true]
+    ].forEach(function (cfgR) {
+      var obj = vs[cfgR[1]];
+      if (!obj || !obj.ALL) return;
+      var a = obj.ALL, l = obj.LONG || {}, s = obj.SHORT || {};
+      var tr = el("tr", cfgR[2] ? "qk-row-live" : "");
+      [
+        cfgR[0], String(a.n || 0), fmtFixed(a.wr, 2, "%"), sgn(a.net_r, 2) + "R",
+        sgn(a.stress_r, 2) + "R", fmtFixed(a.mc_p95_dd, 1, "R"), fmtFixed(a.calmar, 2, ""), fmtFixed(a.pf, 2, ""),
+        String(l.n || 0) + "/" + fmtFixed(l.wr, 1, "%") + "/" + sgn(l.net_r, 1) + "R",
+        String(s.n || 0) + "/" + fmtFixed(s.wr, 1, "%") + "/" + sgn(s.net_r, 1) + "R"
+      ].forEach(function (val, ci) {
+        var cls = (ci === 3 || ci === 4) ? (String(val).indexOf("+") === 0 ? "pos" : "neg") : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb1.appendChild(tr);
+    });
+    t1.appendChild(tb1); w1.appendChild(t1); sec.appendChild(w1);
+
+    var w2 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t2 = el("table", "bta-tbl r14-tbl");
+    var h2 = el("thead"), hr2 = el("tr");
+    ["Riset tile SHORT (61h vs 10h OOS)", "N", "Hari", "WR%", "Net R", "Stress 0.30%", "-BestDay", "WF / PF"].forEach(function (h) {
+      hr2.appendChild(el("th", null, h));
+    });
+    h2.appendChild(hr2); t2.appendChild(h2);
+    var tb2 = el("tbody");
+    [
+      ["61h · tile_s_raw_r13", ts.tile_s_raw_r13, true],
+      ["61h · tile_s_dekat_res", ts.tile_s_dekat_res, true],
+      ["10h OOS · tile_short_raw", oTile.tile_short_raw, false],
+      ["10h OOS · tile_short_dekat_res", oTile.tile_short_dekat_res, false],
+      ["10h OOS · tile_short_non_dekat_res", oTile.tile_short_non_dekat_res, false]
+    ].forEach(function (rowCfg) {
+      var v = rowCfg[1];
+      if (!v) return;
+      var tr = el("tr", "");
+      [
+        rowCfg[0], String(v.n || 0), String(v.days || 0), fmtFixed(v.wr, 2, "%"),
+        sgn(v.net_r, 2) + "R", sgn(v.stress_r, 2) + "R", sgn(v.drop_best_r, 2) + "R",
+        rowCfg[2] ? (String(v.wf_pos_folds || 0) + "/5 · PF " + fmtFixed(v.pf, 2, "")) : ("PF " + fmtFixed(v.pf, 2, ""))
+      ].forEach(function (val, ci) {
+        var cls = (ci >= 4 && ci <= 6) ? (String(val).indexOf("+") === 0 ? "pos" : "neg") : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb2.appendChild(tr);
+    });
+    t2.appendChild(tb2); w2.appendChild(t2); sec.appendChild(w2);
     host.appendChild(sec);
   }
 
@@ -5388,6 +5552,8 @@
 
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
+    renderDailyUpgradeMemoryPanel(shell, ba);
+    renderR34Panel(shell, ba);
     renderR33Panel(shell, ba);
     renderR32Panel(shell, ba);
     renderR31Panel(shell, ba);
