@@ -3648,6 +3648,7 @@
     var v3 = hist.filter(function (x) { return String(x.version || "").indexOf("V3_") === 0; })[0] || v4;
     var actVer = String(th.active_version || "");
     var vCur = (actVer ? hist.filter(function (x) { return String(x.version || "") === actVer; })[0] : null)
+      || hist.filter(function (x) { return String(x.version || "") === "V13_r32_live" || x.status === "active_r32"; })[0]
       || hist.filter(function (x) { return String(x.version || "") === "V12_r31_live" || x.status === "active_r31"; })[0]
       || hist.filter(function (x) { return String(x.version || "") === "V11_r28_live" || x.status === "active_r28"; })[0]
       || hist.filter(function (x) { return String(x.version || "") === "V10_r26_live" || x.status === "active_r26"; })[0]
@@ -3859,6 +3860,7 @@
       var maxWr = hist.reduce(function (m, h) { return Math.max(m, num(h.wr) || 0); }, 60);
       hist.forEach(function (h) {
         var rowB = el("div", "r16-prog-row");
+        var hasR32Hist = hist.some(function (z) { return z.version === "V13_r32_live" || z.status === "active_r32"; });
         var hasR31Hist = hist.some(function (z) { return z.version === "V12_r31_live" || z.status === "active_r31"; });
         var hasR28Hist = hist.some(function (z) { return z.version === "V11_r28_live" || z.status === "active_r28"; });
         var hasR26Hist = hist.some(function (z) { return z.version === "V10_r26_live" || z.status === "active_r26"; });
@@ -3866,14 +3868,15 @@
         var hasR21Hist = hist.some(function (z) { return z.version === "V8_r21_unblock"; });
         var hasR20Hist = hist.some(function (z) { return z.version === "V7_r20_cons"; });
         var hasR19Hist = hist.some(function (z) { return z.version === "V6_r19_cons"; });
-        var isLiveVer = String(h.version || "") === "V12_r31_live" || h.status === "active_r31"
-          || (!hasR31Hist && (String(h.version || "") === "V11_r28_live" || h.status === "active_r28"))
-          || (!hasR31Hist && !hasR28Hist && (String(h.version || "") === "V10_r26_live" || h.status === "active_r26"))
-          || (!hasR31Hist && !hasR28Hist && !hasR26Hist && (String(h.version || "") === "V9_r22_timing" || h.status === "active_r22"))
-          || (!hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && (String(h.version || "") === "V8_r21_unblock" || h.status === "active_r21"))
-          || (!hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && !hasR21Hist && (String(h.version || "") === "V7_r20_cons" || h.status === "active_r20"))
-          || (!hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && !hasR21Hist && !hasR20Hist && (String(h.version || "") === "V6_r19_cons" || h.status === "active_r19"))
-          || (!hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && !hasR21Hist && !hasR20Hist && !hasR19Hist && String(h.version || "") === "V4_r16_cons");
+        var isLiveVer = String(h.version || "") === "V13_r32_live" || h.status === "active_r32"
+          || (!hasR32Hist && (String(h.version || "") === "V12_r31_live" || h.status === "active_r31"))
+          || (!hasR32Hist && !hasR31Hist && (String(h.version || "") === "V11_r28_live" || h.status === "active_r28"))
+          || (!hasR32Hist && !hasR31Hist && !hasR28Hist && (String(h.version || "") === "V10_r26_live" || h.status === "active_r26"))
+          || (!hasR32Hist && !hasR31Hist && !hasR28Hist && !hasR26Hist && (String(h.version || "") === "V9_r22_timing" || h.status === "active_r22"))
+          || (!hasR32Hist && !hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && (String(h.version || "") === "V8_r21_unblock" || h.status === "active_r21"))
+          || (!hasR32Hist && !hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && !hasR21Hist && (String(h.version || "") === "V7_r20_cons" || h.status === "active_r20"))
+          || (!hasR32Hist && !hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && !hasR21Hist && !hasR20Hist && (String(h.version || "") === "V6_r19_cons" || h.status === "active_r19"))
+          || (!hasR32Hist && !hasR31Hist && !hasR28Hist && !hasR26Hist && !hasR22Hist && !hasR21Hist && !hasR20Hist && !hasR19Hist && String(h.version || "") === "V4_r16_cons");
         rowB.appendChild(el("span", "r16-prog-lbl", String(h.label || h.version || "") + (isLiveVer ? " · \u25cf LIVE" : "")));
         var track = el("div", "r16-prog-track");
         var fill = el("i", "r16-prog-fill" + (isLiveVer ? " active" : ""));
@@ -3912,10 +3915,12 @@
         var isLiveR26 = stKey === "V10_r26_live";
         var isLiveR28 = stKey === "V11_r28_live";
         var isLiveR31 = stKey === "V12_r31_live";
+        var isLiveR32 = stKey === "V13_r32_live";
         var isTierS = stKey === "V4_tier_s_cons";
         var isIdeal = stKey === "V4_r16_ideal";
         var isBase = stKey === "V0_raw";
         var tierSActive = !!(ba && ba.live_engine_map && ba.live_engine_map.tier_s_only);
+        var hasR32Row = src.some(function (z) { return String(z.stage || z.version || "") === "V13_r32_live"; });
         var hasR31Row = src.some(function (z) { return String(z.stage || z.version || "") === "V12_r31_live"; });
         var hasR28Row = src.some(function (z) { return String(z.stage || z.version || "") === "V11_r28_live"; });
         var hasR26Row = src.some(function (z) { return String(z.stage || z.version || "") === "V10_r26_live"; });
@@ -3923,7 +3928,7 @@
         var hasR21Row = src.some(function (z) { return String(z.stage || z.version || "") === "V8_r21_unblock"; });
         var hasR20Row = src.some(function (z) { return String(z.stage || z.version || "") === "V7_r20_cons"; });
         var hasR19Row = src.some(function (z) { return String(z.stage || z.version || "") === "V6_r19_cons"; });
-        var isCurActive = isLiveR31 || (!hasR31Row && isLiveR28) || (!hasR31Row && !hasR28Row && isLiveR26) || (!hasR31Row && !hasR28Row && !hasR26Row && isLiveR22) || (!hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && isLiveR21) || (!hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && !hasR21Row && isLiveR20) || (!hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && !hasR21Row && !hasR20Row && isLiveR19) || (!hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && !hasR21Row && !hasR20Row && !hasR19Row && (isLive || isLiveR17));
+        var isCurActive = isLiveR32 || (!hasR32Row && isLiveR31) || (!hasR32Row && !hasR31Row && isLiveR28) || (!hasR32Row && !hasR31Row && !hasR28Row && isLiveR26) || (!hasR32Row && !hasR31Row && !hasR28Row && !hasR26Row && isLiveR22) || (!hasR32Row && !hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && isLiveR21) || (!hasR32Row && !hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && !hasR21Row && isLiveR20) || (!hasR32Row && !hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && !hasR21Row && !hasR20Row && isLiveR19) || (!hasR32Row && !hasR31Row && !hasR28Row && !hasR26Row && !hasR22Row && !hasR21Row && !hasR20Row && !hasR19Row && (isLive || isLiveR17));
         var tr = el("tr", (isCurActive && !tierSActive) || (isTierS && tierSActive) ? "qk-row-live" : isTierS ? "qk-row-best" : "");
         [
           String(h.label || stKey),
@@ -3982,6 +3987,92 @@
     }
     sec.appendChild(wrap);
     drawR16Table();
+    host.appendChild(sec);
+  }
+
+  function renderR32Panel(host, ba) {
+    var r32 = ba && ba.r32_study;
+    var p61 = r32 && r32.portfolio_61d;
+    if (!p61 || !p61.variants || !p61.variants.m9_r32_live_on_r31) return;
+    var sec = el("section", "bta-sec r32-panel r14-audit");
+    sec.id = "bta-sec-r32";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R32 · Rust MTF_REV_SHORT (mtf_5m_15m) + LONG Rev5 SL Tighten + SQLite Fallback"));
+    hd.appendChild(el("span", "hint", (p61.window || "2026-10-20..2026-12-19") + " · deduplikasi 1×/sinyal"));
+    sec.appendChild(hd);
+
+    var vs = p61.variants || {}, bt = p61.bootstrap || {}, tel = r32.rust_rev_short_telemetry || {};
+    var m8A = (vs.m8_r31_live && vs.m8_r31_live.ALL) || {};
+    var m9A = (vs.m9_r32_live_on_r31 && vs.m9_r32_live_on_r31.ALL) || {};
+    var m9L = (vs.m9_r32_live_on_r31 && vs.m9_r32_live_on_r31.LONG) || {};
+    var m9S = (vs.m9_r32_live_on_r31 && vs.m9_r32_live_on_r31.SHORT) || {};
+    var m9R28A = (vs.m9_r32_live_on_r28 && vs.m9_r32_live_on_r28.ALL) || {};
+    var b98 = bt.m9_r31_vs_m8_all || {}, b9a = bt.m9a_vs_m8_long || {}, b9c = bt.m9c_vs_m9b_all || {};
+    var b28 = bt.m9_r28_vs_m5_all || {};
+    var oosS = (r32.oos_9d_with_1m && r32.oos_9d_with_1m.rev_short_standalone && r32.oos_9d_with_1m.rev_short_standalone.mtf_5m_15m) || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "M9 · R32 Live on R31 (AKTIF)", val: sgn(m9A.net_r, 2) + "R", sub: "N=" + (m9A.n || 0) + " · WR " + fmtFixed(m9A.wr, 2, "%") + " (L " + fmtFixed(m9L.wr, 1, "%") + " / S " + fmtFixed(m9S.wr, 1, "%") + ") · Cal " + fmtFixed(m9A.calmar, 2, "") },
+      { title: "Δ vs R31 / R28 (10k Boot)", val: sgn(b98.delta_r, 2) + "R", sub: "vs R31 p=" + fmtFixed(b98.p_pos, 1, "%") + " · R32 on R28 " + sgn(m9R28A.net_r, 2) + "R (" + sgn(b28.delta_r, 2) + "R, p=" + fmtFixed(b28.p_pos, 1, "%") + ")" },
+      { title: "LONG Rev5 Tighten & ema2", val: sgn(b9c.delta_r, 2) + "R", sub: "ema2 vs ema3 p=" + fmtFixed(b9c.p_pos, 1, "%") + " (lag=" + (tel.lag_ema2_unlocked || 0) + ") · L tighten " + sgn(b9a.delta_r, 2) + "R (DD " + sgn(b9a.delta_dd, 2) + "R)" },
+      { title: "Rust 0-REST & OOS 9 Hari", val: String(tel.rust_elapsed_ms || 0) + " ms", sub: (tel.mtf_5m_15m_episodes_61d || 0) + " epis 61h · OOS 9h mtf_5m_15m: " + fmtFixed(oosS.wr, 1, "%") + " / " + sgn(oosS.net_r, 1) + "R (epis=" + (oosS.episodes || 0) + ")" }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    sec.appendChild(el("p", "hint",
+      "Catatan +1.070,95R standalone (Stage 1 C1): angka itu menghitung episode tumpang tindih (sinyal antrean yang sama dihitung ulang lintas episode berjarak 2 jam, N=3.642 di luar baseline). Tabel di bawah adalah portofolio nyata ketat 1× per sinyal unik."));
+
+    var w1 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t1 = el("table", "bta-tbl r14-tbl");
+    var h1 = el("thead"), hr1 = el("tr");
+    ["Varian (61h, 1×/sinyal)", "ALL N", "WR%", "Net R", "P95 DD", "Calmar", "PF", "LONG N / WR / Net R", "SHORT N / WR / Net R"].forEach(function (h) {
+      hr1.appendChild(el("th", null, h));
+    });
+    h1.appendChild(hr1); t1.appendChild(h1);
+    var tb1 = el("tbody");
+    [
+      ["M0 · R22 Promoted", "m0_r22_promoted", false],
+      ["M2 · R26 Live", "m2_r26_live", false],
+      ["M5 · R28 Live", "m5_r28_live", false],
+      ["M8 · R31 Live", "m8_r31_live", false],
+      ["M9a · R31 + LONG Rev5 Tighten", "m9a_r32_long_tighten", false],
+      ["M9b · R31 + MTF_REV_SHORT (ema3)", "m9b_r32_rev_short_ema3", false],
+      ["M9c · R31 + MTF_REV_SHORT (+ema2)", "m9c_r32_rev_short_ema2", false],
+      ["M9 · R32 Live on R31 (AKTIF)", "m9_r32_live_on_r31", true],
+      ["M9 · R32 Live on R28", "m9_r32_live_on_r28", false]
+    ].forEach(function (cfgR) {
+      var obj = vs[cfgR[1]];
+      if (!obj || !obj.ALL) return;
+      var a = obj.ALL, l = obj.LONG || {}, s = obj.SHORT || {};
+      var tr = el("tr", cfgR[2] ? "qk-row-live" : "");
+      [
+        cfgR[0], String(a.n || 0), fmtFixed(a.wr, 2, "%"), sgn(a.net_r, 2) + "R",
+        fmtFixed(a.mc_p95_dd, 1, "R"), fmtFixed(a.calmar, 2, ""), fmtFixed(a.pf, 2, ""),
+        String(l.n || 0) + " / " + fmtFixed(l.wr, 1, "%") + " / " + sgn(l.net_r, 2) + "R",
+        String(s.n || 0) + " / " + fmtFixed(s.wr, 1, "%") + " / " + sgn(s.net_r, 2) + "R"
+      ].forEach(function (val, ci) {
+        var cls = (ci === 3) ? (String(val).indexOf("+") === 0 ? "pos" : "neg") : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb1.appendChild(tr);
+    });
+    t1.appendChild(tb1); w1.appendChild(t1); sec.appendChild(w1);
+
+    var fr = r32.forensic_dec28 || {};
+    var n5 = fr.near_short && fr.near_short.triggers && fr.near_short.triggers["5m"] && fr.near_short.triggers["5m"].macro_plus_pair_mss;
+    var z5 = fr.zec_long && fr.zec_long.triggers && fr.zec_long.triggers["5m"] && fr.zec_long.triggers["5m"].macro_plus_pair_mss;
+    if (n5 || z5) {
+      sec.appendChild(el("p", "hint",
+        "Forensik 28 Des: NEAR SHORT " + (n5 ? (n5.wib + " WIB hemat " + sgn(n5.saved_r, 2) + "R") : "—")
+        + " · ZEC LONG " + (z5 ? (z5.wib + " WIB hemat " + sgn(z5.saved_r, 2) + "R") : "—")
+        + " · Gelombang SHORT 03:30 avg terbaru " + sgn(fr.wave_avg_r_latest, 2) + "R."));
+    }
     host.appendChild(sec);
   }
 
@@ -5192,6 +5283,7 @@
 
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
+    renderR32Panel(shell, ba);
     renderR31Panel(shell, ba);
     renderR28Panel(shell, ba);
     renderR27Panel(shell, ba);
