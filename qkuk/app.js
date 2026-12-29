@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r37-20261229d";
+  var BUILD = "qkuk-r38-20261230a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -4217,14 +4217,24 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
        high-impact dekat atau berita kilat yang cukup kuat. Selain itu gate
        tidak mempengaruhi entry sama sekali. */
     var BR = P.berita || {};
+    var MB = BR.makro_blokir || {};
     var cB = card("Berita & acara makro",
-      BR.on === false ? "nonaktif" : (BR.acara ? "acara dekat" : "pantau"));
+      BR.on === false ? "nonaktif" : (MB.blok ? "BLOKIR ENTRI" : (BR.acara ? "acara dekat" : "pantau")));
     var lnB = function (l, v, cls) {
       var row = el("div", "def-line");
       row.appendChild(el("span", null, l));
       row.appendChild(el("b", "n " + (cls || ""), v));
       cB.appendChild(row);
     };
+    if (MB.blok) {
+      lnB("status entri", "DIBLOKIR (hari rilis makro AS / Fed)", "neg");
+      if (MB.selesai_wib) lnB("buka kembali", MB.selesai_wib, "warn");
+      var mbAc = MB.acara || [];
+      for (var mi = 0; mi < mbAc.length; mi++) {
+        lnB("jadwal", (mbAc[mi].judul || "\u2014") + " \u00b7 " + (mbAc[mi].waktu_wib || ""), "warn");
+      }
+      if (MB.alasan) cB.appendChild(el("p", "def-note", String(MB.alasan).slice(0, 220)));
+    }
     if (BR.acara) {
       var mA = num(BR.acara.menit);
       lnB("acara high-impact", BR.acara.judul || "\u2014", "warn");
@@ -4236,7 +4246,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       lnB("berita teratas", BR.berita.arah + " \u00b7 skor " + BR.berita.skor,
         BR.berita.arah === "negatif" ? "neg" : "pos");
       cB.appendChild(el("p", "def-note", String(BR.berita.judul || "").slice(0, 200)));
-    } else {
+    } else if (!MB.blok) {
       cB.appendChild(el("p", "def-note mut", "tidak ada berita kuat / acara dekat \u2014 gate berita tidak aktif."));
     }
     if (BR.catatan) cB.appendChild(el("p", "def-note mut", String(BR.catatan).slice(0, 160)));

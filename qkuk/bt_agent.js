@@ -4079,6 +4079,104 @@
     host.appendChild(sec);
   }
 
+  function renderR38Panel(host, ba) {
+    var r38 = ba && ba.r38_study;
+    if (!r38 || !r38.variants) return;
+    var sec = el("section", "bta-sec r38-panel r14-audit");
+    sec.id = "bta-sec-r38";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R38 \u00b7 Ban Permanen CRVUSDT + Margin $5 Fix + Blokir Hari Rilis Makro AS / FOMC"));
+    hd.appendChild(el("span", "hint", "Full M11 Apple-to-Apple (Sebelum vs Sesudah) \u00b7 " + String(r38.generated_at || "")));
+    sec.appendChild(hd);
+
+    var vs = r38.variants || {};
+    var bt = r38.bootstrap || {};
+    var cd = r38.cohorts || {};
+    var crv = (r38.crv_diagnostic && r38.crv_diagnostic.m11_cohort) || {};
+    var r37A = (vs.v0_r37_live && vs.v0_r37_live.ALL) || {};
+    var r38A = (vs.v3_r38_live_all_us_macro && vs.v3_r38_live_all_us_macro.ALL) || {};
+    var btAll = bt.r38_vs_r37_all || {};
+    var mkBlk = cd.all_us_macro_blocked || {};
+    var fmBlk = cd.fomc_fed_blocked || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "Full M11 \u00b7 R38 vs R37", val: sgn(btAll.delta_r, 2) + "R", sub: "WR " + fmtFixed(r37A.wr, 2, "%") + "\u2192" + fmtFixed(r38A.wr, 2, "%") + " \u00b7 DD " + fmtFixed(r37A.mc_p95_dd, 2, "R") + "\u2192" + fmtFixed(r38A.mc_p95_dd, 2, "R") + " \u00b7 p=" + fmtFixed(btAll.p_pos, 1, "%") },
+      { title: "Ban Permanen CRVUSDT", val: sgn(crv.net_r, 2) + "R", sub: "N=" + String(crv.n || 0) + " \u00b7 WR " + fmtFixed(crv.wr, 2, "%") + " \u00b7 4 jalur (PY/YAML/UI/Rust)" },
+      { title: "Blokir Hari Makro AS (12 tgl)", val: "N=" + String(mkBlk.n || 0), sub: "FOMC/Notulen " + String(fmBlk.n || 0) + " (" + sgn(fmBlk.net_r, 2) + "R) \u00b7 All " + sgn(mkBlk.net_r, 2) + "R" },
+      { title: "Margin Harness Live", val: "$5.00 Fix", sub: "Min $5 / Max $5 \u00b7 Kelola exit tetap jalan saat blokir makro" }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    var w0 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t0 = el("table", "bta-tbl r14-tbl");
+    var h0 = el("thead"), hr0 = el("tr");
+    ["Sebelum vs Sesudah (Full M11, Timbangan Sama)", "N", "WR%", "Net R", "Stress", "HO 30%", "P95 DD", "Calmar", "PF", "LONG WR / R", "SHORT WR / R", "\u0394R / p_pos"].forEach(function (h) {
+      hr0.appendChild(el("th", null, h));
+    });
+    h0.appendChild(hr0); t0.appendChild(h0);
+    var tb0 = el("tbody");
+    [
+      ["Sebelum \u00b7 V18 R37 Live", "v0_r37_live", null],
+      ["Ablasi \u00b7 + Ban CRVUSDT", "v1_r38_ban_crv", "ban_crv_vs_r37_all"],
+      ["Ablasi \u00b7 + Ban CRV + FOMC/Notulen", "v2_r38_fomc_fed_only", "fomc_only_vs_r37_all"],
+      ["Sesudah \u00b7 V19 R38 Live (Ban CRV + Hari Makro AS)", "v3_r38_live_all_us_macro", "r38_vs_r37_all"]
+    ].forEach(function (rc) {
+      var vv = vs[rc[1]];
+      if (!vv) return;
+      var a = vv.ALL || {}, l = vv.LONG || {}, s = vv.SHORT || {};
+      var b = rc[2] ? bt[rc[2]] : null;
+      var tr = el("tr", rc[1] === "v3_r38_live_all_us_macro" ? "qk-row-live" : "");
+      [
+        rc[0], String(a.n || 0), fmtFixed(a.wr, 2, "%"), sgn(a.net_r, 2) + "R",
+        sgn(a.stress_r, 1) + "R", sgn(a.ho_net_r, 1) + "R", fmtFixed(a.mc_p95_dd, 2, "R"),
+        fmtFixed(a.calmar, 2, ""), fmtFixed(a.pf, 2, ""),
+        fmtFixed(l.wr, 2, "%") + " / " + sgn(l.net_r, 2) + "R",
+        fmtFixed(s.wr, 2, "%") + " / " + sgn(s.net_r, 2) + "R",
+        b ? (sgn(b.delta_r, 2) + "R / " + fmtFixed(b.p_pos, 1, "%")) : "BASE"
+      ].forEach(function (val, ci) {
+        var cls = (ci === 3 || ci === 4 || (ci === 11 && val !== "BASE")) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 ? "neg" : "")) : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb0.appendChild(tr);
+    });
+    t0.appendChild(tb0); w0.appendChild(t0); sec.appendChild(w0);
+
+    var w1 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t1 = el("table", "bta-tbl r14-tbl");
+    var h1 = el("thead"), hr1 = el("tr");
+    ["Cohort Hari Makro AS vs Non-Makro (Pasca Ban CRV)", "N", "WR%", "Net R", "Avg R", "Stress", "P95 DD", "PF"].forEach(function (h) {
+      hr1.appendChild(el("th", null, h));
+    });
+    h1.appendChild(hr1); t1.appendChild(h1);
+    var tb1 = el("tbody");
+    [
+      ["Semua Hari Makro AS / Fed (diblokir)", "all_us_macro_blocked"],
+      ["Khusus FOMC / Notulen Fed", "fomc_fed_blocked"],
+      ["Non-FOMC (CPI / NFP / PCE / GDP / PPI / Retail)", "non_fomc_macro_blocked"],
+      ["Hari Non-Makro (diizinkan R38 Live)", "non_macro_allowed"]
+    ].forEach(function (rc) {
+      var v = cd[rc[1]];
+      if (!v) return;
+      var tr = el("tr", rc[1] === "non_macro_allowed" ? "qk-row-live" : "");
+      [
+        rc[0], String(v.n || 0), fmtFixed(v.wr, 2, "%"), sgn(v.net_r, 2) + "R",
+        sgn(v.avg_r, 3) + "R", sgn(v.stress_r, 1) + "R", fmtFixed(v.mc_p95_dd, 2, "R"), fmtFixed(v.pf, 2, "")
+      ].forEach(function (val, ci) {
+        var cls = (ci === 3 || ci === 4 || ci === 5) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 ? "neg" : "")) : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb1.appendChild(tr);
+    });
+    t1.appendChild(tb1); w1.appendChild(t1); sec.appendChild(w1);
+
+    host.appendChild(sec);
+  }
+
   function renderR37Panel(host, ba) {
     var r37 = ba && ba.r37_study;
     if (!r37 || !r37.smc7_61d_causal) return;
@@ -5880,6 +5978,7 @@
     renderTuningHistoryPanel(shell, ba);
     renderDailyUpgradeMemoryPanel(shell, ba);
     renderR37Panel(shell, ba);
+    renderR38Panel(shell, ba);
     renderR36Panel(shell, ba);
     renderR35Panel(shell, ba);
     renderR34Panel(shell, ba);
