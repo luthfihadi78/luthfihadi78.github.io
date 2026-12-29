@@ -4085,15 +4085,22 @@
     var sec = el("section", "bta-sec r37-panel r14-audit");
     sec.id = "bta-sec-r37";
     var hd = el("div", "bta-sec-h");
-    hd.appendChild(el("h3", null, "R37 · Prioritas Antrean smc_sweep (smc7_strict LONG) Setara Engine AMD"));
-    hd.appendChild(el("span", "hint", "Khusus SINYAL stage 7/7 (non-watchlist, non-shadow) · " + String(r37.generated_at || "")));
+    hd.appendChild(el("h3", null, "R37 · Prioritas smc_sweep (smc7_strict LONG) Setara AMD + Bypass MCAP Vol≥$50jt (LONG)"));
+    hd.appendChild(el("span", "hint", "Full M11 Apple-to-Apple (Sebelum vs Sesudah) · " + String(r37.generated_at || "")));
     sec.appendChild(hd);
+
+    var fm = r37.full_m11_61d || {};
+    var fmv = fm.variants || {};
+    var fmb = fm.bootstrap || {};
+    var r36A = (fmv.v0_m11_r36_t15 && fmv.v0_m11_r36_t15.ALL) || {};
+    var r36T0A = (fmv.v0_m11_r36_t0 && fmv.v0_m11_r36_t0.ALL) || {};
+    var r37A = (fmv.v1_m11_r37_live && fmv.v1_m11_r37_live.ALL) || {};
+    var btM = fmb.r37_vs_r36_t15_all || {};
 
     var fb = r37.forensic_bank || {};
     var a2 = (r37.audit_2d_long && r37.audit_2d_long.by_engine) || [];
     var s4 = r37.smc7_61d_causal || {};
     var s5 = (r37.slot_priority_61d && r37.slot_priority_61d.slots) || {};
-    var s20 = s5.slot_20 || {};
     var btL = s4.long_t0_vs_t15_boot || {};
     var smc2 = a2.filter(function (x) { return x.kanal === "smc_sweep" && x.tipe === "SINYAL"; })[0] || {};
     var chHi = s4.long_t0_chop_ge58 || {};
@@ -4101,10 +4108,10 @@
 
     var kpi = el("div", "r14-cal-grid");
     [
+      { title: "Full M11 · R37 vs R36 (t15)", val: r37A.n ? (sgn(btM.delta_r, 2) + "R") : (sgn(btL.delta_r, 2) + "R"), sub: r37A.n ? ("WR " + fmtFixed(r36A.wr, 2, "%") + "→" + fmtFixed(r37A.wr, 2, "%") + " · Net " + sgn(r36A.net_r, 2) + "→" + sgn(r37A.net_r, 2) + "R · p=" + fmtFixed(btM.p_pos, 1, "%")) : ("t0 vs t15 p=" + fmtFixed(btL.p_pos, 1, "%")) },
       { title: "2 Hari · smc_sweep SINYAL (#1)", val: sgn(smc2.net_r, 2) + "R", sub: "N=" + String(smc2.n || 0) + " · WR " + fmtFixed(smc2.wr, 1, "%") + " · Max +" + fmtFixed(smc2.max_mfe24_pct, 2, "%") + " (" + String(smc2.top_sym || "-") + ")" },
-      { title: "61h · t0 vs t15 (LONG)", val: sgn(btL.delta_r, 2) + "R", sub: "p=" + fmtFixed(btL.p_pos, 1, "%") + " · t0 +" + fmtFixed((s4.long_t0 || {}).net_r, 2, "R") + " vs t15 " + sgn((s4.long_t15 || {}).net_r, 2) + "R" },
       { title: "61h · Bypass R22 (CHOP≥58)", val: sgn(chHi.net_r, 2) + "R", sub: "N=" + String(chHi.n || 0) + " · PF " + fmtFixed(chHi.pf, 2, "") + " vs CHOP<58 " + sgn(chLo.net_r, 2) + "R" },
-      { title: "Forensik BANKUSDT 09:55", val: "+" + fmtFixed(fb.peak_pct, 2, "%"), sub: "R36 SL4% " + sgn(fb.r36_sl4_r, 2) + "R / SL3% " + sgn(fb.r36_sl3_dirapikan_r, 2) + "R · Vol24 $" + fmtFixed(fb.pre24h_vol_usd_m, 1, "jt") }
+      { title: "MCAP Bypass · LONG-only", val: "Vol24 ≥ $50jt", sub: "BANKUSDT $" + fmtFixed(fb.pre24h_vol_usd_m, 1, "jt") + " (+43.8% peak) · SHORT tetap ≥ $15jt" }
     ].forEach(function (card) {
       var d = el("div", "r14-cal-card");
       d.appendChild(el("div", "r14-cal-lbl", card.title));
@@ -4113,6 +4120,40 @@
       kpi.appendChild(d);
     });
     sec.appendChild(kpi);
+
+    if (r37A.n) {
+      var w0 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t0 = el("table", "bta-tbl r14-tbl");
+      var h0 = el("thead"), hr0 = el("tr");
+      ["Sebelum vs Sesudah (Full M11, Timbangan Sama)", "N", "WR%", "Net R", "Stress", "HO 30%", "P95 DD", "Calmar", "PF", "LONG WR / R", "SHORT WR / R", "ΔR / p_pos"].forEach(function (h) {
+        hr0.appendChild(el("th", null, h));
+      });
+      h0.appendChild(hr0); t0.appendChild(h0);
+      var tb0 = el("tbody");
+      [
+        ["Sebelum · V17 R36 (smc7 telat 15m)", "v0_m11_r36_t15", null],
+        ["Sebelum · V17 R36 (smc7 t0, R22 hold)", "v0_m11_r36_t0", null],
+        ["Sesudah · V18 R37 Live (t0 + R22 bypass + 1.25×)", "v1_m11_r37_live", "r37_vs_r36_t15_all"]
+      ].forEach(function (rc) {
+        var vv = fmv[rc[1]];
+        if (!vv) return;
+        var a = vv.ALL || {}, l = vv.LONG || {}, s = vv.SHORT || {};
+        var b = rc[2] ? fmb[rc[2]] : null;
+        var tr = el("tr", rc[1] === "v1_m11_r37_live" ? "qk-row-live" : "");
+        [
+          rc[0], String(a.n || 0), fmtFixed(a.wr, 2, "%"), sgn(a.net_r, 2) + "R",
+          sgn(a.stress_r, 1) + "R", sgn(a.ho_net_r, 1) + "R", fmtFixed(a.mc_p95_dd, 2, "R"),
+          fmtFixed(a.calmar, 2, ""), fmtFixed(a.pf, 2, ""),
+          fmtFixed(l.wr, 2, "%") + " / " + sgn(l.net_r, 2) + "R",
+          fmtFixed(s.wr, 2, "%") + " / " + sgn(s.net_r, 2) + "R",
+          b ? (sgn(b.delta_r, 2) + "R / " + fmtFixed(b.p_pos, 1, "%")) : "BASE"
+        ].forEach(function (val, ci) {
+          var cls = (ci === 3 || ci === 4 || (ci === 11 && val !== "BASE")) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 ? "neg" : "")) : "";
+          tr.appendChild(el("td", cls, val));
+        });
+        tb0.appendChild(tr);
+      });
+      t0.appendChild(tb0); w0.appendChild(t0); sec.appendChild(w0);
+    }
 
     if (a2.length) {
       var w2 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t2 = el("table", "bta-tbl r14-tbl");
@@ -4138,9 +4179,13 @@
       t2.appendChild(tb2); w2.appendChild(t2); sec.appendChild(w2);
     }
 
+    var lblSlot = el("div", "r14-note");
+    lblSlot.textContent = "Uji Sekunder (Laboratorium Rebutan Slot — pool mentah tanpa filter S/R/Anomaly/R22 SHORT/R32 untuk menguji urutan antrean saja, bukan WR live Full M11):";
+    sec.appendChild(lblSlot);
+
     var w3 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t3 = el("table", "bta-tbl r14-tbl");
     var h3 = el("thead"), hr3 = el("tr");
-    ["Slot 61h Apples-to-Apples (M11 R36)", "Varian", "N", "WR%", "Net R", "Stress", "HO 30%", "P95 DD", "PF", "ΔR vs v0_t15"].forEach(function (h) {
+    ["Uji Rebutan Slot (61h)", "Varian", "N", "WR%", "Net R", "Stress", "HO 30%", "P95 DD", "PF", "ΔR vs v0_t15"].forEach(function (h) {
       hr3.appendChild(el("th", null, h));
     });
     h3.appendChild(hr3); t3.appendChild(h3);
