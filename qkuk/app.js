@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r38-20261230b";
+  var BUILD = "qkuk-r40-20261231a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -4227,7 +4227,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       cB.appendChild(row);
     };
     if (MB.blok) {
-      lnB("status entri", "DIBLOKIR (hari rilis makro AS / Fed)", "neg");
+      lnB("status entri", MB.mode === "fomc_fed" ? "DIBLOKIR (hari FOMC / The Fed)" : "DIBLOKIR (hari rilis makro AS / Fed)", "neg");
       if (MB.selesai_wib) lnB("buka kembali", MB.selesai_wib, "warn");
       var mbAc = MB.acara || [];
       for (var mi = 0; mi < mbAc.length; mi++) {

@@ -4085,7 +4085,7 @@
     var sec = el("section", "bta-sec r38-panel r14-audit");
     sec.id = "bta-sec-r38";
     var hd = el("div", "bta-sec-h");
-    hd.appendChild(el("h3", null, "R38 \u00b7 Ban Permanen CRVUSDT + Margin $10 Fix + Blokir Hari Rilis Makro AS / FOMC"));
+    hd.appendChild(el("h3", null, "R38/R40 \u00b7 Ban Permanen CRVUSDT + Margin $10 Fix + Blokir Khusus Hari FOMC / The Fed (V20 Live)"));
     hd.appendChild(el("span", "hint", "Full M11 Apple-to-Apple (Sebelum vs Sesudah) \u00b7 " + String(r38.generated_at || "")));
     sec.appendChild(hd);
 
@@ -4094,17 +4094,17 @@
     var cd = r38.cohorts || {};
     var crv = (r38.crv_diagnostic && r38.crv_diagnostic.m11_cohort) || {};
     var r37A = (vs.v0_r37_live && vs.v0_r37_live.ALL) || {};
-    var r38A = (vs.v3_r38_live_all_us_macro && vs.v3_r38_live_all_us_macro.ALL) || {};
-    var btAll = bt.r38_vs_r37_all || {};
+    var r40A = (vs.v2_r38_fomc_fed_only && vs.v2_r38_fomc_fed_only.ALL) || {};
+    var btFomc = bt.fomc_only_vs_r37_all || {};
     var mkBlk = cd.all_us_macro_blocked || {};
     var fmBlk = cd.fomc_fed_blocked || {};
 
     var kpi = el("div", "r14-cal-grid");
     [
-      { title: "Full M11 \u00b7 R38 vs R37", val: sgn(btAll.delta_r, 2) + "R", sub: "WR " + fmtFixed(r37A.wr, 2, "%") + "\u2192" + fmtFixed(r38A.wr, 2, "%") + " \u00b7 DD " + fmtFixed(r37A.mc_p95_dd, 2, "R") + "\u2192" + fmtFixed(r38A.mc_p95_dd, 2, "R") + " \u00b7 p=" + fmtFixed(btAll.p_pos, 1, "%") },
+      { title: "Full M11 \u00b7 V20 R40 vs R37", val: sgn(btFomc.delta_r, 2) + "R", sub: "WR " + fmtFixed(r37A.wr, 2, "%") + "\u2192" + fmtFixed(r40A.wr, 2, "%") + " \u00b7 DD " + fmtFixed(r37A.mc_p95_dd, 2, "R") + "\u2192" + fmtFixed(r40A.mc_p95_dd, 2, "R") + " \u00b7 p=" + fmtFixed(btFomc.p_pos, 1, "%") },
       { title: "Ban Permanen CRVUSDT", val: sgn(crv.net_r, 2) + "R", sub: "N=" + String(crv.n || 0) + " \u00b7 WR " + fmtFixed(crv.wr, 2, "%") + " \u00b7 4 jalur (PY/YAML/UI/Rust)" },
-      { title: "Blokir Hari Makro AS (12 tgl)", val: "N=" + String(mkBlk.n || 0), sub: "FOMC/Notulen " + String(fmBlk.n || 0) + " (" + sgn(fmBlk.net_r, 2) + "R) \u00b7 All " + sgn(mkBlk.net_r, 2) + "R" },
-      { title: "Margin Harness Live", val: "$10.00 Fix", sub: "Min $10 / Max $10 \u00b7 Kelola exit tetap jalan saat blokir makro" }
+      { title: "Blokir Khusus FOMC / The Fed (3 tgl)", val: "N=" + String(fmBlk.n || 0), sub: sgn(fmBlk.net_r, 2) + "R dihindari \u00b7 CPI/NFP tetap jalan (-30/+15m) \u00b7 All makro " + sgn(mkBlk.net_r, 2) + "R" },
+      { title: "Margin Harness Live", val: "$10.00 Fix", sub: "Min $10 / Max $10 \u00b7 Kelola exit tetap jalan saat blokir FOMC" }
     ].forEach(function (card) {
       var d = el("div", "r14-cal-card");
       d.appendChild(el("div", "r14-cal-lbl", card.title));
@@ -4124,14 +4124,14 @@
     [
       ["Sebelum \u00b7 V18 R37 Live", "v0_r37_live", null],
       ["Ablasi \u00b7 + Ban CRVUSDT", "v1_r38_ban_crv", "ban_crv_vs_r37_all"],
-      ["Ablasi \u00b7 + Ban CRV + FOMC/Notulen", "v2_r38_fomc_fed_only", "fomc_only_vs_r37_all"],
-      ["Sesudah \u00b7 V19 R38 Live (Ban CRV + Hari Makro AS)", "v3_r38_live_all_us_macro", "r38_vs_r37_all"]
+      ["Sebelumnya \u00b7 V19 R38 (Ban CRV + Semua Makro AS)", "v3_r38_live_all_us_macro", "r38_vs_r37_all"],
+      ["Sesudah \u00b7 V20 R40 Live (Ban CRV + Khusus FOMC/Notulen Fed)", "v2_r38_fomc_fed_only", "fomc_only_vs_r37_all"]
     ].forEach(function (rc) {
       var vv = vs[rc[1]];
       if (!vv) return;
       var a = vv.ALL || {}, l = vv.LONG || {}, s = vv.SHORT || {};
       var b = rc[2] ? bt[rc[2]] : null;
-      var tr = el("tr", rc[1] === "v3_r38_live_all_us_macro" ? "qk-row-live" : "");
+      var tr = el("tr", rc[1] === "v2_r38_fomc_fed_only" ? "qk-row-live" : "");
       [
         rc[0], String(a.n || 0), fmtFixed(a.wr, 2, "%"), sgn(a.net_r, 2) + "R",
         sgn(a.stress_r, 1) + "R", sgn(a.ho_net_r, 1) + "R", fmtFixed(a.mc_p95_dd, 2, "R"),
@@ -4155,10 +4155,10 @@
     h1.appendChild(hr1); t1.appendChild(h1);
     var tb1 = el("tbody");
     [
-      ["Semua Hari Makro AS / Fed (diblokir)", "all_us_macro_blocked"],
-      ["Khusus FOMC / Notulen Fed", "fomc_fed_blocked"],
-      ["Non-FOMC (CPI / NFP / PCE / GDP / PPI / Retail)", "non_fomc_macro_blocked"],
-      ["Hari Non-Makro (diizinkan R38 Live)", "non_macro_allowed"]
+      ["Semua Hari Makro AS / Fed (mode=all)", "all_us_macro_blocked"],
+      ["Khusus FOMC / Notulen Fed (diblokir penuh V20 R40)", "fomc_fed_blocked"],
+      ["Non-FOMC (CPI/NFP/PCE/GDP \u2014 diizinkan, jendela \u221230/+15m)", "non_fomc_macro_blocked"],
+      ["Hari Non-Makro (diizinkan penuh)", "non_macro_allowed"]
     ].forEach(function (rc) {
       var v = cd[rc[1]];
       if (!v) return;
