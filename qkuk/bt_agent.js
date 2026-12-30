@@ -4085,7 +4085,7 @@
     var sec = el("section", "bta-sec r38-panel r14-audit");
     sec.id = "bta-sec-r38";
     var hd = el("div", "bta-sec-h");
-    hd.appendChild(el("h3", null, "R38 \u00b7 Ban Permanen CRVUSDT + Margin $5 Fix + Blokir Hari Rilis Makro AS / FOMC"));
+    hd.appendChild(el("h3", null, "R38 \u00b7 Ban Permanen CRVUSDT + Margin $10 Fix + Blokir Hari Rilis Makro AS / FOMC"));
     hd.appendChild(el("span", "hint", "Full M11 Apple-to-Apple (Sebelum vs Sesudah) \u00b7 " + String(r38.generated_at || "")));
     sec.appendChild(hd);
 
@@ -4104,7 +4104,7 @@
       { title: "Full M11 \u00b7 R38 vs R37", val: sgn(btAll.delta_r, 2) + "R", sub: "WR " + fmtFixed(r37A.wr, 2, "%") + "\u2192" + fmtFixed(r38A.wr, 2, "%") + " \u00b7 DD " + fmtFixed(r37A.mc_p95_dd, 2, "R") + "\u2192" + fmtFixed(r38A.mc_p95_dd, 2, "R") + " \u00b7 p=" + fmtFixed(btAll.p_pos, 1, "%") },
       { title: "Ban Permanen CRVUSDT", val: sgn(crv.net_r, 2) + "R", sub: "N=" + String(crv.n || 0) + " \u00b7 WR " + fmtFixed(crv.wr, 2, "%") + " \u00b7 4 jalur (PY/YAML/UI/Rust)" },
       { title: "Blokir Hari Makro AS (12 tgl)", val: "N=" + String(mkBlk.n || 0), sub: "FOMC/Notulen " + String(fmBlk.n || 0) + " (" + sgn(fmBlk.net_r, 2) + "R) \u00b7 All " + sgn(mkBlk.net_r, 2) + "R" },
-      { title: "Margin Harness Live", val: "$5.00 Fix", sub: "Min $5 / Max $5 \u00b7 Kelola exit tetap jalan saat blokir makro" }
+      { title: "Margin Harness Live", val: "$10.00 Fix", sub: "Min $10 / Max $10 \u00b7 Kelola exit tetap jalan saat blokir makro" }
     ].forEach(function (card) {
       var d = el("div", "r14-cal-card");
       d.appendChild(el("div", "r14-cal-lbl", card.title));
