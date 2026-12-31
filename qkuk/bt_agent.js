@@ -4085,7 +4085,7 @@
     var sec = el("section", "bta-sec r38-panel r14-audit");
     sec.id = "bta-sec-r38";
     var hd = el("div", "bta-sec-h");
-    hd.appendChild(el("h3", null, "R38/R40 \u00b7 Ban Permanen CRVUSDT + Margin $10 Fix + Blokir Khusus Hari FOMC / The Fed (V20 Live)"));
+    hd.appendChild(el("h3", null, "R38/R40 \u00b7 Ban Permanen CRVUSDT + Margin $15 Fix + Blokir Khusus Hari FOMC / The Fed (V20 Live)"));
     hd.appendChild(el("span", "hint", "Full M11 Apple-to-Apple (Sebelum vs Sesudah) \u00b7 " + String(r38.generated_at || "")));
     sec.appendChild(hd);
 
@@ -4104,7 +4104,7 @@
       { title: "Full M11 \u00b7 V20 R40 vs R37", val: sgn(btFomc.delta_r, 2) + "R", sub: "WR " + fmtFixed(r37A.wr, 2, "%") + "\u2192" + fmtFixed(r40A.wr, 2, "%") + " \u00b7 DD " + fmtFixed(r37A.mc_p95_dd, 2, "R") + "\u2192" + fmtFixed(r40A.mc_p95_dd, 2, "R") + " \u00b7 p=" + fmtFixed(btFomc.p_pos, 1, "%") },
       { title: "Ban Permanen CRVUSDT", val: sgn(crv.net_r, 2) + "R", sub: "N=" + String(crv.n || 0) + " \u00b7 WR " + fmtFixed(crv.wr, 2, "%") + " \u00b7 4 jalur (PY/YAML/UI/Rust)" },
       { title: "Blokir Khusus FOMC / The Fed (3 tgl)", val: "N=" + String(fmBlk.n || 0), sub: sgn(fmBlk.net_r, 2) + "R dihindari \u00b7 CPI/NFP tetap jalan (-30/+15m) \u00b7 All makro " + sgn(mkBlk.net_r, 2) + "R" },
-      { title: "Margin Harness Live", val: "$10.00 Fix", sub: "Min $10 / Max $10 \u00b7 Kelola exit tetap jalan saat blokir FOMC" }
+      { title: "Margin Harness Live", val: "$15.00 Fix", sub: "Min $15 / Max $15 \u00b7 Kelola exit tetap jalan saat blokir FOMC" }
     ].forEach(function (card) {
       var d = el("div", "r14-cal-card");
       d.appendChild(el("div", "r14-cal-lbl", card.title));
