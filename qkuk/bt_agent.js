@@ -4079,6 +4079,88 @@
     host.appendChild(sec);
   }
 
+  function renderR42Panel(host, ba) {
+    var r42 = ba && ba.r42_study;
+    if (!r42 || !r42.variants) return;
+    var sec = el("section", "bta-sec r42-panel r14-audit");
+    sec.id = "bta-sec-r42";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R42 \u00b7 Buka smc4h SHORT TIER S (SHORT_KANAL_TOLAK=rcl4h,ob) \u2014 V22 Live"));
+    hd.appendChild(el("span", "hint", "Full M11 Dual-Scale + Des 4w R13 \u00b7 " + String(r42.generated_at || "")));
+    sec.appendChild(hd);
+
+    var vs = r42.variants || {};
+    var vfs = r42.variants_fixed_scale || {};
+    var bt = r42.bootstrap || {};
+    var btFs = r42.bootstrap_fixed_scale || {};
+    var addM = r42.added_short_m11 || {};
+    var dec = r42.dec_oos || {};
+    var d4 = (dec.dec_4w_r13_filtered && dec.dec_4w_r13_filtered.smc4h) || {};
+    var oos = (dec.oos_dec20_31_r13_filtered && dec.oos_dec20_31_r13_filtered.smc4h) || {};
+    var r41A = (vs.v0_r41_live && vs.v0_r41_live.ALL) || {};
+    var r42A = (vs.v2_r42_live_smc4h_short_mid && vs.v2_r42_live_smc4h_short_mid.ALL) || {};
+    var btMid = bt.r42_mid_vs_r41_all || {};
+    var btMidFs = btFs.r42_mid_vs_r41_all || {};
+    var lBase = (vfs.v0_r41_live && vfs.v0_r41_live.LONG) || {};
+    var obFs = btFs.ob_vs_r41_all || {};
+    var rcFs = btFs.rcl4h_vs_r41_all || {};
+    var sM = addM.smc4h || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "Full M11 \u00b7 V22 R42 vs R41", val: sgn(btMid.delta_r, 2) + "R", sub: "WR " + fmtFixed(r41A.wr, 2, "%") + "\u2192" + fmtFixed(r42A.wr, 2, "%") + " \u00b7 Calm " + fmtFixed(r41A.calmar, 2, "") + "\u2192" + fmtFixed(r42A.calmar, 2, "") + " \u00b7 p=" + fmtFixed(btMid.p_pos, 1, "%") + " (Fixed " + sgn(btMidFs.delta_r, 2) + "R)" },
+      { title: "smc4h SHORT Tambahan", val: sgn(sM.net_r, 2) + "R", sub: "M11 N=" + String(sM.n || 0) + " (" + fmtFixed(sM.wr, 1, "%") + ") \u00b7 Des 4w N=" + String(d4.n || 0) + " " + sgn(d4.net_r, 2) + "R \u00b7 OOS " + sgn(oos.net_r, 2) + "R" },
+      { title: "Sisi LONG (Tidak Diubah)", val: "0 Perubahan", sub: "N=" + String(lBase.n || 0) + " \u00b7 WR " + fmtFixed(lBase.wr, 2, "%") + " \u00b7 " + sgn(lBase.net_r, 2) + "R (Fixed \u0394R +0.00R)" },
+      { title: "ob & rcl4h Tetap Diblokir", val: "Aman", sub: "ob Fixed " + sgn(obFs.delta_r, 2) + "R \u00b7 rcl4h Fixed " + sgn(rcFs.delta_r, 2) + "R \u00b7 raw tile kompas" }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    var w0 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t0 = el("table", "bta-tbl r14-tbl");
+    var h0 = el("thead"), hr0 = el("tr");
+    ["Sebelum vs Sesudah (Full M11, Timbangan Sama)", "N", "WR%", "Net R", "Stress", "HO 30%", "P95 DD", "Calmar", "PF", "\u0394R / p_pos (w_norm)", "Fixed \u0394R", "LONG Fixed \u0394R"].forEach(function (h) {
+      hr0.appendChild(el("th", null, h));
+    });
+    h0.appendChild(hr0); t0.appendChild(h0);
+    var tb0 = el("tbody");
+    [
+      ["Sebelum \u00b7 V21 R41 Live", "v0_r41_live", null],
+      ["Sesudah \u00b7 V22 R42 Live (+smc4h SHORT MID 1.00\u00d7)", "v2_r42_live_smc4h_short_mid", "r42_mid_vs_r41_all"],
+      ["Ablasi \u00b7 +smc4h SHORT LOW 0.75\u00d7", "v1_r42_smc4h_short_low", "r42_low_vs_r41_all"],
+      ["Ablasi \u00b7 +smc4h SHORT TOP 1.25\u00d7", "v3_r42_smc4h_short_top", "r42_top_vs_r41_all"],
+      ["Ditolak \u00b7 +ob SHORT 0.75\u00d7", "v4_ablation_ob_short", "ob_vs_r41_all"],
+      ["Ditolak \u00b7 +rcl4h SHORT 0.75\u00d7", "v5_ablation_rcl4h_short", "rcl4h_vs_r41_all"]
+    ].forEach(function (rc) {
+      var vv = vs[rc[1]];
+      if (!vv) return;
+      var a = vv.ALL || {};
+      var lFs = (vfs[rc[1]] && vfs[rc[1]].LONG) || {};
+      var b = rc[2] ? bt[rc[2]] : null;
+      var bf = rc[2] ? btFs[rc[2]] : null;
+      var lDelta = (num(lFs.net_r) != null && num(lBase.net_r) != null) ? (lFs.net_r - lBase.net_r) : 0;
+      var tr = el("tr", rc[1] === "v2_r42_live_smc4h_short_mid" ? "qk-row-live" : "");
+      [
+        rc[0], String(a.n || 0), fmtFixed(a.wr, 2, "%"), sgn(a.net_r, 2) + "R",
+        sgn(a.stress_r, 2) + "R", sgn(a.ho_net_r, 2) + "R", fmtFixed(a.mc_p95_dd, 2, "R"),
+        fmtFixed(a.calmar, 2, ""), fmtFixed(a.pf, 2, ""),
+        b ? (sgn(b.delta_r, 2) + "R / " + fmtFixed(b.p_pos, 1, "%")) : "BASE",
+        bf ? (sgn(bf.delta_r, 2) + "R") : "0.00R",
+        sgn(lDelta, 2) + "R"
+      ].forEach(function (val, ci) {
+        var cls = (ci === 3 || ci === 4 || ci === 9 || ci === 10) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 || String(val).indexOf("\u2212") === 0 ? "neg" : "")) : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb0.appendChild(tr);
+    });
+    t0.appendChild(tb0); w0.appendChild(t0); sec.appendChild(w0);
+    host.appendChild(sec);
+  }
+
   function renderR41Panel(host, ba) {
     var r41 = ba && ba.r41_study;
     if (!r41 || !r41.variants) return;
@@ -6048,6 +6130,7 @@
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
     renderDailyUpgradeMemoryPanel(shell, ba);
+    renderR42Panel(shell, ba);
     renderR41Panel(shell, ba);
     renderR37Panel(shell, ba);
     renderR38Panel(shell, ba);
