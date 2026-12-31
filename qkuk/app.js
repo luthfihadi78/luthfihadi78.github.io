@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r40-20261231b";
+  var BUILD = "qkuk-r41-20261231c";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -7387,6 +7387,11 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         left.appendChild(el("span", "pos-tag trail",
           r.trail_aktif ? "\ud83e\udd80 TRAIL" : "\ud83e\udd80 1s GUARD"));
       }
+      if (r.runner_mode) {
+        var rTag = el("span", "pos-tag trail", "\ud83d\ude80 RUNNER 72j");
+        if (r.runner_htf && r.runner_htf.length) rTag.title = "Konfluensi HTF 48j: " + r.runner_htf.join(", ").toUpperCase();
+        left.appendChild(rTag);
+      }
       if (r.bounce) left.appendChild(el("span", "pos-tag warn", "BOUNCE"));
       bar.appendChild(left);
 
@@ -7396,7 +7401,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       spEnt.innerHTML = "Masuk <b>" + fp(entry) + "</b> \u2192 Mark <b>" + fp(mark) + "</b>";
       mid.appendChild(spEnt);
       var spLvl = el("span");
-      spLvl.textContent = "SL " + fp(sl) + " \u00b7 TP " + fp(tp);
+      spLvl.textContent = "SL " + fp(sl) + " \u00b7 " + (r.runner_mode ? "TP 1H<EMA50 (72j)" : ("TP " + fp(tp)));
       mid.appendChild(spLvl);
       bar.appendChild(mid);
 
@@ -7806,7 +7811,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             if (!r.alasan) return txt("\u2014", "dim");
             var s = String(r.alasan);
             var t = txt(s.length > 42 ? s.slice(0, 42) + "\u2026" : s, "dim");
-            t.title = s + (r.r_tp != null ? "\nR saat TP tersentuh " + (+r.r_tp).toFixed(2) : "")
+            t.title = s + (r.runner_mode ? "\n\ud83d\ude80 RUNNER 72j" + (r.runner_htf && r.runner_htf.length ? " (" + r.runner_htf.join(", ").toUpperCase() + ")" : "") : "")
+              + (r.r_tp != null ? "\nR saat TP tersentuh " + (+r.r_tp).toFixed(2) : "")
               + (r.tp_sentuh ? "\nTP pernah tersentuh \u2014 posisi ditahan" : "");
             return t;
           } },

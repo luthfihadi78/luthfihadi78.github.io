@@ -4079,6 +4079,77 @@
     host.appendChild(sec);
   }
 
+  function renderR41Panel(host, ba) {
+    var r41 = ba && ba.r41_study;
+    if (!r41 || !r41.variants) return;
+    var sec = el("section", "bta-sec r41-panel r14-audit");
+    sec.id = "bta-sec-r41";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R41 \u00b7 Auto Runner Mode 72j (AMD LONG + Konfluensi HTF 48j: OB1D/OB4H/SMC4H) \u2014 V21 Live"));
+    hd.appendChild(el("span", "hint", "Full M11 Apple-to-Apple + OOS Des 20\u201331 \u00b7 " + String(r41.generated_at || "")));
+    sec.appendChild(hd);
+
+    var vs = r41.variants || {};
+    var bt = r41.bootstrap || {};
+    var hc = r41.hit_counts || {};
+    var dec = r41.dec_oos || {};
+    var r40A = (vs.v0_r40_live && vs.v0_r40_live.ALL) || {};
+    var r41A = (vs.v1_r41_live_amd_htf48 && vs.v1_r41_live_amd_htf48.ALL) || {};
+    var btAll = bt.r41_vs_r40_all || {};
+    var d4 = dec.dec_4w_all_amd_htf48 || {};
+    var oos = dec.oos_dec20_31_amd_htf48 || {};
+    var lvH = dec.live_bot_amd_htf || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "Full M11 \u00b7 V21 R41 vs R40", val: sgn(btAll.delta_r, 2) + "R", sub: "WR " + fmtFixed(r40A.wr, 2, "%") + "\u2192" + fmtFixed(r41A.wr, 2, "%") + " \u00b7 DD " + fmtFixed(r40A.mc_p95_dd, 2, "R") + "\u2192" + fmtFixed(r41A.mc_p95_dd, 2, "R") + " \u00b7 p=" + fmtFixed(btAll.p_pos, 1, "%") },
+      { title: "4 Minggu Des (AMD+HTF48)", val: sgn(d4.delta_r, 2) + "R", sub: "N=" + String(d4.n || 0) + " \u00b7 -Best1 " + sgn(d4.drop_best1_delta_r, 2) + "R \u00b7 -Best2 " + sgn(d4.drop_best2_delta_r, 2) + "R" },
+      { title: "OOS Murni Des 20\u201331", val: sgn(oos.delta_r, 2) + "R", sub: "N=" + String(oos.n || 0) + " \u00b7 V0 " + sgn(oos.v0_net_r, 2) + "R \u2192 R41 " + sgn(oos.run_net_r, 2) + "R (-Best1 " + sgn(oos.drop_best1_delta_r, 2) + "R)" },
+      { title: "Mekanik Live R41", val: "72j \u00b7 No Cap", sub: "Stage -0.5R@1R \u2192 BE +0.15R@2R \u00b7 exit 1H<EMA50 \u00b7 Live HTF +" + sgn(lvH.delta_r, 2) + "R" }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    var w0 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t0 = el("table", "bta-tbl r14-tbl");
+    var h0 = el("thead"), hr0 = el("tr");
+    ["Sebelum vs Sesudah (Full M11, Timbangan Sama)", "Kena", "N", "WR%", "Net R", "Stress", "HO 30%", "P95 DD", "Calmar", "PF", "LONG WR / R", "\u0394R / p_pos"].forEach(function (h) {
+      hr0.appendChild(el("th", null, h));
+    });
+    h0.appendChild(hr0); t0.appendChild(h0);
+    var tb0 = el("tbody");
+    [
+      ["Sebelum \u00b7 V20 R40 Live", "v0_r40_live", null],
+      ["Sesudah \u00b7 V21 R41 Live (AMD + HTF 48j)", "v1_r41_live_amd_htf48", "r41_vs_r40_all"],
+      ["Ablasi \u00b7 Exact 5-syarat (+DISC+SUP/RL+v\u22655\u00d7)", "v2_r41_ablation_exact5", null],
+      ["Ablasi \u00b7 AMD + vol \u2265 5\u00d7 (tanpa HTF)", "v3_r41_ablation_vol5_no_htf", "vol5_vs_r40_all"],
+      ["Ablasi \u00b7 Semua AMD LONG (100%)", "v4_r41_ablation_all_amd", "all_amd_vs_r40_all"]
+    ].forEach(function (rc) {
+      var vv = vs[rc[1]];
+      if (!vv) return;
+      var a = vv.ALL || {}, l = vv.LONG || {};
+      var b = rc[2] ? bt[rc[2]] : null;
+      var tr = el("tr", rc[1] === "v1_r41_live_amd_htf48" ? "qk-row-live" : "");
+      [
+        rc[0], String(hc[rc[1]] || 0), String(a.n || 0), fmtFixed(a.wr, 2, "%"), sgn(a.net_r, 2) + "R",
+        sgn(a.stress_r, 1) + "R", sgn(a.ho_net_r, 1) + "R", fmtFixed(a.mc_p95_dd, 2, "R"),
+        fmtFixed(a.calmar, 2, ""), fmtFixed(a.pf, 2, ""),
+        fmtFixed(l.wr, 2, "%") + " / " + sgn(l.net_r, 2) + "R",
+        b ? (sgn(b.delta_r, 2) + "R / " + fmtFixed(b.p_pos, 1, "%")) : (rc[1] === "v2_r41_ablation_exact5" ? "0.00R (0 trigger)" : "BASE")
+      ].forEach(function (val, ci) {
+        var cls = (ci === 4 || ci === 5 || (ci === 11 && val !== "BASE" && String(val).indexOf("0 trigger") < 0)) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 ? "neg" : "")) : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb0.appendChild(tr);
+    });
+    t0.appendChild(tb0); w0.appendChild(t0); sec.appendChild(w0);
+    host.appendChild(sec);
+  }
+
   function renderR38Panel(host, ba) {
     var r38 = ba && ba.r38_study;
     if (!r38 || !r38.variants) return;
@@ -5977,6 +6048,7 @@
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
     renderDailyUpgradeMemoryPanel(shell, ba);
+    renderR41Panel(shell, ba);
     renderR37Panel(shell, ba);
     renderR38Panel(shell, ba);
     renderR36Panel(shell, ba);
