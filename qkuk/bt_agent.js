@@ -4080,6 +4080,119 @@
     host.appendChild(sec);
   }
 
+  function renderR45Panel(host, ba) {
+    var r45 = ba && ba.r45_study;
+    if (!r45 || !r45.portfolio) return;
+    var sec = el("section", "bta-sec r45-panel r14-audit");
+    sec.id = "bta-sec-r45";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R45 \u00b7 WYCKOFF 4H SHORT v2 Hold 36j + VIP Prioritas Antrean Tier \u22121 (V24 Live)"));
+    hd.appendChild(el("span", "hint", "Horizon Plateau 24\u201348j + Full M11 Dual-Scale \u00b7 " + String(r45.generated_at || "")));
+    sec.appendChild(hd);
+
+    var pf = r45.portfolio || {};
+    var b42 = r45.boot_vs_r42 || {};
+    var bf42 = r45.boot_fs_vs_r42 || {};
+    var b44 = r45.boot_vs_r44 || {};
+    var bf44 = r45.boot_fs_vs_r44 || {};
+    var v3 = (pf.V3_A0_hold36 && pf.V3_A0_hold36.ALL) || {};
+    var r44A = (pf.V1_v23_r44_live && pf.V1_v23_r44_live.ALL) || {};
+    var d34 = b44.V3_A0_hold36 || {};
+    var f34 = bf44.V3_A0_hold36 || {};
+    var d32 = b42.V3_A0_hold36 || {};
+    var f32 = bf42.V3_A0_hold36 || {};
+    var a0h36 = (r45.plateau && r45.plateau.A0_core && r45.plateau.A0_core["36"]) || {};
+    var m36 = (a0h36.gated && a0h36.gated.m11) || {};
+    var des36 = (a0h36.gated && a0h36.gated.dec_1m) || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "V24 R45 vs V23 R44", val: sgn(d34.delta_r, 2) + "R", sub: "WR " + fmtFixed(r44A.wr, 2, "%") + "\u2192" + fmtFixed(v3.wr, 2, "%") + " \u00b7 DD " + fmtFixed(r44A.mc_p95_dd, 2, "R") + "\u2192" + fmtFixed(v3.mc_p95_dd, 2, "R") + " \u00b7 Fixed " + sgn(f34.delta_r, 2) + "R (p=" + fmtFixed(f34.p_pos, 1, "%") + ")" },
+      { title: "V24 R45 vs V22 R42", val: sgn(d32.delta_r, 2) + "R", sub: "NetR " + sgn(v3.net_r, 2) + "R \u00b7 HO " + sgn(v3.ho_net_r, 2) + "R \u00b7 Fixed " + sgn(f32.delta_r, 2) + "R (p=" + fmtFixed(f32.p_pos, 1, "%") + ")" },
+      { title: "WYCKOFF 4H SHORT (36j)", val: sgn(m36.net_r, 2) + "R", sub: "M11 N=" + String(m36.n || 0) + " (" + fmtFixed(m36.wr, 1, "%") + ", PF " + fmtFixed(m36.pf, 2, "") + ") \u00b7 Des " + sgn(des36.net_r, 2) + "R (" + fmtFixed(des36.wr, 1, "%") + ")" },
+      { title: "Prioritas Antrean", val: "VIP Tier \u22121", sub: "Bobot 0.72 \u00b7 Hold 36j T5 no-BE \u00b7 LONG tetap SHADOW" }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    var w0 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t0 = el("table", "bta-tbl r14-tbl");
+    var h0 = el("thead"), hr0 = el("tr");
+    ["Sebelum vs Sesudah (Full M11, Timbangan Sama)", "N", "WR%", "Net R", "Stress", "HO 30%", "P95 DD", "Calmar", "PF", "\u0394R / p vs R44", "Fixed vs R44"].forEach(function (h) {
+      hr0.appendChild(el("th", null, h));
+    });
+    h0.appendChild(hr0); t0.appendChild(h0);
+    var tb0 = el("tbody");
+    [
+      ["Ref \u00b7 V22 R42 Live", "V0_v22_r42_base"],
+      ["Sebelum \u00b7 V23 R44 Live (24j)", "V1_v23_r44_live"],
+      ["Sesudah \u00b7 V24 R45 Live (V3 \u00b7 Hold 36j)", "V3_A0_hold36"],
+      ["Ablasi \u00b7 V4 (SOS Strict + 36j)", "V4_A0_sos_hold36"],
+      ["Ablasi \u00b7 V5 (No-Clip SL + 36j)", "V5_A1_noclip50_hold36"],
+      ["Ablasi \u00b7 V7 (SL \u2264 4.5% + 36j)", "V7_A2_cap45_hold36"]
+    ].forEach(function (rc) {
+      var vv = pf[rc[1]];
+      if (!vv) return;
+      var a = vv.ALL || {};
+      var b = b44[rc[1]];
+      var bff = bf44[rc[1]];
+      var tr = el("tr", rc[1] === "V3_A0_hold36" ? "qk-row-live" : "");
+      [
+        rc[0], String(a.n || 0), fmtFixed(a.wr, 2, "%"), sgn(a.net_r, 2) + "R",
+        sgn(a.stress_r, 2) + "R", sgn(a.ho_net_r, 2) + "R", fmtFixed(a.mc_p95_dd, 2, "R"),
+        fmtFixed(a.calmar, 2, ""), fmtFixed(a.pf, 2, ""),
+        b ? (sgn(b.delta_r, 2) + "R / " + fmtFixed(b.p_pos, 1, "%")) : "BASE",
+        bff ? (sgn(bff.delta_r, 2) + "R") : "0.00R"
+      ].forEach(function (val, ci) {
+        var cls = (ci === 3 || ci === 4 || ci === 9 || ci === 10) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 || String(val).indexOf("\u2212") === 0 ? "neg" : "")) : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb0.appendChild(tr);
+    });
+    t0.appendChild(tb0); w0.appendChild(t0); sec.appendChild(w0);
+
+    var a0p = r45.plateau && r45.plateau.A0_core;
+    if (a0p) {
+      var w1 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t1 = el("table", "bta-tbl r14-tbl");
+      var h1 = el("thead"), hr1 = el("tr");
+      ["Plateau Horizon (A0_core SHORT)", "RAW N / R", "RAW PF", "GATED WR%", "GATED Net R", "GATED PF", "\u2212BestDay", "OOS 12h", "Des 1bln"].forEach(function (h) {
+        hr1.appendChild(el("th", null, h));
+      });
+      h1.appendChild(hr1); t1.appendChild(h1);
+      var tb1 = el("tbody");
+      ["24", "30", "36", "42", "48"].forEach(function (hk) {
+        var rh = a0p[hk];
+        if (!rh) return;
+        var rm = rh.raw_m11 || {};
+        var gm = (rh.gated && rh.gated.m11) || {};
+        var go = (rh.gated && rh.gated.oos) || {};
+        var gd = (rh.gated && rh.gated.dec_1m) || {};
+        var tr = el("tr", hk === "36" ? "qk-row-live" : "");
+        [
+          hk + "j" + (hk === "36" ? " (LIVE)" : ""),
+          String(rm.n || 0) + " / " + sgn(rm.net_r, 1) + "R",
+          fmtFixed(rm.pf, 2, ""),
+          fmtFixed(gm.wr, 1, "%"),
+          sgn(gm.net_r, 2) + "R",
+          fmtFixed(gm.pf, 2, ""),
+          sgn(gm.drop_best_day_r, 2) + "R",
+          sgn(go.net_r, 2) + "R",
+          sgn(gd.net_r, 2) + "R (" + fmtFixed(gd.wr, 1, "%") + ")"
+        ].forEach(function (val, ci) {
+          var cls = (ci === 4 || ci === 6 || ci === 7 || ci === 8) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 || String(val).indexOf("\u2212") === 0 ? "neg" : "")) : "";
+          tr.appendChild(el("td", cls, val));
+        });
+        tb1.appendChild(tr);
+      });
+      t1.appendChild(tb1); w1.appendChild(t1); sec.appendChild(w1);
+    }
+    host.appendChild(sec);
+  }
+
   function renderR44Panel(host, ba) {
     var r44 = ba && ba.r44_study;
     if (!r44 || !r44.variants) return;
@@ -6230,6 +6343,7 @@
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
     renderDailyUpgradeMemoryPanel(shell, ba);
+    renderR45Panel(shell, ba);
     renderR44Panel(shell, ba);
     renderR42Panel(shell, ba);
     renderR41Panel(shell, ba);
