@@ -14,7 +14,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   /* 22 Nov — BASTION 4H (ob4h) & engine OB 1 HARI (ob1d) masuk ORDER supaya
      ikut tampil di bubbles, watchlist, tab sinyal, dan strip performa. OB 1
      jam TIDAK ditambah: 🧱 BRICK ("ob") memang sudah engine OB bar 1 jam. */
-  var DATA = null, ORDER = ["csrs", "rcl4h", "apex4h", "ob", "tile", "2h", "ob2h", "ob4h", "ob1d", "wlign", "smc4h", "combo", "amd", "oiflush", "recovery", "smc_sweep"], LEFT = 60;
+  var DATA = null, ORDER = ["csrs", "rcl4h", "apex4h", "ob", "tile", "2h", "ob2h", "ob4h", "ob1d", "wlign", "smc4h", "combo", "amd", "oiflush", "recovery", "smc_sweep", "wyckoff_reclaim"], LEFT = 60;
   /* ⚠️ GitHub Pages menyajikan index.html dgn cache-control 600 dtk, dan tab
      yang dibiarkan terbuka TIDAK PERNAH mengambil ulang HTML-nya sama sekali —
      ia hanya menarik data.json. Akibatnya pembaruan tampilan tak terlihat
@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r42-20270101a";
+  var BUILD = "qkuk-r44-20270101a";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -34,8 +34,8 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      fallback "240", interval salah. */
   /* 1 Nov — kanal "4h" (SWING) dimatikan permanen; warna kuning emasnya
      diwariskan ke ⭐ SCALP 2H (ob2h). */
-  var COLOR = { "csrs": "#10B981", "rcl4h": "#06B6D4", "apex4h": "#38BDF8", "30m": "#C792EA", "2h": "#FF6B6B", "ob": "#E8965A", "ob4h": "#E8B04B", "ob1d": "#9C7BFF", "ob2h": "#F5C542", "tile": "#8BC34A", "wlign": "#A78BFA", "smc4h": "#F472B6", "combo": "#34D399", "amd": "#F97316", "oiflush": "#22D3EE", "recovery": "#2DD4BF", "pump_a1": "#FB923C", "smc_sweep": "#38BDF8" };
-  var TVI = { "csrs": "60", "rcl4h": "240", "apex4h": "240", "30m": "30", "15m": "15", "1d": "1440", "2h": "120", "ob": "60", "ob4h": "240", "ob1d": "1440", "ob2h": "120", "tile": "30", "wlign": "30", "smc4h": "240", "combo": "60", "amd": "60", "oiflush": "60", "recovery": "5", "pump_a1": "240", "smc_sweep": "5" };
+  var COLOR = { "csrs": "#10B981", "rcl4h": "#06B6D4", "apex4h": "#38BDF8", "30m": "#C792EA", "2h": "#FF6B6B", "ob": "#E8965A", "ob4h": "#E8B04B", "ob1d": "#9C7BFF", "ob2h": "#F5C542", "tile": "#8BC34A", "wlign": "#A78BFA", "smc4h": "#F472B6", "combo": "#34D399", "amd": "#F97316", "oiflush": "#22D3EE", "recovery": "#2DD4BF", "pump_a1": "#FB923C", "smc_sweep": "#38BDF8", "wyckoff_reclaim": "#D946EF" };
+  var TVI = { "csrs": "60", "rcl4h": "240", "apex4h": "240", "30m": "30", "15m": "15", "1d": "1440", "2h": "120", "ob": "60", "ob4h": "240", "ob1d": "1440", "ob2h": "120", "tile": "30", "wlign": "30", "smc4h": "240", "combo": "60", "amd": "60", "oiflush": "60", "recovery": "5", "pump_a1": "240", "smc_sweep": "5", "wyckoff_reclaim": "240" };
 
   function $(s) { return document.querySelector(s); }
   function el(t, c, x) { var n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; }
@@ -1927,7 +1927,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   var TAB_NAME = { "csrs": "MACRO CS-RS", "rcl4h": "RECLAIM 4H", "apex4h": "APEX 4H", "30m": "REA", "2h": "HARVEST",
                    "ob": "BRICK", "ob4h": "BASTION 4H", "ob1d": "OB 1D", "ob2h": "SCALP 2H", "1h": "SNIPER", "15m": "DART",
                    "tile": "TILE 30M", "4h": "SWING 4H",
-                   "wlign": "WATCHER IGN", "smc4h": "SMC 4H", "combo": "KOMBO SHADOW", "amd": "AMD", "oiflush": "OI FLUSH", "recovery": "LONG RECOVERY", "pump_a1": "JALUR 2 PUMP", "smc_sweep": "SMC SWEEP+OB" };
+                   "wlign": "WATCHER IGN", "smc4h": "SMC 4H", "combo": "KOMBO SHADOW", "amd": "AMD", "oiflush": "OI FLUSH", "recovery": "LONG RECOVERY", "pump_a1": "JALUR 2 PUMP", "smc_sweep": "SMC SWEEP+OB", "wyckoff_reclaim": "WYCKOFF 4H" };
   /* 25 Nov (permintaan user) — kandidat dari baris WATCHLIST memakai kode
      kanal berawalan "wl" (wl2h = watchlist HARVEST 2h, wlob4h = watchlist
      BASTION 4H). Sebelum ini kode itu muncul mentah di tabel antrean dan
@@ -2306,6 +2306,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     amd: {
       w: "🧬 Watchlist AMD kosong — engine AMD mencatat sinyal saat fase Accumulation→Manipulation→Distribution terpenuhi.",
       s: "🧬 Belum ada sinyal ENGINE AMD — menunggu fase Accumulation→Manipulation (4-12j)→Distribution selesai (mode collect)."
+    },
+    wyckoff_reclaim: {
+      w: "🏛️ Watchlist WYCKOFF 4H berisi sinyal LONG (pantau/shadow) — eksekusi live fokus pada 4H SHORT.",
+      s: "🏛️ Belum ada sinyal WYCKOFF 4H — menunggu fase Cause→TR Climax→Spring/UTAD→Reclaim 4H."
     }
   };
   function kosong(tf, jenis) {
@@ -2419,7 +2423,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       [["csrs", "🚀 MACRO CS-RS"], ["rcl4h", "🧲 RECLAIM 4H"], ["apex4h", "⚡ APEX 4H"],
        ["ob", "🧱 BRICK 1H"], ["ob2h", "⭐ SCALP 2H"],
        ["ob4h", "🏰 BASTION 4H"], ["ob1d", "🏛️ OB 1D"], ["tile", "🧱 TILE 30M"],
-       ["wlign", "👁 WATCHER IGN"], ["smc4h", "🔍 SMC 4H"], ["combo", "🧪 KOMBO SHADOW"], ["amd", "🧬 AMD"], ["oiflush", "💧 OI FLUSH"], ["recovery", "Long Recovery"], ["smc_sweep", "⚡ SMC SWEEP+OB"]].forEach(function (pas) {
+       ["wlign", "👁 WATCHER IGN"], ["smc4h", "🔍 SMC 4H"], ["combo", "🧪 KOMBO SHADOW"], ["amd", "🧬 AMD"], ["oiflush", "💧 OI FLUSH"], ["recovery", "Long Recovery"], ["smc_sweep", "⚡ SMC SWEEP+OB"], ["wyckoff_reclaim", "🏛️ WYCKOFF 4H"]].forEach(function (pas) {
         var t = pas[0], P = perf(t), L = (DATA.live || {})[t] || {};
         var buka = 0;
         (L.sinyal || []).forEach(function (r) { if (String(r.st || "") === "fired") buka++; });
@@ -5233,7 +5237,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
 
   var _ANTRE_UI = { q: "", f: "all" };
   var _PUMP2_UI = { q: "", f: "all" };
-  var _TIER_S_KANAL = { wlob: 1, ob4h: 1, ob2h: 1, "2h": 1, wl2h: 1, ob: 1, amd: 1, smc4h: 1, smc_sweep: 1 };
+  var _TIER_S_KANAL = { wlob: 1, ob4h: 1, ob2h: 1, "2h": 1, wl2h: 1, ob: 1, amd: 1, smc4h: 1, smc_sweep: 1, wyckoff_reclaim: 1 };
   function _isTierSKanal(k) { return !!_TIER_S_KANAL[String(k || "").toLowerCase()]; }
   function _mkMtfLeds(aligned, avail, obCount, isShort) {
     var av = Math.max(0, Math.min(5, num(avail) != null ? Math.round(num(avail)) : 5));
@@ -9004,7 +9008,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             makin bingung dgn 3 garis bersilangan)
      Sumber sama dengan heat table & kartu live resolve: picks admin. */
   /* 20 Okt — BASTION 4H = order block 4h tier premium. */
-  var HR_NAME = { "recovery": "Long Recovery", "csrs": "Macro CS-RS", "rcl4h": "Reclaim 4h", "apex4h": "Apex 4h", "ob": "Engine OB", "30m": "Reversal 30m", "2h": "Harvest 2h", "4h": "Swing 4h", "ob4h": "Bastion 4h", "ob1d": "OB 1 hari", "ob2h": "Scalp 2h", "tile": "Tile 30m", "wlign": "Watcher Ign", "smc4h": "SMC 4h", "combo": "Kombo Shadow", "amd": "Engine AMD", "oiflush": "OI Flush 1h", "pump_a1": "Jalur 2 Pump", "smc_sweep": "SMC Sweep+OB" };
+  var HR_NAME = { "recovery": "Long Recovery", "csrs": "Macro CS-RS", "rcl4h": "Reclaim 4h", "apex4h": "Apex 4h", "ob": "Engine OB", "30m": "Reversal 30m", "2h": "Harvest 2h", "4h": "Swing 4h", "ob4h": "Bastion 4h", "ob1d": "OB 1 hari", "ob2h": "Scalp 2h", "tile": "Tile 30m", "wlign": "Watcher Ign", "smc4h": "SMC 4h", "combo": "Kombo Shadow", "amd": "Engine AMD", "oiflush": "OI Flush 1h", "pump_a1": "Jalur 2 Pump", "smc_sweep": "SMC Sweep+OB", "wyckoff_reclaim": "Wyckoff+Reclaim 4h" };
   /* 25 Sep — tinggi ter-akhir tiap batang histogram (urut h×kanal), buat
      tween antar segaran: batang MELUNCUR dari tinggi lama ke baru, persis
      histogram divergen di tab Whale. Bentuk array mengikuti urutan render. */

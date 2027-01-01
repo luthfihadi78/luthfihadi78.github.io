@@ -4,7 +4,7 @@
   "use strict";
 
   var NS = "http://www.w3.org/2000/svg";
-  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "oiflush", "recovery", "smc_sweep", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo", "amd"];
+  var ENGINE_ORDER = ["csrs", "rcl4h", "apex4h", "ob", "oiflush", "recovery", "smc_sweep", "ob2h", "ob4h", "ob1d", "tile", "2h", "wlign", "smc4h", "combo", "amd", "wyckoff_reclaim"];
   var ENGINE_META = {
     csrs:   { name: "MACRO CS-RS",     tf: "1h",  color: "#10B981", tvi: "60" },
     rcl4h:  { name: "RECLAIM 4H",      tf: "4h",  color: "#06B6D4", tvi: "240" },
@@ -22,7 +22,8 @@
     wlign:  { name: "WATCHER IGN",     tf: "30m", color: "#A78BFA", tvi: "30" },
     smc4h:  { name: "SMC 4H",          tf: "4h",  color: "#F472B6", tvi: "240" },
     combo:  { name: "KOMBO SHADOW",    tf: "1h",  color: "#34D399", tvi: "60" },
-    amd:    { name: "ENGINE AMD",      tf: "1h",  color: "#F97316", tvi: "60" }
+    amd:    { name: "ENGINE AMD",      tf: "1h",  color: "#F97316", tvi: "60" },
+    wyckoff_reclaim: { name: "WYCKOFF 4H", tf: "4h", color: "#D946EF", tvi: "240" }
   };
 
   var STATE = {
@@ -4079,6 +4080,105 @@
     host.appendChild(sec);
   }
 
+  function renderR44Panel(host, ba) {
+    var r44 = ba && ba.r44_study;
+    if (!r44 || !r44.variants) return;
+    var sec = el("section", "bta-sec r44-panel r14-audit");
+    sec.id = "bta-sec-r44";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R44 \u00b7 Prioritas Spesialis LONG/SHORT + WYCKOFF 4H+Reclaim SHORT Live (V23 Live)"));
+    hd.appendChild(el("span", "hint", "5-TF MTF Benchmark + Full M11 Dual-Scale \u00b7 " + String(r44.generated_at || "")));
+    sec.appendChild(hd);
+
+    var vs = r44.variants || {};
+    var bt = r44.bootstrap || {};
+    var bf = r44.bootstrap_fixed_scale || {};
+    var r42A = (vs.v0_r42_live && vs.v0_r42_live.ALL) || {};
+    var r44A = (vs.v1_r44_live_wyckoff4h_short && vs.v1_r44_live_wyckoff4h_short.ALL) || {};
+    var btAll = bt.r44_vs_r42_all || {};
+    var bfAll = bf.r44_vs_r42_all || {};
+    var m4s = (r44.mtf_gated && r44.mtf_gated["4h"] && r44.mtf_gated["4h"].SHORT && r44.mtf_gated["4h"].SHORT.m11) || {};
+    var o4s = (r44.mtf_gated && r44.mtf_gated["4h"] && r44.mtf_gated["4h"].SHORT && r44.mtf_gated["4h"].SHORT.oos) || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      { title: "Full M11 \u00b7 V23 R44 vs R42", val: sgn(btAll.delta_r, 2) + "R", sub: "WR " + fmtFixed(r42A.wr, 2, "%") + "\u2192" + fmtFixed(r44A.wr, 2, "%") + " \u00b7 Calm " + fmtFixed(r42A.calmar, 2, "") + "\u2192" + fmtFixed(r44A.calmar, 2, "") + " \u00b7 Fixed " + sgn(bfAll.delta_r, 2) + "R (p=" + fmtFixed(bfAll.p_pos, 1, "%") + ")" },
+      { title: "WYCKOFF 4H SHORT (LIVE)", val: sgn(m4s.net_r, 2) + "R", sub: "M11 N=" + String(m4s.n || 0) + " (" + fmtFixed(m4s.wr, 1, "%") + ", PF " + fmtFixed(m4s.pf, 2, "") + ") \u00b7 OOS N=" + String(o4s.n || 0) + " " + sgn(o4s.net_r, 2) + "R" },
+      { title: "Spesialis LONG Tier \u22121", val: "4 Kanal", sub: "amd \u00b7 smc7_strict \u00b7 smc4h \u00b7 oiflush (ob LONG bobot 0.64)" },
+      { title: "Spesialis SHORT Tier \u22121", val: "8 Kanal", sub: "wlob \u00b7 wl2h \u00b7 ob4h \u00b7 csrs \u00b7 wyckoff_reclaim \u00b7 ob2h \u00b7 smc4h \u00b7 2h" }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    var w0 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t0 = el("table", "bta-tbl r14-tbl");
+    var h0 = el("thead"), hr0 = el("tr");
+    ["Sebelum vs Sesudah (Full M11, Timbangan Sama)", "N", "WR%", "Net R", "Stress", "HO 30%", "P95 DD", "Calmar", "PF", "\u0394R / p_pos (w_norm)", "Fixed \u0394R"].forEach(function (h) {
+      hr0.appendChild(el("th", null, h));
+    });
+    h0.appendChild(hr0); t0.appendChild(h0);
+    var tb0 = el("tbody");
+    [
+      ["Sebelum \u00b7 V22 R42 Live", "v0_r42_live", null],
+      ["Sesudah \u00b7 V23 R44 Live (+wyckoff_reclaim 4H SHORT MID)", "v1_r44_live_wyckoff4h_short", "r44_vs_r42_all"],
+      ["Ablasi \u00b7 +wyckoff_reclaim 4H BOTH (L+S)", "v2_r44_ablation_wyckoff4h_both", "r44_both_vs_r42_all"],
+      ["Ablasi \u00b7 +wyckoff_reclaim 2H SHORT", "v3_r44_ablation_wyckoff2h_short", "r44_2h_vs_r42_all"]
+    ].forEach(function (rc) {
+      var vv = vs[rc[1]];
+      if (!vv) return;
+      var a = vv.ALL || {};
+      var b = rc[2] ? bt[rc[2]] : null;
+      var bff = rc[2] ? bf[rc[2]] : null;
+      var tr = el("tr", rc[1] === "v1_r44_live_wyckoff4h_short" ? "qk-row-live" : "");
+      [
+        rc[0], String(a.n || 0), fmtFixed(a.wr, 2, "%"), sgn(a.net_r, 2) + "R",
+        sgn(a.stress_r, 2) + "R", sgn(a.ho_net_r, 2) + "R", fmtFixed(a.mc_p95_dd, 2, "R"),
+        fmtFixed(a.calmar, 2, ""), fmtFixed(a.pf, 2, ""),
+        b ? (sgn(b.delta_r, 2) + "R / " + fmtFixed(b.p_pos, 1, "%")) : "BASE",
+        bff ? (sgn(bff.delta_r, 2) + "R") : "0.00R"
+      ].forEach(function (val, ci) {
+        var cls = (ci === 3 || ci === 4 || ci === 9 || ci === 10) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 || String(val).indexOf("\u2212") === 0 ? "neg" : "")) : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb0.appendChild(tr);
+    });
+    t0.appendChild(tb0); w0.appendChild(t0); sec.appendChild(w0);
+
+    if (r44.mtf_gated) {
+      var w1 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t1 = el("table", "bta-tbl r14-tbl");
+      var h1 = el("thead"), hr1 = el("tr");
+      ["TF", "Side", "M11 N/d", "M11 WR%", "M11 Net R", "PF", "-BestD", "OOS N/d", "OOS WR%", "OOS Net R", "Des 1bln Net R"].forEach(function (h) {
+        hr1.appendChild(el("th", null, h));
+      });
+      h1.appendChild(hr1); t1.appendChild(h1);
+      var tb1 = el("tbody");
+      ["15m", "1h", "2h", "4h", "1d"].forEach(function (tf) {
+        ["LONG", "SHORT"].forEach(function (sd) {
+          var d = r44.mtf_gated[tf] && r44.mtf_gated[tf][sd];
+          if (!d) return;
+          var m = d.m11 || {}, o = d.oos || {}, dm = d.dec_1m || {};
+          var tr = el("tr", (tf === "4h" && sd === "SHORT") ? "qk-row-live" : "");
+          [
+            tf, sd, String(m.n || 0) + "/" + String(m.days || 0), fmtFixed(m.wr, 1, "%"),
+            sgn(m.net_r, 2) + "R", fmtFixed(m.pf, 2, ""), sgn(m.drop_best_day_r, 2) + "R",
+            String(o.n || 0) + "/" + String(o.days || 0), fmtFixed(o.wr, 1, "%"),
+            sgn(o.net_r, 2) + "R", sgn(dm.net_r, 2) + "R"
+          ].forEach(function (val, ci) {
+            var cls = (ci === 4 || ci === 6 || ci === 9 || ci === 10) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 || String(val).indexOf("\u2212") === 0 ? "neg" : "")) : "";
+            tr.appendChild(el("td", cls, val));
+          });
+          tb1.appendChild(tr);
+        });
+      });
+      t1.appendChild(tb1); w1.appendChild(t1); sec.appendChild(w1);
+    }
+    host.appendChild(sec);
+  }
+
   function renderR42Panel(host, ba) {
     var r42 = ba && ba.r42_study;
     if (!r42 || !r42.variants) return;
@@ -6130,6 +6230,7 @@
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
     renderDailyUpgradeMemoryPanel(shell, ba);
+    renderR44Panel(shell, ba);
     renderR42Panel(shell, ba);
     renderR41Panel(shell, ba);
     renderR37Panel(shell, ba);
