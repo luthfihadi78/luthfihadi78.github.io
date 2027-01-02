@@ -97,7 +97,7 @@
     return [ema?.[0],gap?.[0],agent?.aksi==="tunggu" ? "agen menyarankan tunggu" : ""].filter(Boolean).join(" · ");
   }
 
-  function collectTrades() {
+  function collectTrades(full) {
     const bot = curData && curData.bot;
     if (bot?.mode !== "live") return [];
     const out = [];
@@ -117,12 +117,13 @@
         entry:Number(r.entry), last:number(r.mark), exit:number(r.exit),
         sl:number(r.sl), tp:number(r.tp), leverage:number(r.leverage),
         pnlR:kind==="closed" ? number(r.r) : null, roiPct:null,
+        closedAt:kind==="closed" && Number.isFinite(time) ? time : null, minutes:number(r.umur_menit),
         status:kind==="open" ? "POSISI BOT" : String(r.status || "DITUTUP").toUpperCase(),
         waktu:Number.isFinite(time) ? new Date(time).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" WIB" : r.waktu || ""
       });
     }
     (bot.terbuka || []).forEach(r=>add(r,"open"));
-    (bot.riwayat || []).forEach(r=>add(r,"closed"));
+    ((full === true && bot.riwayat_penuh) || bot.riwayat || []).forEach(r=>add(r,"closed"));
     return out;
   }
 
@@ -518,7 +519,7 @@
     host.querySelector('[data-desk="'+key+'"]')?.focus({preventScroll:true});
   }
   function isLocal() {
-    return ["ideas","learn","signal","brief","calendar"].includes(S.topicMode);
+    return ["ideas","recap","learn","signal","brief","calendar"].includes(S.topicMode);
   }
   function clearVideo() {
     if (S.videoTimer) clearInterval(S.videoTimer);
@@ -530,7 +531,7 @@
   function render() {
     if (!host) return;
     if (!desk) desk = window.QkukCreatorDesk({
-      go: go, trades: collectTrades, snapshot: () => curData,
+      go: go, trades: collectTrades, history: () => collectTrades(true).filter(t => t.kind === "closed"), snapshot: () => curData,
       toVideo: function(m, text) {
         if (S.busyMsg) { alert("Tunggu proses Rust selesai."); return; }
         if (S.newsPrompt && !confirm("Ganti naskah dan pratinjau Video AI sebelumnya?")) return;

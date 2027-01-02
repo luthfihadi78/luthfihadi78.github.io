@@ -4286,7 +4286,8 @@ button.r5-track:is(:hover,.selected){background:linear-gradient(90deg,#1b483c85,
 
 /* Creator Studio — desktop workspace, mobile reading order: source, script, cover. */
 #creator{scroll-margin-top:86px;overflow-wrap:anywhere}
-#creator [hidden],#creator .cd-note:empty,#creator .cr-err:empty{display:none}
+#creator [hidden]{display:none!important}
+#creator .cd-note:empty,#creator .cr-err:empty{display:none}
 #creator .cr-shell{gap:16px;padding-top:0}
 #creator .cr-shell *{min-width:0}
 #creator :is(h2,h3,h4,p){margin:0}
@@ -4336,6 +4337,13 @@ button.r5-track:is(:hover,.selected){background:linear-gradient(90deg,#1b483c85,
 #creator .cr-btn-pri:hover:enabled{background:#9ef6d5}
 #creator button:disabled{cursor:not-allowed;opacity:.55}
 #creator .cr-act-row>*{flex:auto}
+#creator .cd-recap-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border:1px solid var(--line-2);border-radius:var(--r);padding:12px}
+#creator .cd-recap-sum>div{display:grid;gap:4px;min-width:0}
+#creator .cd-recap-sum b{font:600 19px/1.2 var(--mono);color:var(--ac)}
+#creator .cd-recap-list{display:grid;gap:6px;max-height:340px;overflow:auto}
+#creator .cd-recap-list .cd-idea:disabled{opacity:.45;cursor:not-allowed}
+#creator .cd-recap-list .cd-idea .is-win{color:var(--ac)}
+#creator :is(.cd-recap-sum,.cd-recap-list .cd-idea) b.is-loss{color:var(--dn,#f08a7e)}
 #creator .cd-two,#creator .cd-schedule{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #creator .cd-schedule{grid-template-columns:1.25fr 1fr;border-top:1px solid var(--line);padding-top:12px}
 #creator .cd-check{display:flex;gap:8px;align-items:start;color:var(--fg-2);font-size:12px}

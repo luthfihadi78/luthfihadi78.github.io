@@ -11,7 +11,7 @@
   const stamp = date => date.replace("T", " ") + " WIB";
   const formats = { feed: "Instagram · Caption", video: "Reels / TikTok · Naskah", slides: "Carousel · 5 slide",
     prompt: "Prompt video · 60 detik + SS", thread: "X / Threads · Utas", chat: "Telegram / WhatsApp" };
-  const menus = { ideas: "Ide harian", signal: "Sinyal gratis", learn: "Edukasi", brief: "Berita",
+  const menus = { ideas: "Ide harian", recap: "Rekap trade", signal: "Sinyal gratis", learn: "Edukasi", brief: "Berita",
     calendar: "Kalender", daytrade: "Jurnal bot", news: "Video AI", queue: "Antrean & A/B" };
   const sources = {
     gas: ["Ethereum.org · Gas", "https://ethereum.org/id/gas/"],
@@ -109,6 +109,88 @@
       "Gunakan contoh publik dan sorot hanya status serta gas used.", "gas"]
   ];
 
+  // ── Rekap trade: bahan video dari jurnal yang sudah ditutup. Nominal dolar tidak pernah ikut. ──
+  const rText = r => (r < 0 ? "−" : "+") + Math.abs(r).toFixed(2).replace(".", ",") + "R";
+  const coin = sym => sym.replace(/USDT$/, "").replace(/^1000(?=[A-Z])/, "");
+  const sum = rows => rows.reduce((total,t) => total + t.r, 0);
+  const clock = ms => wib(ms).slice(11);
+  const shortDate = ms => dateLabel(wib(ms).slice(0,10), {day:"numeric",month:"short"});
+  const hours = minutes => minutes == null ? "—" : minutes < 90 ? Math.round(minutes) + " menit" : (minutes/60).toFixed(1).replace(".",",") + " jam";
+  // Cara kerja engine, bukan bukti untuk trade tertentu. Level tetap harus dicocokkan di chart.
+  const engineNotes = {
+    OB:["1 jam","ob"], OB2H:["2 jam","ob"], OB4H:["4 jam","ob"], OB1D:["1 hari","ob"],
+    AMD:["30 menit / 1 jam","amd"], SMC4H:["4 jam","smc"], SMC_SWEEP:["","sweep"]
+  };
+  function engineReason(t) {
+    const [tf,type] = engineNotes[t.kanal] || [];
+    const down = t.dir === "short";
+    if (type === "ob") return "Harga kembali menyentuh order block " + tf + " lalu " + (down ? "ditolak turun" : "memantul naik") + ". Cek FVG di dekat zona.";
+    if (type === "amd") return "Harga bergerak sempit, " + (down ? "naik sebentar sebagai jebakan, lalu jebol ke bawah" : "turun sebentar sebagai jebakan, lalu tembus ke atas") + " (pola AMD).";
+    if (type === "smc") return "Struktur 4 jam condong " + (down ? "turun" : "naik") + ". Cek BOS, order block dan FVG di chart.";
+    if (type === "sweep") return "Likuiditas di " + (down ? "atas" : "bawah") + " tersapu, lalu harga berbalik dari order block.";
+    return "";
+  }
+  const exits = { TP:"target kena", "TRAIL +":"trailing stop, terkunci untung", "TRAIL −":"trailing stop", SL:"stop loss kena", "DITUTUP BURSA":"ditutup di bursa" };
+  const recapHooks = {
+    timing:"Pembuka · Waktu entri", result:"Pembuka · Hasil akhir", why:"Pembuka · Kenapa entri", loss:"Pembuka · Yang rugi dulu"
+  };
+  const sides = rows => { const s = [...new Set(rows.map(t => t.dir))]; return s.length === 1 ? s[0] : "trade"; };
+  function recapHook(d, rows) {
+    const n = rows.length, lose = rows.filter(t => t.r < 0).sort((a,b) => a.r-b.r)[0];
+    if (d.hookKey === "timing") return (d.context?.trim() ? "Pasar tiba-tiba bergerak. " : "") + n + " posisi " + sides(rows) + " ini sudah terbuka duluan.";
+    if (d.hookKey === "why") return "Kenapa " + sides(rows) + " " + coin(rows[0].sym) + "? Jawabannya ada di satu zona.";
+    if (d.hookKey === "loss" && lose) return coin(lose.sym) + " " + rText(lose.r) + ". Ini yang salah dibaca.";
+    return n + " trade, hasilnya " + rText(sum(rows)) + ".";
+  }
+  function recapMaterial(d) {
+    const rows = d.rows || [], all = d.all || {n:0,win:0,r:0};
+    const title = "Day " + (d.day || 1) + " trading";
+    const error = !rows.length ? "Pilih minimal satu trade yang sudah ditutup." :
+      rows.some(t => !t.reason?.trim()) ? "Tulis alasan entri untuk " + rows.filter(t => !t.reason?.trim()).map(t => coin(t.sym)).join(", ") + "." :
+      d.context?.trim() && !d.contextSource?.trim() ? "Isi sumber dan waktu kabar pasar." : "";
+    const day = "Semua trade " + (d.label || "") + " · " + all.n + " ditutup, " + all.win + " untung, net " + rText(all.r);
+    return { series:"Rekap trade", title, error, recap:d, rows:rows.map(t => [coin(t.sym),rText(t.r),t.r < 0]),
+      hook:rows.length ? recapHook(d,rows) : "Pilih trade dari jurnal.",
+      points:[rows.map(t => coin(t.sym) + " " + t.dir + " " + rText(t.r)).join(" · ") + (rows.length > 1 ? "\nTotal pilihan " + rText(sum(rows)) : ""),
+        rows.map(t => coin(t.sym) + " — " + (t.reason?.trim() || "…")).join("\n"),
+        [d.context?.trim() && "Kabar pasar — " + d.context.trim() + " (" + (d.contextSource?.trim() || "…") + ")", day + "."].filter(Boolean).join("\n")],
+      cover:day, cta:"Follow @qkuklagi buat berita crypto, info sinyal dan seputar Web3.",
+      visual:"Grafik candle 3D dari data asli. Sorot zona entri, lalu perlihatkan jalan harga sampai keluar.",
+      tags:"#DayTrading #JurnalTrading #CryptoIndonesia" };
+  }
+  function recapPrompt(m) {
+    const d = m.recap, rows = d.rows || [], length = Number(d.length) || 45;
+    const at = part => String(Math.round(length*part)).padStart(2,"0");
+    const span = (a,b,text) => at(a) + "–" + at(b) + " dtk / " + text;
+    return [
+      m.error && "DRAF · " + m.error,
+      "Buat video Instagram Story QKUK berbahasa Indonesia, vertikal 9:16, 1080 × 1920, 30 fps, " + length + " detik (maksimal 60).",
+      "Templat gaya: promo/qkuk_terminal_fitur_60s.mp4. Contoh rekap: video conten creator/2027-01-02/02-day1-short-pepe-fet-zro. Suara narator Umbriel, gaya ngobrol santai, takarir muncul per kata di area aman.",
+      "\nJudul · " + m.title + (rows.length ? " " + sides(rows) : ""),
+      "Pembuka · " + m.hook,
+      "\nDATA TRADE (jurnal bot live, waktu WIB)",
+      ...rows.map((t,i) => (i+1) + ". " + t.sym + " " + t.dir.toUpperCase() + " · engine " + t.kanal +
+        "\n   Entri " + priceText(t.entry) + (t.opened ? " pada " + shortDate(t.opened) + " " + clock(t.opened) : "") +
+        " → keluar " + (t.exit ? priceText(t.exit) : "—") + " pada " + shortDate(t.closed) + " " + clock(t.closed) + " · " + hours(t.minutes) +
+        "\n   Hasil " + rText(t.r) + " · " + (exits[t.status] || t.status.toLowerCase()) +
+        "\n   Alasan entri · " + (t.reason?.trim() || "BELUM DIISI") + (t.agent ? "\n   Catatan agen · " + t.agent : "")),
+      rows.length && "Total trade di video " + rText(sum(rows)) + " (" + rows.length + " trade).",
+      m.cover + ".",
+      d.context?.trim() && "\nKABAR PASAR\n" + d.context.trim() + "\nSumber · " + (d.contextSource?.trim() || "BELUM DIISI"),
+      "\nALUR",
+      span(0,.11,"Pembuka di atas. Gerakkan candle atau angka sejak frame pertama."),
+      span(.11,.23,m.title + ". Munculkan koin satu per satu dengan hasil R, lalu totalnya."),
+      span(.23,.62,"Bedah grafik tiap koin dengan singkat. Gambar zona dari alasan entri, tandai titik entri dan stop loss, lalu jalankan candle sampai keluar."),
+      span(.62,.80,d.context?.trim() ? "Kabar pasar dan sumbernya. Cocokkan jamnya dengan jam entri. Jika posisi sudah terbuka sebelum kabar keluar, katakan bot tidak tahu kabar itu." : "Tunjukkan apa yang menggerakkan harga setelah entri. Jika penyebabnya tidak diketahui, katakan begitu."),
+      span(.80,.88,"Perlihatkan hasil semua trade pada periode itu, termasuk yang rugi."),
+      span(.88,1,m.cta + " Tahan @qkuklagi sampai frame terakhir. Cantumkan “Bukan nasihat keuangan. Futures berisiko tinggi.”"),
+      "\nATURAN",
+      "Ambil candle Binance Futures yang asli. Cocokkan order block, FVG dan level dengan data sebelum digambar. Jika alasan entri tidak terbukti di chart, beri tahu saya dan jangan digambar.",
+      "Jangan tampilkan saldo, nominal dolar, leverage atau ukuran posisi. Jangan menjanjikan hasil atau membuat sinyal baru.",
+      "Simpan MP4, sampul, caption dan subtitel di video conten creator/" + d.date + "."
+    ].filter(Boolean).join("\n");
+  }
+
   const node = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -164,6 +246,8 @@
       status: "Draf", format: "feed", ratio: "4:5", edits: {}, hook: 0 };
     if (mode === "signal") Object.assign(d, {time:wib().slice(-5), format: "chat", side: "LONG", tf: "15m",
       until: wib(Date.now() + 3600000), pair: "", entry: "", sl: "", tp: "", reason: ""});
+    if (mode === "recap") Object.assign(d, {time:wib().slice(-5), format:"prompt", ratio:"9:16", day:1, length:"45", period:"", rows:[],
+      all:null, label:"", hookKey:"result", context:"", contextSource:""});
     if (mode === "brief") Object.assign(d, {time:wib().slice(-5), headline: "", source: "", published: "", fact: "", angle: "", checked: false});
     return d;
   }
@@ -199,6 +283,7 @@
     return d.checked ? "" : "Cocokkan dengan sumber asli sebelum mengekspor.";
   }
   function material(d) {
+    if (d.mode === "recap") return recapMaterial(d);
     if (d.mode === "signal") {
       const issue=levelError(d);
       const error = signalError(d,issue);
@@ -233,6 +318,7 @@
       tags: (series === "Web3" ? "#Web3 #Ethereum" : "#BelajarTrading #DayTrading") + " #CryptoIndonesia" };
   }
   function videoPrompt(m) {
+    if (m.recap) return recapPrompt(m);
     const signal=!!m.levels;
     const news=m.series==="Berita crypto";
     return [
@@ -315,6 +401,13 @@
       paragraph(m.slide,640,50,8,"#f4fcf9");
       c.fillStyle=accent;
       c.fillRect(84,1135,912*m.page/5,8);
+    } else if (m.rows) {
+      m.rows.slice(0,4).forEach(([label,value,loss],i) => {
+        const y = 610 + i * 112;
+        line(label,84,y,"bold 62px Arial, sans-serif","#f4fcf9",430);
+        line(value,560,y,"bold 74px monospace",loss ? "#ffa99d" : accent,436);
+      });
+      paragraph(m.cover,1060,34,3,"#ccdfd6");
     } else if (m.levels) {
       m.levels.forEach(([label,value],i) => {
         const y = 640 + i * 116;
@@ -339,7 +432,7 @@
   }
 
   const STORAGE = "qkuk.creator.planner.v1";
-  function createDesk({ go, trades, snapshot, toVideo }) {
+  function createDesk({ go, trades, history, snapshot, toVideo }) {
     let mode, current, repaint, dataNotice = "";
     const working = {};
     let selectedDate = today(), round = 0, filter = "Semua";
@@ -501,6 +594,91 @@
         note("Rasio memakai jarak ke stop sebelum biaya dan slippage. Hanya bahan konten, tanpa order."));
       return panel;
     }
+    function recapSource() {
+      const d = current;
+      const panel = section("Pilih trade");
+      const closed = history().filter(t => t.closedAt && t.pnlR != null).sort((a,b) => b.closedAt-a.closedAt);
+      const dayOf = t => wib(t.closedAt).slice(0,10);
+      const inPeriod = key => closed.filter(t => key === "24h" ? t.closedAt > Date.now()-DAY : dayOf(t) === key);
+      const describe = (key,rows) => (key === "24h" ? "24 jam terakhir" : key === today() ? "Hari ini" : key === dayAt(today(),-1) ? "Kemarin" :
+        dateLabel(key,{weekday:"short",day:"numeric",month:"short"})) + " · " + rows.length + " trade · " + rText(rows.reduce((n,t) => n+t.pnlR,0));
+      const keys = ["24h",...new Set(closed.map(dayOf))].filter(key => inPeriod(key).length).slice(0,15);
+      panel.append(button("Muat jurnal terbaru dari terminal",repaint,"cd-link"));
+      const row = t => ({ key:t.key, sym:t.sym, dir:t.dir, kanal:t.kanal, entry:t.entry, exit:t.exit, r:t.pnlR, status:t.status, closed:t.closedAt,
+        opened:t.minutes == null ? null : t.closedAt - t.minutes*60000, minutes:t.minutes, agent:t.indicators, reason:engineReason(t) });
+      // Total periode selalu dihitung dari semua trade, termasuk yang tidak dipilih.
+      function setPeriod(key) {
+        const list = inPeriod(key);
+        d.period = key;
+        d.label = key === "24h" ? "24 jam terakhir" : dateLabel(key,{day:"numeric",month:"long",year:"numeric"});
+        d.all = {n:list.length, win:list.filter(t => t.pnlR > 0).length, r:list.reduce((n,t) => n+t.pnlR,0)};
+      }
+      const byR = key => inPeriod(key).sort((a,b) => b.pnlR-a.pnlR);
+      function pick(list) {
+        const old = new Map(d.rows.map(t => [t.key,t]));
+        d.rows = list.map(t => old.get(t.key) || row(t));
+      }
+      const mixed = key => { const list = byR(key), low = list.at(-1); return low?.pnlR < 0 && list.length > 2 ? [...list.slice(0,2),low] : list.slice(0,3); };
+      function commit() { updateFields(); repaint(); }
+      if (!keys.length && !d.rows.length) {
+        panel.append(note("Belum ada trade live yang ditutup di jurnal. Tunggu data terminal, lalu muat ulang."));
+        return panel;
+      }
+      if (!d.period && keys.length) {
+        const yesterday = dayAt(today(),-1);
+        setPeriod(keys.includes(yesterday) ? yesterday : keys.find(k => k !== "24h"));
+        pick(mixed(d.period));
+        remember();
+      }
+      if (keys.length) {
+        const options = Object.fromEntries(keys.map(key => [" "+key,describe(key,inPeriod(key))]));
+        if (!keys.includes(d.period)) options[" "+d.period] = (d.label || "Draf") + " · tersimpan di draf";
+        panel.append(select("Periode trade",options," "+d.period,v => {
+          const key = v.trim();
+          if (!keys.includes(key)) return;
+          setPeriod(key); d.rows = []; pick(mixed(key)); commit();
+        }));
+      }
+      const all = d.all || {n:0,win:0,r:0};
+      panel.append(box("cd-recap-sum",box("",node("b",all.r < 0 ? "is-loss" : "",rText(all.r)),tag("Net R periode")),
+        box("",node("b","",all.win + "/" + all.n),tag("Untung")),box("",node("b",sum(d.rows) < 0 ? "is-loss" : "",rText(sum(d.rows))),tag("Dipilih"))));
+      const list = keys.includes(d.period) ? inPeriod(d.period) : [];
+      if (list.length) {
+        panel.append(box("cr-act-row",button("Campur",() => { pick(mixed(d.period)); commit(); }),
+          button("Profit terbesar",() => { pick(byR(d.period).filter(t => t.pnlR > 0).slice(0,3)); commit(); }),
+          button("Yang rugi",() => { pick(byR(d.period).filter(t => t.pnlR < 0).reverse().slice(0,3)); commit(); })));
+        const table = box("cd-recap-list");
+        list.forEach(t => {
+          const on = d.rows.some(x => x.key === t.key);
+          const b = button("",() => {
+            if (on) d.rows = d.rows.filter(x => x.key !== t.key);
+            else if (d.rows.length < 4) d.rows.push(row(t));
+            commit();
+          },"cd-idea");
+          b.disabled = !on && d.rows.length >= 4;
+          b.append(box("cd-between",node("b","",coin(t.sym) + " " + t.dir),node("b",t.pnlR < 0 ? "is-loss" : "is-win",rText(t.pnlR))),
+            note(t.kanal + " · tutup " + clock(t.closedAt) + " · " + hours(t.minutes) + " · " + (exits[t.status] || t.status.toLowerCase())));
+          b.setAttribute("aria-pressed",String(on));
+          table.append(b);
+        });
+        panel.append(table,note("Pilih sampai 4 koin. Net R periode tetap menghitung semua trade."));
+      }
+      d.rows.forEach(t => panel.append(input("Alasan entri " + coin(t.sym) + " · " + rText(t.r),t.reason,v => { t.reason=v; updateFields(); },"area",
+        "Order block, FVG, sapuan likuiditas… Cek dulu di chart.")));
+      if (d.rows.length) panel.append(note("Alasan awal diambil dari cara kerja engine. Cocokkan dengan chart sebelum dipakai."));
+      const feed = snapshot()?.bot?.berita, item = feed?.berita;
+      const change = key => v => { d[key]=v; updateFields(); };
+      panel.append(input("Kabar pasar · opsional",d.context,change("context"),"area","Peristiwa yang menggerakkan harga setelah entri"),
+        input("Sumber & waktu kabar",d.contextSource,change("contextSource"),"text","Nama media, tanggal dan jam WIB"));
+      if (item?.judul) panel.append(button("Ambil kabar dari terminal: " + item.judul,() => {
+        d.context=item.judul; d.contextSource=[].concat(item.sumber || []).join(", ") + " · dipantau " + (feed.dibuat || "—").replace("T"," ").slice(0,16) + " WIB"; commit();
+      },"cd-link"));
+      const day = input("Day ke-",String(d.day),v => { d.day=Math.max(1,Math.min(9999,parseInt(v,10) || 1)); updateFields(); },"number");
+      day.lastChild.min = "1";
+      panel.append(box("cd-two",day,select("Durasi video",{"30":"30 detik","45":"45 detik","60":"60 detik"},d.length,change("length"))),
+        select("Gaya pembuka rekap",recapHooks,d.hookKey,change("hookKey")));
+      return panel;
+    }
     function newsSource() {
       const panel = section("Meja berita");
       panel.append(button("Perbarui judul dari terminal",repaint,"cd-link"));
@@ -589,7 +767,7 @@
       const copy = button("Salin naskah",async()=>{
         validate();
         if (copy.disabled) return;
-        try { await navigator.clipboard.writeText(text.value); notify(d.format==="prompt" ? "Prompt tersalin. Lampirkan SS-penutup.png secara terpisah." : "Naskah tersalin."); }
+        try { await navigator.clipboard.writeText(text.value); notify(d.format==="prompt" && mode==="recap" ? "Prompt tersalin. Tempel ke Claude untuk dibuatkan video." : d.format==="prompt" ? "Prompt tersalin. Lampirkan SS-penutup.png secara terpisah." : "Naskah tersalin."); }
         catch (_) { text.focus(); text.select(); notify("Pilih Salin di perangkatmu atau gunakan Ctrl/Cmd + C."); }
       },"cr-btn-pri");
       const txt = button("Unduh TXT",()=>{
@@ -625,7 +803,7 @@
         if (png.disabled) return;
         const a=node("a");
         a.href=d.format==="prompt" && hasImage() ? attached.src : canvas.toDataURL("image/png");
-        a.download=d.format==="prompt" ? "SS-penutup.png" : stem()+(+pages.value ? "-slide-"+pages.value : "")+".png";
+        a.download=d.format==="prompt" && mode!=="recap" ? "SS-penutup.png" : stem()+(+pages.value ? "-slide-"+pages.value : "")+".png";
         a.click();
       });
       const video = button("Bawa ke Video AI →",()=>{
@@ -634,11 +812,11 @@
       function count() {
         const words=text.value.trim().split(/\s+/).filter(Boolean).length;
         counter.textContent=Array.from(text.value).length + " karakter · " + words + " kata" +
-          (d.format==="prompt" ? " · Video 60 dtk" : " · ±" + Math.ceil(words/2.2) + " dtk");
+          (d.format==="prompt" ? " · Video " + (d.length || 60) + " dtk" : " · ±" + Math.ceil(words/2.2) + " dtk");
       }
       // Draf riset dapat disalin untuk pemeriksaan. Kartu sinyal dan kalender tetap terkunci.
       function research(m) {
-        return d.format==="prompt" && d.mode==="signal" && !levelError(d) && !!m.error;
+        return d.format==="prompt" && !!m.error && (d.mode==="signal" ? !levelError(d) : d.mode==="recap" && d.rows.length>0);
       }
       function validate() {
         const m=material(d);
@@ -664,8 +842,9 @@
       function populate() {
         const m=material(d);
         const isPrompt=d.format==="prompt";
-        preview.firstChild.textContent=isPrompt ? "Penutup video · 52–60 dtk" : "Sampul";
-        attachments.hidden=closingNote.hidden=!isPrompt;
+        const withShot=isPrompt && mode!=="recap"; // rekap ditutup ajakan follow, tanpa SS
+        preview.firstChild.textContent=withShot ? "Penutup video · 52–60 dtk" : "Sampul";
+        attachments.hidden=closingNote.hidden=!withShot;
         clear.hidden=!hasImage();
         text.classList.toggle("cd-prompt",isPrompt);
         ratio.hidden=video.hidden=isPrompt;
@@ -673,7 +852,7 @@
         if(m.chart) chart.href=m.chart;
         attached.hidden=!(isPrompt && hasImage());
         canvas.hidden=!attached.hidden;
-        png.textContent=isPrompt ? "Unduh SS penutup" : "Unduh PNG";
+        png.textContent=withShot ? "Unduh SS penutup" : "Unduh PNG";
         title.textContent=m.title;
         text.value=d.edits[d.format] ?? compose(m,d.format);
         count(); validate(); draw();
@@ -689,7 +868,7 @@
         d.edits[d.format]=text.value; d.dirty=true;
         remember(); count(); validate(); if (d.format==="slides") draw();
       });
-      panel.append(select("Format konten",formats,d.format,v=>{d.format=v;remember();populate();}),title);
+      panel.append(select("Format konten",mode==="recap" ? {...formats,prompt:"Prompt video"} : formats,d.format,v=>{d.format=v;remember();populate();}),title);
       if (["ideas","learn"].includes(mode)) {
         panel.append(select("Gaya pembuka",{"0":"Pembuka · Pertanyaan","1":"Pembuka · Contoh","2":"Pembuka · Jurnal"},String(d.hook),v=>{
           if (!replaceEdits(d)) { refreshEditor();return; }
@@ -713,7 +892,7 @@
           note("Ajakan berlaku untuk format yang belum disunting. Pulihkan teks untuk menyusun ulang format ini."));
         preview.append(extra);
       }
-      if (["signal","brief"].includes(mode)) panel.append(note("Ubah data di panel sumber sebelum menyunting teks. Perubahan data menyusun ulang semua format."));
+      if (["signal","brief","recap"].includes(mode)) panel.append(note("Ubah data di panel sumber sebelum menyunting teks. Perubahan data menyusun ulang semua format."));
       const save = button(d.id ? "Perbarui draf" : "Simpan ke kalender",()=>{
         const list=read();
         if (!validate()) return notify("Lengkapi data sumber sebelum menyimpan.");
@@ -735,7 +914,7 @@
       const schedule = (key,v)=>{d[key]=v;d.dirty=true;remember();populate();};
       panel.append(box("cd-schedule", input("Tanggal",d.date,v=>schedule("date",v),"date"),
         input("Jam WIB",d.time,v=>schedule("time",v),"time")),save,message);
-      if (d.id || mode==="signal" || mode==="brief") panel.append(button("Buat draf baru",()=>{
+      if (d.id || ["signal","brief","recap"].includes(mode)) panel.append(button("Buat draf baru",()=>{
         choose(draft(mode,d.index));
       },"cd-link"));
       const m=material(d);
@@ -838,7 +1017,7 @@
       const root=box("cd-work");
       const output=box("cd-output");
       refreshEditor=()=>editor(output);
-      root.append(({ideas:ideaSource,learn:library,signal:signalSource,brief:newsSource})[mode](),output);
+      root.append(({ideas:ideaSource,recap:recapSource,learn:library,signal:signalSource,brief:newsSource})[mode](),output);
       shell.append(root);
       refreshEditor();
     }
