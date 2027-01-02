@@ -89,6 +89,14 @@
   }
 
   // Hanya baca jurnal bot live. Saldo, ukuran posisi dan hasil simulasi tidak ikut ke materi.
+  // Hanya teruskan fakta teknikal berformat dikenal. Catatan mentah bisa berisi data akun.
+  function indicatorNotes(agent) {
+    const reason=String(agent?.alasan || "");
+    const ema=reason.match(/\bEMA50\s+\d{1,2}\/\d{1,2}\s+TF\s+(?:bearish|bullish)\b/i);
+    const gap=reason.match(/\bFVG\s+(?:bear|bull)\s+\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?\b/i);
+    return [ema?.[0],gap?.[0],agent?.aksi==="tunggu" ? "agen menyarankan tunggu" : ""].filter(Boolean).join(" · ");
+  }
+
   function collectTrades() {
     const bot = curData && curData.bot;
     if (bot?.mode !== "live") return [];
@@ -103,6 +111,8 @@
       out.push({
         key: [kind,r.id || date || r.waktu,r.sym,r.dir,r.entry,r.kanal].join("|"), kind,
         sym:String(r.sym).toUpperCase(), dir:r.dir.toLowerCase(), tf:r.tf_entry,
+        openedAt:kind==="open" && Number.isFinite(time) ? time : null,
+        indicators:indicatorNotes(r.agent),
         kanal:String(r.kanal_ikut?.[0] || r.kanal || "BOT").toUpperCase(),
         entry:Number(r.entry), last:number(r.mark), exit:number(r.exit),
         sl:number(r.sl), tp:number(r.tp), leverage:number(r.leverage),

@@ -4326,7 +4326,11 @@ button.r5-track:is(:hover,.selected){background:linear-gradient(90deg,#1b483c85,
 #creator .cd-editor{scroll-margin-top:100px}
 #creator .cd-editor .cd-tag{color:var(--fg-2);letter-spacing:0;text-transform:none}
 #creator .cd-editor [role=status]{color:var(--gold)}
-#creator .cd-poster{display:block;width:100%;max-width:320px;height:auto;align-self:center;border-radius:6px;border:1px solid var(--line-2)}
+#creator .cd-closing{display:grid;gap:8px;min-width:0}
+#creator .cd-closing input{min-width:0;font-size:12px}
+#creator .cd-closing input::file-selector-button{background:var(--s1);border:1px solid var(--line-2);border-radius:5px;color:var(--fg);padding:5px;cursor:pointer}
+#creator .cd-text.cd-prompt{height:clamp(300px,44vh,550px)}
+#creator .cd-poster,#creator .cd-attached{display:block;width:100%;max-width:320px;height:auto;align-self:center;border-radius:6px;border:1px solid var(--line-2)}
 #creator :is(.cr-btn-pri,.cr-btn-sec){min-height:40px;font:600 13px/1.4 var(--sans);border-radius:var(--r)}
 #creator .cr-btn-pri{background:var(--ac)}
 #creator .cr-btn-pri:hover:enabled{background:#9ef6d5}
