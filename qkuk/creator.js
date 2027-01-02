@@ -23,7 +23,7 @@
     dayNum: 1,
     analytics: null,
     health: null,
-    topicMode: "daytrade", // "daytrade" | "news" | "queue"
+    topicMode: "ideas",
     dtSubMode: "feed_close", // "story_entry" | "feed_close"
     selectedTradeKey: "",
     slides: [], // [{ label, filename, dataUrl, savedPath }]
@@ -43,7 +43,7 @@
     hookLeaderboard: [],
     bestHookStyle: "curiosity_gap",
     queueItems: [],
-    nextOptimalWib: "19:30 WIB",
+    nextOptimalWib: "19:30",
     safeOverlay: "ig", // "off" | "ig" | "tiktok"
     videoJob: null,
     videoTimer: null,
@@ -87,83 +87,70 @@
     });
   }
 
+  // Hanya baca jurnal bot live. Saldo, ukuran posisi dan hasil simulasi tidak ikut ke materi.
   function collectTrades() {
-    var B = (curData && curData.bot) || {};
-    var defLev = Number(B.leverage) || 10;
-    var list = [];
-
-    (B.terbuka || []).forEach(function (r, idx) {
-      var ent = Number(r.entry), mark = Number(r.mark);
-      var sgn = String(r.dir || "").toLowerCase() === "long" ? 1 : -1;
-      var roi = (isFinite(ent) && ent > 0 && isFinite(mark) && mark > 0)
-        ? ((mark - ent) / ent) * sgn * (Number(r.leverage) || defLev) * 100
-        : (r.upnl_pct != null ? Number(r.upnl_pct) : null);
-      list.push({
-        key: "open|" + idx + "|" + (r.sym || ""),
-        kind: "open",
-        sym: String(r.sym || "").toUpperCase(),
-        dir: String(r.dir || "short").toLowerCase(),
-        kanal: String((r.kanal_ikut && r.kanal_ikut[0]) || r.kanal || "BOT").toUpperCase(),
-        entry: isFinite(ent) ? ent : null,
-        last: isFinite(mark) ? mark : null,
-        exit: null,
-        sl: r.sl != null ? Number(r.sl) : null,
-        tp: r.tp != null ? Number(r.tp) : null,
-        leverage: Number(r.leverage) || defLev,
-        pnlR: null,
-        roiPct: roi,
-        status: r.trail_aktif ? "OPEN TRAIL" : "OPEN ENTRI",
-        waktu: r.waktu || ""
+    const bot = curData && curData.bot;
+    if (bot?.mode !== "live") return [];
+    const out = [];
+    function add(r, kind) {
+      if (!r.sym || !/^(long|short)$/i.test(r.dir) || !(Number(r.entry) > 0) ||
+          (r.mode && r.mode !== "live") || r.manual || r.simulasi || r.shadow ||
+          /manual|demo|simulasi|shadow/i.test([r.source,r.kanal,r.agent].join(" "))) return;
+      const date = kind === "open" ? r.dibuka : r.t;
+      const time = Date.parse(date);
+      const number = v => v != null && v !== "" && Number.isFinite(+v) ? +v : null;
+      out.push({
+        key: [kind,r.id || date || r.waktu,r.sym,r.dir,r.entry,r.kanal].join("|"), kind,
+        sym:String(r.sym).toUpperCase(), dir:r.dir.toLowerCase(), tf:r.tf_entry,
+        kanal:String(r.kanal_ikut?.[0] || r.kanal || "BOT").toUpperCase(),
+        entry:Number(r.entry), last:number(r.mark), exit:number(r.exit),
+        sl:number(r.sl), tp:number(r.tp), leverage:number(r.leverage),
+        pnlR:kind==="closed" ? number(r.r) : null, roiPct:null,
+        status:kind==="open" ? "POSISI BOT" : String(r.status || "DITUTUP").toUpperCase(),
+        waktu:Number.isFinite(time) ? new Date(time).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" WIB" : r.waktu || ""
       });
-    });
+    }
+    (bot.terbuka || []).forEach(r=>add(r,"open"));
+    (bot.riwayat || []).forEach(r=>add(r,"closed"));
+    return out;
+  }
 
-    (B.riwayat || []).slice(0, 25).forEach(function (r, idx) {
-      var ent = Number(r.entry), ex = Number(r.exit);
-      var sgn = String(r.dir || "").toLowerCase() === "long" ? 1 : -1;
-      var lev = Number(r.leverage) || defLev;
-      var roi = (isFinite(ent) && ent > 0 && isFinite(ex) && ex > 0)
-        ? ((ex - ent) / ent) * sgn * lev * 100
-        : null;
-      list.push({
-        key: "closed|" + idx + "|" + (r.sym || ""),
-        kind: "closed",
-        sym: String(r.sym || "").toUpperCase(),
-        dir: String(r.dir || "short").toLowerCase(),
-        kanal: String((r.kanal_ikut && r.kanal_ikut[0]) || r.kanal || "BOT").toUpperCase(),
-        entry: isFinite(ent) ? ent : null,
-        last: null,
-        exit: isFinite(ex) ? ex : null,
-        sl: r.sl != null ? Number(r.sl) : null,
-        tp: r.tp != null ? Number(r.tp) : null,
-        leverage: lev,
-        pnlR: r.r != null ? Number(r.r) : null,
-        roiPct: roi,
-        status: String(r.status || (Number(r.r) > 0 ? "WIN · TP HIT" : "CLOSED")).toUpperCase(),
-        waktu: r.waktu || ""
-      });
-    });
-    return list;
+  function selectTrade(tr, format, caption) {
+    S.selectedTradeKey = tr ? tr.key : "";
+    S.dtSubMode = format;
+    S.dtCompliance = null;
+    S.slides = [];
+    S.dtCaption = "";
+    if (!tr) return;
+    const result = tr.pnlR == null ? "Hasil R belum tersedia" : "Hasil jurnal " + tr.pnlR.toFixed(2) + "R";
+    const summary = format === "feed_close" ? "Keluar " + (tr.exit || "—") + " · " + result :
+      "SL " + (tr.sl || "—") + " · TP " + (tr.tp || "—");
+    S.dtCaption = caption || ["Hari " + S.dayNum + " · Jurnal bot · " + tr.sym + " " + tr.dir.toUpperCase(),
+      tr.kanal + " · " + tr.waktu, "Entri " + tr.entry + " · " + summary,
+      "Catatan edukasi. Hasil satu posisi tidak menjamin hasil berikutnya."].join("\n");
+    buildDayTradeSlides(tr);
   }
 
   function buildDayTradeSlides(tr) {
     if (!tr || !window.QKUK_SHARE || !window.QKUK_SHARE.renderToDataUrl) return;
     var slide1Item = {
+      journal: true,
       sym: tr.sym,
       dir: tr.dir,
       entry: tr.entry,
-      last: tr.entry,
+      last: tr.last,
       sl: tr.sl,
       tp: tr.tp,
       leverage: tr.leverage,
       baseLeverage: tr.leverage,
       kanal: tr.kanal,
-      status: "DAY " + S.dayNum + " · ENTRI AI",
+      status: "DAY " + S.dayNum + " · ENTRI BOT",
       waktu: tr.waktu,
       kind: "signal"
     };
     if (S.dtSubMode === "story_entry" || tr.kind === "open") {
       S.slides = [{
-        label: "IG Story · Entri " + tr.sym + " (Zero $)",
+        label: "IG Story · Entri " + tr.sym + "",
         filename: "day" + S.dayNum + "_entry_" + tr.sym,
         dataUrl: window.QKUK_SHARE.renderToDataUrl(slide1Item, { lev: tr.leverage, useTp: false }),
         savedPath: ""
@@ -171,6 +158,7 @@
       return;
     }
     var slide2Item = {
+      journal: true,
       sym: tr.sym,
       dir: tr.dir,
       entry: tr.entry,
@@ -235,8 +223,8 @@
       var tok = sessionStorage.getItem(TOK_KEY);
       if (tok && !S.token) S.token = tok;
     } catch (e) {}
-    probeHealth();
     if (!S.token) return;
+    probeHealth();
     Promise.all([
       apiFetch("/api/analytics"),
       apiFetch("/api/queue").catch(function () { return null; }),
@@ -245,11 +233,11 @@
       var a = all[0], q = all[1], hb = all[2];
       if (a) {
         S.analytics = a;
-        if (a.day_number) S.dayNum = a.day_number;
+        if (a.day_number && !S.selectedTradeKey) S.dayNum = a.day_number;
       }
       if (q) {
         S.queueItems = q.items || [];
-        S.nextOptimalWib = q.next_optimal_wib || S.nextOptimalWib;
+        S.nextOptimalWib = (q.next_optimal_wib || S.nextOptimalWib).replace(/\s*WIB$/, "");
       }
       if (hb) {
         S.hookLeaderboard = hb.leaderboard || [];
@@ -265,9 +253,11 @@
       method: "POST",
       body: { caption: caption || "", hashtags: hashtags || [] }
     }).then(function (rep) {
+      if (caption !== (targetKey === "dtCompliance" ? S.dtCaption : S.newsCaption) ||
+          hashtags !== (targetKey === "dtCompliance" ? S.dtHashtags : S.newsHashtags)) return;
       S[targetKey] = rep;
       render();
-    }).catch(function () {});
+    }).catch(function (e) { S.toast = e.message; render(); });
   }
 
   function pollJob(jobId) {
@@ -298,13 +288,21 @@
     setTimeout(function () { document.body.removeChild(a); }, 220);
   }
 
-  function exportTikTokTextFile(caption, hashtags, stem) {
-    var full = (caption || "").trim() + "\n\n" + (hashtags || []).join(" ") + "\n\nFollow TikTok @QkukLagi & IG @qkuklagi";
-    try { navigator.clipboard.writeText(full); } catch (e) {}
-    var blob = new Blob([full], { type: "text/plain;charset=utf-8" });
-    var url = URL.createObjectURL(blob);
-    downloadBlobOrUrl(url, stem + "_tiktok_caption.txt");
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  function downloadCaption(caption, hashtags, stem) {
+    const full = caption.trim() + "\n\n" + hashtags.join(" ");
+    const url = URL.createObjectURL(new Blob([full], {type:"text/plain;charset=utf-8"}));
+    downloadBlobOrUrl(url, stem + "_caption.txt");
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  async function copyCaption(caption, hashtags, field) {
+    try {
+      await navigator.clipboard.writeText(caption.trim() + "\n\n" + hashtags.join(" "));
+      S.toast = "Caption dan tag tersalin.";
+      render();
+    } catch (_) {
+      field.select();
+      field.insertAdjacentElement("afterend", el("div","cr-warn-pill","Salin manual dengan Ctrl/Cmd + C, lalu salin tag."));
+    }
   }
 
   function saveAllSlidesToRust() {
@@ -424,9 +422,9 @@
 
   function renderAuthGate(root) {
     var box = el("div", "cr-lock");
-    box.appendChild(el("h3", null, "🔐 Kunci Agent Content Creator (Admin Qkuk)"));
+    box.appendChild(el("h3", null, "Hubungkan layanan lokal"));
     box.appendChild(el("p", "cap",
-      "Autentikasi sesi ke server Rust ringan (127.0.0.1:8788 · PBKDF2 + HMAC + Supermemory) agar pembuatan prompt, video Antigravity, antrean otomatis, dan auto-publish Instagram terlindungi."));
+      "Video AI, analitik dan antrean memakai qkuk-creator di Mac. Ide, sinyal, edukasi, berita, kalender dan kartu jurnal tetap bisa dipakai tanpa koneksi ini."));
     if (S.health && S.health.ok) {
       box.appendChild(el("div", "cr-ok-pill", "● Backend Rust `qkuk-creator` AKTIF (" + API + ") · Path Video: " + S.health.vid_dir));
     } else {
@@ -449,6 +447,7 @@
         body: { username: uIn.value.trim(), password: pIn.value }
       }).then(function (r) {
         setToken(r.token);
+        if (S.topicMode === "connect") S.topicMode = "queue";
         S.toast = "Sesi Rust Creator terbuka ✓";
         refreshAnalytics();
         render();
@@ -465,6 +464,7 @@
     pIn.addEventListener("keydown", function (ev) { if (ev.key === "Enter") go(); });
     frm.appendChild(uIn); frm.appendChild(pIn); frm.appendChild(btn);
     box.appendChild(frm); box.appendChild(err);
+    uIn.setAttribute("aria-label","Username"); pIn.setAttribute("aria-label","Password");
     var altBar = el("div", "cr-sub-sw");
     var bLocal = el("a", "cr-btn-sec", "🌐 Buka Studio Lokal (http://127.0.0.1:8788/#creator)");
     bLocal.href = "http://127.0.0.1:8788/#creator";
@@ -476,21 +476,52 @@
     root.appendChild(box);
   }
 
+  function go(key) {
+    S.topicMode = key;
+    S.toast = "";
+    render();
+    if (!isLocal() && S.token && (!S.analytics || key === "queue")) refreshAnalytics();
+    else if (!isLocal() && !S.token && key !== "daytrade" && !S.health) probeHealth();
+    host.querySelector('[data-desk="'+key+'"]')?.focus({preventScroll:true});
+  }
+  function isLocal() {
+    return ["ideas","learn","signal","brief","calendar"].includes(S.topicMode);
+  }
+  function clearVideo() {
+    if (S.videoTimer) clearInterval(S.videoTimer);
+    S.videoTimer = S.videoJob = S.newsCompliance = null;
+    S.newsSegments = [];
+    S.newsHeadline = S.newsCaption = S.newsPrompt = "";
+  }
+  var desk;
   function render() {
     if (!host) return;
-    host.innerHTML = "";
+    if (!desk) desk = window.QkukCreatorDesk({
+      go: go, trades: collectTrades, snapshot: () => curData,
+      toVideo: function(m, text) {
+        if (S.busyMsg || (S.videoTimer && !confirm("Tinggalkan pratinjau video yang sedang dibuat?"))) return;
+        clearVideo();
+        S.selectedTopic = {id:"editor",title:m.title,source:m.series,summary:text};
+        S.newsPrompt = m.visual + "\n" + text;
+        S.newsHeadline = m.title;
+        S.newsCaption = text;
+        go("news");
+      }
+    });
+    host.replaceChildren();
     var shell = el("div", "cr-shell");
-
-    var hdr = el("div", "sec-h");
-    var h2 = el("h2"); h2.innerHTML = "<i>&gt;</i> Content Creator Studio <span class=\"mode-badge live\">RUST + SUPERMEMORY</span>";
-    hdr.appendChild(h2);
-    hdr.appendChild(el("span", "hint", "admin Qkuk · @qkuklagi IG & @QkukLagi TikTok · zero URL & zero $ pribadi"));
-    shell.appendChild(hdr);
-
-    if (!S.token) {
+    host.appendChild(shell);
+    var pending = S.queueItems.filter(it => ["PENDING_APPROVAL","SCHEDULED"].includes(it.status)).length;
+    desk.header(shell,S.topicMode,S.token,pending);
+    if (isLocal()) { desk.render(shell,S.topicMode,render); return; }
+    if (!S.token && S.topicMode !== "daytrade") {
       renderAuthGate(shell);
-      host.appendChild(shell);
       return;
+    }
+    if (S.toast) {
+      var toast = el("div","cr-toast",S.toast);
+      toast.setAttribute("role","status");
+      shell.appendChild(toast);
     }
 
     /* 1. Analytics + Day-N + Supermemory Savings Bar */
@@ -508,7 +539,21 @@
       card.appendChild(el("small", null, k.sub));
       kpiGrid.appendChild(card);
     });
-    shell.appendChild(kpiGrid);
+    if (S.topicMode === "queue" || S.topicMode === "connect") shell.appendChild(kpiGrid);
+    if (S.topicMode === "connect") {
+      shell.appendChild(el("p","cap",S.health ? "Terhubung ke " + API : "Sesi tersimpan. Cek koneksi untuk memeriksa layanan lokal."));
+      var check = el("button","cr-btn-sec","Cek koneksi");
+      check.onclick = probeHealth;
+      shell.appendChild(check);
+      return;
+    }
+    function changeDay(n) {
+      S.dayNum = n;
+      if (S.token) apiFetch("/api/day-counter",{method:"POST",body:{day_number:n}})
+        .catch(function(e){ S.toast=e.message;render(); });
+      selectTrade(collectTrades().find(x=>x.key===S.selectedTradeKey),S.dtSubMode);
+      render();
+    }
 
     /* Path Output Info + Day-N Counter Control */
     var barCfg = el("div", "cr-cfg-bar");
@@ -517,59 +562,30 @@
     var bDec = el("button", "sh-pill", "−"); bDec.type = "button";
     var dLbl = el("b", "cr-day-val", "Day " + S.dayNum + " Trading AI");
     var bInc = el("button", "sh-pill", "+"); bInc.type = "button";
-    bDec.addEventListener("click", function () {
-      var n = Math.max(1, S.dayNum - 1); S.dayNum = n;
-      apiFetch("/api/day-counter", { method: "POST", body: { day_number: n } }).catch(function () {});
-      render();
-    });
-    bInc.addEventListener("click", function () {
-      var n = S.dayNum + 1; S.dayNum = n;
-      apiFetch("/api/day-counter", { method: "POST", body: { day_number: n } }).catch(function () {});
-      render();
-    });
+    bDec.onclick = () => changeDay(Math.max(1,S.dayNum-1));
+    bInc.onclick = () => changeDay(S.dayNum+1);
+    bDec.disabled = bInc.disabled = !!S.busyMsg;
     dayCtrl.appendChild(bDec); dayCtrl.appendChild(dLbl); dayCtrl.appendChild(bInc);
     barCfg.appendChild(dayCtrl);
 
-    if (S.health) {
-      barCfg.appendChild(el("div", "cr-paths",
-        "📁 Gambar: " + S.health.img_dir + "  |  🎬 Video: " + S.health.vid_dir));
+    if (S.topicMode === "daytrade") {
+      barCfg.appendChild(el("span","cd-note","Snapshot terminal · "+(curData?.dibuat || "menunggu data") + " · Periksa waktunya sebelum berbagi."));
+      shell.appendChild(barCfg);
     }
-    shell.appendChild(barCfg);
-
-    /* 2. Topic Switcher: Day Trade | News Viral | Auto-Queue & Kalender WIB */
-    var pendingCount = S.queueItems.filter(function (q) {
-      return q.status === "PENDING_APPROVAL" || q.status === "SCHEDULED";
-    }).length;
-    var sw = el("div", "cr-mode-sw three");
-    [
-      { id: "daytrade", lbl: "📈 1. Day Trade (Day " + S.dayNum + " · Stories & Feed)" },
-      { id: "news", lbl: "📰 2. News Viral (Threads + Berita + Video 1M)" },
-      { id: "queue", lbl: "📅 3. Antrean & Kalender WIB (" + pendingCount + ") + A/B Hook" }
-    ].forEach(function (t) {
-      var btn = el("button", "cr-tab-btn" + (S.topicMode === t.id ? " on" : ""), t.lbl);
-      btn.type = "button";
-      btn.addEventListener("click", function () {
-        S.topicMode = t.id;
-        if (t.id === "queue") refreshAnalytics();
-        render();
-      });
-      sw.appendChild(btn);
-    });
-    shell.appendChild(sw);
-
-    if (S.toast) shell.appendChild(el("div", "cr-toast", S.toast));
 
     /* 3A. DAY TRADE FLOW */
     if (S.topicMode === "daytrade") {
       var trades = collectTrades();
-      if (!S.selectedTradeKey && trades.length) S.selectedTradeKey = trades[0].key;
-      var selTr = trades.filter(function (x) { return x.key === S.selectedTradeKey; })[0] || trades[0] || null;
-      if (selTr && !S.slides.length) buildDayTradeSlides(selTr);
+      var selTr = trades.find(x=>x.key===S.selectedTradeKey);
+      if (!selTr) {
+        selTr = trades[0];
+        selectTrade(selTr,selTr?.kind === "open" ? "story_entry" : "feed_close");
+      }
 
       var dtWrap = el("div", "cr-work-grid");
       var left = el("div", "cr-col");
-      left.appendChild(el("h4", null, "Pilih Posisi & Bahan Siap Post (Manual + Musik Pilihan)"));
-      left.appendChild(el("p", "cap", "Mode Bahan Siap Post — unduh kartu PNG tanpa nominal $ + salin caption bersih, lalu upload manual ke IG/TikTok & tambahkan musik pilihan Anda."));
+      left.appendChild(el("h4", null, "Jurnal posisi bot · Live"));
+      left.appendChild(el("p", "cap", "Unduh PNG tanpa saldo dan berkas caption untuk diunggah manual. Ganti posisi, format atau hari untuk menyusun ulang caption."));
 
       var subSw = el("div", "cr-sub-sw");
       [
@@ -578,16 +594,15 @@
       ].forEach(function (m) {
         var b = el("button", "sh-pill" + (S.dtSubMode === m.id ? " on" : ""), m.lbl);
         b.type = "button";
-        b.addEventListener("click", function () {
-          S.dtSubMode = m.id;
-          if (selTr) buildDayTradeSlides(selTr);
-          render();
-        });
+        b.disabled = !selTr || !!S.busyMsg || (m.id==="feed_close" && selTr.kind==="open");
+        b.onclick = () => { selectTrade(selTr,m.id); render(); };
         subSw.appendChild(b);
       });
       left.appendChild(subSw);
 
       var sel = el("select", "cr-select");
+      sel.setAttribute("aria-label","Posisi bot");
+      sel.disabled = !!S.busyMsg;
       trades.forEach(function (tr) {
         var opt = document.createElement("option");
         opt.value = tr.key;
@@ -598,7 +613,7 @@
       });
       if (!trades.length) {
         var emptyOpt = document.createElement("option");
-        emptyOpt.textContent = "Belum ada posisi/riwayat di data.json";
+        emptyOpt.textContent = "Belum ada posisi atau riwayat bot live";
         sel.appendChild(emptyOpt);
       }
       sel.addEventListener("change", function () {
@@ -606,12 +621,12 @@
         var picked = trades.filter(function (x) { return x.key === S.selectedTradeKey; })[0];
         if (picked) {
           S.dtSubMode = picked.kind === "open" ? "story_entry" : "feed_close";
-          buildDayTradeSlides(picked);
+          selectTrade(picked, S.dtSubMode);
         }
         render();
       });
       left.appendChild(sel);
-      left.appendChild(renderHookSelect());
+      if (S.token) left.appendChild(renderHookSelect());
 
       var genCapBtn = el("button", "cr-btn-sec", S.busyMsg || "✨ Generate Caption & Hashtag Day " + S.dayNum + " (9Router + A/B Hook)");
       genCapBtn.type = "button";
@@ -644,7 +659,7 @@
         }).catch(function (e) { S.toast = "Error: " + e.message; })
           .finally(function () { S.busyMsg = ""; refreshAnalytics(); render(); });
       });
-      left.appendChild(genCapBtn);
+      if (S.token) left.appendChild(genCapBtn);
 
       left.appendChild(el("label", "cr-lbl", "Caption Instagram & TikTok (Edit Sebelum Approve)"));
       var ta = el("textarea", "cr-ta"); ta.rows = 6; ta.value = S.dtCaption;
@@ -657,7 +672,7 @@
       htIn.addEventListener("input", function () { S.dtHashtags = this.value.split(/\s+/).filter(Boolean).slice(0, 5); S.dtCompliance = null; });
       left.appendChild(htIn);
 
-      left.appendChild(renderCompliancePanel(
+      if (S.token) left.appendChild(renderCompliancePanel(
         S.dtCompliance,
         function (cleaned) { S.dtCaption = cleaned; checkCompliance("dtCompliance", S.dtCaption, S.dtHashtags); S.toast = "Draft dibersihkan oleh /ig-human cleaner ✓"; },
         function () { checkCompliance("dtCompliance", S.dtCaption, S.dtHashtags); }
@@ -666,36 +681,16 @@
       var hardBlockedDt = S.dtCompliance && !S.dtCompliance.passed_hard_guard;
       var actRow = el("div", "cr-act-row");
 
-      var bPack = el("button", "cr-btn-pri", "📦 Unduh Bahan Siap Post (PNG + Salin Caption)");
-      bPack.type = "button";
+      var bPack = el("button","cr-btn-pri","Unduh PNG + TXT");
       bPack.disabled = !S.slides.length || !!hardBlockedDt;
-      bPack.addEventListener("click", function () {
-        S.slides.forEach(function (sl) { downloadBlobOrUrl(sl.dataUrl, sl.filename + ".png"); });
-        exportTikTokTextFile(S.dtCaption, S.dtHashtags, "day" + S.dayNum + "_" + (selTr ? selTr.sym : "trade"));
-        saveAllSlidesToRust().then(function () {
-          S.toast = "Bahan Day " + S.dayNum + " terunduh (PNG + .txt + tersalin ke clipboard) — siap tambah musik & post! ✓";
-          render();
-        }).catch(function () {
-          S.toast = "PNG & caption tersalin ke clipboard ✓";
-          render();
-        });
-      });
-
-      var bCopyDt = el("button", "cr-btn-sec", "📋 Salin Caption + Hashtag"); bCopyDt.type = "button";
-      bCopyDt.addEventListener("click", function () {
-        var txt = (S.dtCaption || "").trim() + "\n\n" + (S.dtHashtags || []).join(" ");
-        try { navigator.clipboard.writeText(txt); S.toast = "Caption & hashtag tersalin ke clipboard ✓"; }
-        catch (e) { S.toast = "Salin manual dari kotak caption di atas."; }
-        render();
-      });
-
-      var bTt = el("button", "cr-btn-sec", "🎵 Bundel TikTok @QkukLagi"); bTt.type = "button";
-      bTt.addEventListener("click", function () {
-        S.slides.forEach(function (sl) { downloadBlobOrUrl(sl.dataUrl, sl.filename + ".png"); });
-        exportTikTokTextFile(S.dtCaption, S.dtHashtags, "day" + S.dayNum + "_" + (selTr ? selTr.sym : "trade"));
-        S.toast = "Bundel TikTok @QkukLagi (PNG + caption.txt) terunduh & tersalin!";
-        render();
-      });
+      bPack.onclick = function () {
+        S.slides.forEach(sl=>downloadBlobOrUrl(sl.dataUrl,sl.filename+".png"));
+        downloadCaption(S.dtCaption,S.dtHashtags,"day"+S.dayNum+"_"+selTr.sym);
+        if (S.token) saveAllSlidesToRust().catch(function(e){ S.toast="Salinan ke Mac gagal. "+e.message; render(); });
+      };
+      var bCopyDt = el("button","cr-btn-sec","Salin caption + tag");
+      bCopyDt.disabled = !selTr || !!hardBlockedDt;
+      bCopyDt.onclick = ()=>copyCaption(S.dtCaption,S.dtHashtags,ta);
 
       var bSchedDt = el("button", "cr-btn-sec", "⏰ Pengingat Jam Ramai (" + S.nextOptimalWib + " WIB)"); bSchedDt.type = "button";
       bSchedDt.disabled = !S.slides.length || !!hardBlockedDt;
@@ -724,7 +719,8 @@
           .finally(function () { S.busyMsg = ""; render(); });
       });
 
-      actRow.appendChild(bPack); actRow.appendChild(bCopyDt); actRow.appendChild(bTt); actRow.appendChild(bSchedDt);
+      actRow.append(bPack,bCopyDt);
+      if (S.token) actRow.appendChild(bSchedDt);
       left.appendChild(actRow);
       dtWrap.appendChild(left);
 
@@ -735,6 +731,9 @@
         var im = document.createElement("img");
         im.src = sl.dataUrl;
         im.alt = sl.label;
+        var single = el("a","cd-link","Unduh PNG · "+sl.label);
+        single.href=sl.dataUrl; single.download=sl.filename+".png";
+        right.appendChild(single);
         if (idx === 0 && S.dtSubMode === "story_entry") {
           pvGrid.appendChild(renderSafeStage(im, sl.label));
         } else {
@@ -773,7 +772,7 @@
       });
       nLeft.appendChild(scanBtn);
 
-      if (S.viralTopics.length) {
+      if (S.viralTopics.length || S.selectedTopic) {
         var tList = el("div", "cr-topic-list");
         S.viralTopics.forEach(function (tp) {
           var isOn = S.selectedTopic && S.selectedTopic.id === tp.id;
@@ -786,7 +785,9 @@
           topLine.appendChild(el("span", "cr-src-score", "Skor " + tp.score));
           item.appendChild(topLine);
           item.appendChild(el("b", null, tp.title));
+          item.disabled = !!S.busyMsg || !!S.videoTimer;
           item.addEventListener("click", function () {
+            clearVideo();
             S.selectedTopic = tp;
             S.toast = "Topik dipilih: \"" + tp.title.slice(0, 60) + "\" — tekan tombol 'Pilih Topik & Generate Prompt' di bawah.";
             render();
@@ -802,6 +803,11 @@
           pickBox.appendChild(el("div", "cr-pick-sum", S.selectedTopic.summary || S.selectedTopic.angle || ""));
         } else {
           pickBox.appendChild(el("div", "cr-pick-sum", "👆 Klik salah satu berita/diskusi Threads di atas untuk memilih topik terlebih dahulu."));
+        }
+        if (S.selectedTopic && S.selectedTopic.id !== "editor") {
+          const brief = el("button","cr-btn-sec","Cek sumber & olah di Berita");
+          brief.onclick = () => desk.importTopic(S.selectedTopic);
+          pickBox.append(brief);
         }
         pickBox.appendChild(renderHookSelect());
         var pickGoBtn = el("button", "cr-btn-pri", S.busyMsg || "🎯 Pilih Topik & Generate Prompt Video 1 Menit");
@@ -821,6 +827,7 @@
               hook_style: S.hookStyle
             }
           }).then(function (pr) {
+            clearVideo();
             S.newsHeadline = pr.headline || tp.title;
             S.newsPrompt = pr.video_prompt || "";
             S.newsSegments = pr.script_segments || [];
@@ -844,8 +851,9 @@
 
       var genVidBtn = el("button", "cr-btn-pri", "🎬 Generate Video 1 Menit (Antigravity)");
       genVidBtn.type = "button";
-      genVidBtn.disabled = !S.newsHeadline && !S.newsPrompt;
+      genVidBtn.disabled = !S.newsPrompt.trim() || !!S.videoTimer || !!S.busyMsg;
       genVidBtn.addEventListener("click", function () {
+        genVidBtn.disabled = true;
         apiFetch("/api/video/generate", {
           method: "POST",
           body: {
@@ -879,55 +887,10 @@
         function () { checkCompliance("newsCompliance", S.newsCaption, S.newsHashtags); }
       ));
 
-      var hardBlockedNews = S.newsCompliance && !S.newsCompliance.passed_hard_guard;
       var nActs = el("div", "cr-act-row");
-      var bSchedNews = el("button", "cr-btn-sec", "📅 Jadwalkan (" + S.nextOptimalWib + " WIB)"); bSchedNews.type = "button";
-      bSchedNews.disabled = !(S.videoJob && S.videoJob.status === "done") || !!hardBlockedNews;
-      bSchedNews.addEventListener("click", function () {
-        apiFetch("/api/queue/schedule", {
-          method: "POST",
-          body: {
-            kind: "REEL_NEWS",
-            title: S.newsHeadline || "Berita Crypto 60s",
-            caption: S.newsCaption,
-            hashtags: S.newsHashtags,
-            media_paths: [S.videoJob.video_path],
-            hook_style: S.hookStyle === "auto" ? S.bestHookStyle : S.hookStyle
-          }
-        }).then(function (r) {
-          S.toast = "Video terjadwal otomatis untuk " + r.scheduled_at_wib + " WIB ✓";
-          refreshAnalytics();
-        }).catch(function (e) { S.toast = e.message; render(); });
-      });
-
-      var nApprove = el("button", "cr-btn-pri", "✅ Approve & Publish Video ke Feed / Reels IG");
-      nApprove.type = "button";
-      nApprove.disabled = !(S.videoJob && S.videoJob.status === "done") || !!hardBlockedNews;
-      nApprove.addEventListener("click", function () {
-        if (!S.videoJob || !S.videoJob.video_path) return;
-        S.busyMsg = "Mengirim Video Reels ke Instagram…"; render();
-        apiFetch("/api/publish/reel", {
-          method: "POST",
-          body: {
-            title: S.newsHeadline,
-            caption: S.newsCaption,
-            hashtags: S.newsHashtags,
-            local_video_path: S.videoJob.video_path
-          }
-        }).then(function (res) {
-          S.toast = "Video terpublish ke Feed IG! Media ID: " + res.media_id;
-          refreshAnalytics();
-        }).catch(function (e) { S.toast = e.message; })
-          .finally(function () { S.busyMsg = ""; render(); });
-      });
       nLeft.appendChild(nActs);
       var bCopyNews = el("button", "cr-btn-sec", "📋 Salin Caption + Hashtag Video"); bCopyNews.type = "button";
-      bCopyNews.addEventListener("click", function () {
-        var txt = (S.newsCaption || "").trim() + "\n\n" + (S.newsHashtags || []).join(" ");
-        try { navigator.clipboard.writeText(txt); S.toast = "Caption video tersalin ke clipboard ✓"; }
-        catch (e) { S.toast = "Salin manual dari kotak caption di atas."; }
-        render();
-      });
+      bCopyNews.onclick=()=>copyCaption(S.newsCaption,S.newsHashtags,capTa);
       nActs.appendChild(bCopyNews);
       nWrap.appendChild(nLeft);
 
@@ -954,8 +917,8 @@
           var bTtVid = el("button", "cr-btn-sec", "🎵 Bundel TikTok @QkukLagi (MP4 + Caption)"); bTtVid.type = "button";
           bTtVid.addEventListener("click", function () {
             downloadBlobOrUrl(API + S.videoJob.video_url, "qkuk_tiktok_60s.mp4");
-            exportTikTokTextFile(S.newsCaption, S.newsHashtags, "qkuk_news");
-            S.toast = "Bundel MP4 + tiktok_caption.txt untuk @QkukLagi terunduh & tersalin ✓";
+            downloadCaption(S.newsCaption, S.newsHashtags, "qkuk_news");
+            S.toast = "Bundel MP4 + tiktok_caption.txt untuk @QkukLagi diminta untuk diunduh.";
             render();
           });
           dlRow.appendChild(dl); dlRow.appendChild(bTtVid);
@@ -1002,32 +965,18 @@
         card.appendChild(topR);
         card.appendChild(el("div", "cr-pick-sum", it.caption));
         var act = el("div", "cr-sub-sw");
-        var bLoad = el("button", "sh-pill on", "⚡ Buka & Unduh Bahan"); bLoad.type = "button";
+        var bLoad = el("button", "sh-pill on", "⚡ Buka kartu jurnal"); bLoad.type = "button";
         bLoad.addEventListener("click", function () {
           var pl = {};
           try { pl = JSON.parse(it.payload_json || "{}"); } catch (e) {}
-          S.dtSubMode = it.kind === "STORY_ENTRY" ? "story_entry" : "feed_close";
-          S.dtCaption = it.caption || "";
-          S.dtHashtags = (it.hashtags && it.hashtags.length) ? it.hashtags : S.dtHashtags;
-          if (pl.sym && window.QKUK_SHARE && window.QKUK_SHARE.renderToDataUrl) {
-            buildDayTradeSlides({
-              kind: it.kind === "STORY_ENTRY" ? "open" : "closed",
-              sym: pl.sym,
-              dir: pl.dir || "short",
-              kanal: pl.kanal || "BOT",
-              entry: pl.entry,
-              exit: pl.exit,
-              sl: pl.sl,
-              tp: pl.tp,
-              leverage: pl.leverage || 10,
-              pnlR: pl.pnl_r,
-              roiPct: pl.roi_pct,
-              status: pl.status || "CLOSED",
-              waktu: pl.waktu || ""
-            });
-          }
+          const tr = collectTrades().find(t => t.sym===pl.sym && t.dir===String(pl.dir).toLowerCase() &&
+            t.entry===Number(pl.entry) && t.kind===(it.kind==="STORY_ENTRY" ? "open" : "closed") &&
+            (!pl.trade_id || t.key.split("|")[1]===String(pl.trade_id)));
+          if (!tr) { S.toast="Tidak ada posisi bot live yang cocok. Caption tetap tersedia di antrean."; render(); return; }
+          selectTrade(tr, tr.kind==="open" ? "story_entry" : "feed_close");
+          if (it.hashtags?.length) S.dtHashtags=it.hashtags;
           S.topicMode = "daytrade";
-          S.toast = "Bahan '" + it.title + "' dimuat ke editor — klik 'Unduh Bahan Siap Post' & tambah musik pilihan!";
+          S.toast = "Bahan '" + it.title + "' dimuat. Caption disusun ulang dari jurnal bot.";
           render();
         });
         var bSched = el("button", "sh-pill", "⏰ Pengingat Jam WIB"); bSched.type = "button";
@@ -1076,20 +1025,29 @@
       var inSaves = el("input", "cr-in"); inSaves.type = "number"; inSaves.placeholder = "Saves (mis. 64)";
       var inShares = el("input", "cr-in"); inShares.type = "number"; inShares.placeholder = "Shares (mis. 38)";
       var inRet = el("input", "cr-in"); inRet.type = "number"; inRet.placeholder = "Retensi % (mis. 72)";
+      var hour = el("input","cr-in");
+      hour.type="number"; hour.placeholder="Jam unggah WIB (0–23)"; hour.max="23";
+      inRet.max="100"; inRet.step="any";
+      var metrics=[hour,inReach,inSaves,inShares,inRet];
+      metrics.forEach(x=>{ x.min="0";x.required=true;x.setAttribute("aria-label",x.placeholder); });
+      hMetrics.appendChild(hour);
       hMetrics.appendChild(inReach); hMetrics.appendChild(inSaves); hMetrics.appendChild(inShares); hMetrics.appendChild(inRet);
       var bRec = el("button", "cr-btn-pri", "💾 Simpan Metrik Hook ke Supermemory"); bRec.type = "button";
       bRec.addEventListener("click", function () {
+        if (!hTxt.value.trim()) { hTxt.focus(); return; }
+        if (metrics.some(x=>!x.reportValidity())) return;
+        bRec.disabled=true;
         apiFetch("/api/hooks/record", {
           method: "POST",
           body: {
             hook_style: hStyle.value,
             hook_text: hTxt.value || ("Hook " + hStyle.value),
             post_kind: "IG_POST",
-            post_hour_wib: 19,
-            reach: Number(inReach.value) || 1000,
-            saves: Number(inSaves.value) || 20,
-            shares: Number(inShares.value) || 10,
-            retention_score: Number(inRet.value) || 65
+            post_hour_wib: Number(hour.value),
+            reach: Number(inReach.value),
+            saves: Number(inSaves.value),
+            shares: Number(inShares.value),
+            retention_score: Number(inRet.value)
           }
         }).then(function (r) {
           S.hookLeaderboard = r.leaderboard || S.hookLeaderboard;
@@ -1103,7 +1061,6 @@
       shell.appendChild(qWrap);
     }
 
-    host.appendChild(shell);
   }
 
   function mount(data) {
@@ -1116,9 +1073,15 @@
       var savedApi = sessionStorage.getItem(API_KEY);
       if (savedApi) API = savedApi;
     } catch (e) {}
-    if (!S.health || (S.token && !S.analytics)) refreshAnalytics();
+    if (!isLocal() && S.token && !S.analytics) refreshAnalytics();
     render();
   }
 
-  window.QKUK_CREATOR = { mount: mount };
+  function update(data) {
+    const first = !curData;
+    curData = data;
+    // Polling tidak mengganti fokus, suntingan atau posisi terpilih.
+    if (host && first && ["signal","brief","daytrade"].includes(S.topicMode) && !host.contains(document.activeElement)) render();
+  }
+  window.QKUK_CREATOR = { mount: mount, update: update };
 })();

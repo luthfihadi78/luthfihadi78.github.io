@@ -4080,6 +4080,165 @@
     host.appendChild(sec);
   }
 
+  function renderR50Panel(host, ba) {
+    var r50 = ba && ba.r50_study;
+    if (!r50 || !r50.portfolio) return;
+    var sec = el("section", "bta-sec r50-panel r14-audit");
+    sec.id = "bta-sec-r50";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R50 \u00b7 Margin $10/$400, AMD SHORT & BRICK LONG Tier \u22121 + Crucial Hours Agent (V26 Live)"));
+    hd.appendChild(el("span", "hint", "Full M11 [0.65, 1.50] + Pure OOS 14h \u00b7 0-REST \u00b7 " + String(r50.generated_at || "")));
+    sec.appendChild(hd);
+
+    var pf = r50.portfolio || {};
+    var bwn = r50.boot_wn || {};
+    var bfs = r50.boot_fs || {};
+    var v26A = (pf.R50_V26_soft && pf.R50_V26_soft.ALL) || {};
+    var b0A = (pf.B0_v25_r49 && pf.B0_v25_r49.ALL) || {};
+    var d26 = bwn.R50_V26_soft || {};
+    var f26 = bfs.R50_V26_soft || {};
+    var ch = ba.crucial_hours_live || {};
+    var oos = r50.oos_crucial_hours || {};
+    var oosB = oos.B0_oos_all || {};
+    var oosC1 = oos.C1_crucial_weight || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      {
+        title: "V26 \u00b7 R50 Soft \u25cf LIVE",
+        val: sgn(v26A.net_r, 2) + "R",
+        sub: "N=" + String(v26A.n || 0) + " \u00b7 WR " + fmtFixed(v26A.wr, 2, "%") + " \u00b7 \u0394 " + sgn(d26.delta_r, 2) + "R (p=" + fmtFixed(d26.p_pos, 1, "%") + ") \u00b7 Fixed " + sgn(f26.delta_r, 2) + "R \u00b7 Cal " + fmtFixed(v26A.calmar, 2, "") + " \u00b7 DD " + fmtFixed(v26A.mc_p95_dd, 2, "R")
+      },
+      {
+        title: "Crucial Hours Live (0-REST)",
+        val: String(ch.zone || "\u2014") + (ch.slot_30m ? " \u00b7 " + ch.slot_30m : ""),
+        sub: (ch.label ? ch.label + " \u00b7 " : "") + "L:" + String(ch.long_bias || "\u2014") + " / S:" + String(ch.short_bias || "\u2014") + (ch.next_crucial_label ? " \u00b7 Next: " + ch.next_crucial_label + " (" + String(ch.mins_to_next || 0) + "m)" : "")
+      },
+      {
+        title: "Prioritas Tier \u22121 \u00b7 Margin $10",
+        val: "AMD S + BRICK L",
+        sub: "AMD SHORT SL\u22643.5% & BRICK (ob) LONG \u00b7 ob SHORT tetap blokir \u00b7 Modal $400 \u00b7 Margin $10\u2013$10"
+      },
+      {
+        title: "Pure OOS Crucial (14h)",
+        val: sgn(oosC1.delta_r, 2) + "R",
+        sub: sgn(oosB.net_r, 2) + "R \u2192 " + sgn(oosC1.net_r, 2) + "R \u00b7 N=" + String(oosC1.n || r50.oos_all_n || 0) + " \u00b7 0 trade dibuang"
+      }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    sec.appendChild(el("div", "r14-sub-h", "Sebelum vs Sesudah \u2014 Full M11 (Skala [0.65, 1.50]; ref V25 unclipped +433.09R)"));
+    var w0 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t0 = el("table", "bta-tbl r14-tbl");
+    var h0 = el("thead"), hr0 = el("tr");
+    ["Varian", "N", "WR%", "Net R", "\u0394R vs R49", "p_pos", "Fixed \u0394R", "Stress 0.30%", "HO 30%", "P95 DD", "Calmar", "PF"].forEach(function (h) {
+      hr0.appendChild(el("th", null, h));
+    });
+    h0.appendChild(hr0); t0.appendChild(h0);
+    var tb0 = el("tbody");
+    [
+      ["Baseline R49 [0.65,1.50]", "B0_v25_r49"],
+      ["V26 R50 Soft \u25cf LIVE", "R50_V26_soft"],
+      ["C1 Crucial Weight Only", "R50_C1_crucial_weight"],
+      ["V26 + Blok LONG 00h", "R50_V26_soft_c4"],
+      ["A1 AMD SHORT Tier-S", "R50_A1_amd_short_tierS"],
+      ["B1 BRICK LONG Tier \u22121", "R50_B1_ob_long_top"],
+      ["B2 +BRICK SHORT DEKAT_RES [TOLAK]", "R50_B2_add_ob_short_dekat_res"],
+      ["C3 Blok Dead 17\u201319h [TOLAK]", "R50_C3_blk_dead_17_19"]
+    ].forEach(function (rc) {
+      var vv = pf[rc[1]];
+      if (!vv) return;
+      var a = vv.ALL || {};
+      var b = bwn[rc[1]];
+      var f = bfs[rc[1]];
+      var tr = el("tr", rc[1] === "R50_V26_soft" ? "qk-row-live" : "");
+      [
+        rc[0], String(a.n || 0), fmtFixed(a.wr, 2, "%"), sgn(a.net_r, 2) + "R",
+        b ? (sgn(b.delta_r, 2) + "R") : "BASE",
+        b ? fmtFixed(b.p_pos, 1, "%") : "\u2014",
+        f ? (sgn(f.delta_r, 2) + "R") : "0.00R",
+        sgn(a.stress_r, 2) + "R", sgn(a.ho_net_r, 2) + "R",
+        fmtFixed(a.mc_p95_dd, 2, "R"), fmtFixed(a.calmar, 2, ""), fmtFixed(a.pf, 2, "")
+      ].forEach(function (val, ci) {
+        var cls = (ci === 3 || ci === 4 || ci === 6 || ci === 7 || ci === 8) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 || String(val).indexOf("\u2212") === 0 ? "neg" : "")) : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb0.appendChild(tr);
+    });
+    t0.appendChild(tb0); w0.appendChild(t0); sec.appendChild(w0);
+
+    var wins = r50.crucial_windows || [];
+    if (wins.length) {
+      sec.appendChild(el("div", "r14-sub-h", "Peta Jam Krusial WIB (DST-aware America/New_York)"));
+      var w1 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t1 = el("table", "bta-tbl r14-tbl");
+      var h1 = el("thead"), hr1 = el("tr");
+      ["Jam WIB", "Zona", "Sesi", "Bias LONG", "Bias SHORT", "Catatan Empiris"].forEach(function (h) {
+        hr1.appendChild(el("th", null, h));
+      });
+      h1.appendChild(hr1); t1.appendChild(h1);
+      var tb1 = el("tbody");
+      wins.forEach(function (cw) {
+        var tr = el("tr");
+        [cw.wib, cw.zone, cw.label, cw.long_bias, cw.short_bias, cw.note].forEach(function (val, ci) {
+          var s = String(val || "\u2014");
+          var cls = (ci === 3 || ci === 4) ? (s === "BOOST" ? "pos" : s === "CAUTION" ? "neg" : "") : "";
+          tr.appendChild(el("td", cls, s));
+        });
+        tb1.appendChild(tr);
+      });
+      t1.appendChild(tb1); w1.appendChild(t1); sec.appendChild(w1);
+    }
+
+    var ea = r50.engine_audit_30d || {};
+    var eaRows = [
+      ["amd_short", "AMD SHORT", "Tier \u22121 (SL\u22643.5%)"],
+      ["amd_long", "AMD LONG", "Tier \u22121 (Gate F-Pro/R49)"],
+      ["ob_short", "BRICK (ob) SHORT", "TETAP BLOKIR (M11 mixed -11R)"],
+      ["ob_long", "BRICK (ob) LONG", "Tier \u22121 (Gate Penuh)"]
+    ];
+    if (Object.keys(ea).length) {
+      sec.appendChild(el("div", "r14-sub-h", "Audit 30 Hari & Pure OOS: AMD vs BRICK (ob)"));
+      var w2 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t2 = el("table", "bta-tbl r14-tbl");
+      var h2 = el("thead"), hr2 = el("tr");
+      ["Engine\u00d7Arah", "30h N/WR/NetR", "OOS N/WR/NetR", "SL\u22643.5% OOS", "DEKAT_RES OOS", "Status Live"].forEach(function (h) {
+        hr2.appendChild(el("th", null, h));
+      });
+      h2.appendChild(hr2); t2.appendChild(h2);
+      var tb2 = el("tbody");
+      function _fmtAuditCell(o) {
+        if (!o || !o.n) return "\u2014";
+        return String(o.n) + " / " + fmtFixed(o.wr, 1, "%") + " / " + sgn(o.net_r, 2) + "R";
+      }
+      eaRows.forEach(function (er) {
+        var x = ea[er[0]];
+        if (!x) return;
+        var tr = el("tr", er[0] === "amd_short" || er[0] === "ob_long" ? "qk-row-live" : "");
+        [
+          er[1],
+          _fmtAuditCell(x.d30),
+          _fmtAuditCell(x.oos),
+          _fmtAuditCell(x.sl_le35_oos),
+          _fmtAuditCell(x.dekat_res_oos),
+          er[2]
+        ].forEach(function (val) {
+          tr.appendChild(el("td", null, val));
+        });
+        tb2.appendChild(tr);
+      });
+      t2.appendChild(tb2); w2.appendChild(t2); sec.appendChild(w2);
+    }
+
+    var note = el("div", "bta-tel-note");
+    note.textContent = "R50_V26_soft (N=" + String(v26A.n || 0) + ", WR " + fmtFixed(v26A.wr, 2, "%") + ", " + sgn(v26A.net_r, 2) + "R vs R49 ref " + sgn(b0A.net_r, 2) + "R / unclipped +433.09R). Hard-block jam C2/C3/C4/C5 dan pembukaan BRICK (ob) SHORT ditolak kausal.";
+    sec.appendChild(note);
+    host.appendChild(sec);
+  }
+
   function renderR45Panel(host, ba) {
     var r45 = ba && ba.r45_study;
     if (!r45 || !r45.portfolio) return;
@@ -6343,6 +6502,7 @@
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
     renderDailyUpgradeMemoryPanel(shell, ba);
+    renderR50Panel(shell, ba);
     renderR45Panel(shell, ba);
     renderR44Panel(shell, ba);
     renderR42Panel(shell, ba);

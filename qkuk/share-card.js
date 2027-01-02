@@ -186,6 +186,7 @@
       roiPct = num(it.roiPct) * (lev / baseLev);
     }
 
+    if (it.journal) roiPct = null;
     var pnlR = num(it.pnlR);
     if (state.useTp && entry != null && sl != null && tp != null && Math.abs(entry - sl) > 0) {
       pnlR = Math.abs(tp - entry) / Math.abs(entry - sl);
@@ -310,7 +311,7 @@
     ctx.fillRect(xCur, 449, 2.5, 30);
     xCur += 22;
 
-    var levTxt = Math.round(M.lev) + "x";
+    var levTxt = it.journal ? "BOT" : Math.round(M.lev) + "x";
     ctx.fillStyle = "#D1D5DB";
     ctx.font = "600 34px " + F_MONO;
     ctx.fillText(levTxt, xCur, 476);
@@ -337,7 +338,9 @@
     /* 4. Giant Hero Metric (ROI % or R) */
     var heroText = "\u2014";
     var heroColor = "#E5E7EB";
-    if (M.roiPct != null) {
+    if (it.journal && it.kind === "signal") {
+      heroText = "ENTRI";
+    } else if (M.roiPct != null) {
       heroText = fmtPctId(M.roiPct);
       heroColor = M.roiPct >= 0 ? "#0ECB81" : "#F6465D";
     } else if (M.pnlR != null) {
@@ -356,9 +359,9 @@
 
     /* Sub-metric line right under ROI (tanpa nominal $ pribadi) */
     var subs = [];
-    if (M.pnlR != null) subs.push((M.pnlR > 0 ? "+" : "") + M.pnlR.toFixed(2) + "R");
+    if (!it.journal && M.pnlR != null) subs.push((M.pnlR > 0 ? "+" : "") + M.pnlR.toFixed(2) + "R");
     if (state.useTp) subs.push("Simulasi Target TP");
-    else if (it.kind === "signal" && M.refPx != null && M.pnlR == null) subs.push("Pergerakan Live @" + Math.round(M.lev) + "x");
+    else if (!it.journal && it.kind === "signal" && M.refPx != null && M.pnlR == null) subs.push("Pergerakan Live @" + Math.round(M.lev) + "x");
     if (subs.length) {
       ctx.fillStyle = M.posTone === "pos" ? "rgba(110,231,183,0.9)"
         : M.posTone === "neg" ? "rgba(252,165,165,0.9)" : "#9CA3AF";
