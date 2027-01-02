@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r50-20270102-creator1";
+  var BUILD = "qkuk-r50-20270102b";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -10773,7 +10773,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (_MODE_CUR === "creator" && !creatorAllowed) {
       _MODE_CUR = "dash";
       modeTerapkan("dash");
-    } else if (creatorAllowed && location.hash === "#creator" && _MODE_CUR && _MODE_CUR !== "creator") {
+    } else if (creatorAllowed && location.hash === "#creator" && SS && _MODE_CUR !== "creator") {
       _MODE_CUR = "creator";
       modeTerapkan("creator");
     }
@@ -14062,6 +14062,10 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
         { grp: "Tab utama", title: "Bot & Agent", sub: "Command deck, posisi, radar, antrean & Jalur 2", tag: "tab", run: function () { _MODE_CUR = "bot"; try { history.replaceState(null, "", "#bot"); } catch (e) {} modePilih("bot", true); } },
         { grp: "Tab utama", title: "Riwayat & Dompet", sub: "Saldo, kurva equity, kalender & riwayat trade", tag: "tab", run: function () { _MODE_CUR = "pnl"; try { history.replaceState(null, "", "#riwayat"); } catch (e) {} modePilih("pnl", true); } }
       ];
+      if (isCreatorTabAllowed()) {
+        out.push({ grp: "Tab utama", title: "Creator Studio", sub: "Ide harian, sinyal gratis, edukasi, berita & kalender", tag: "tab",
+          run: function () { $("#mt-creator-btn").click(); } });
+      }
       if (isBtAgentTabAllowed()) {
         out.push({ grp: "Tab utama", title: "Backtest / Tuning (#bt-agent)", sub: "Walk-forward, MC 10k, R14–R17 & preset", tag: "tab", run: function () { _MODE_CUR = "bt_agent"; try { history.replaceState(null, "", "#bt-agent"); } catch (e) {} modePilih("bt_agent", true); } });
       }

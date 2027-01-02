@@ -116,7 +116,8 @@
     return out;
   }
 
-  function selectTrade(tr, format, caption) {
+  function selectTrade(tr, format) {
+    S.captionEdited = false;
     S.selectedTradeKey = tr ? tr.key : "";
     S.dtSubMode = format;
     S.dtCompliance = null;
@@ -126,7 +127,7 @@
     const result = tr.pnlR == null ? "Hasil R belum tersedia" : "Hasil jurnal " + tr.pnlR.toFixed(2) + "R";
     const summary = format === "feed_close" ? "Keluar " + (tr.exit || "—") + " · " + result :
       "SL " + (tr.sl || "—") + " · TP " + (tr.tp || "—");
-    S.dtCaption = caption || ["Hari " + S.dayNum + " · Jurnal bot · " + tr.sym + " " + tr.dir.toUpperCase(),
+    S.dtCaption = ["Hari " + S.dayNum + " · Jurnal bot · " + tr.sym + " " + tr.dir.toUpperCase(),
       tr.kanal + " · " + tr.waktu, "Entri " + tr.entry + " · " + summary,
       "Catatan edukasi. Hasil satu posisi tidak menjamin hasil berikutnya."].join("\n");
     buildDayTradeSlides(tr);
@@ -193,7 +194,12 @@
 
   function redrawRust() {
     if (!host || isLocal() || host.hidden) return;
-    if (S.token && host.contains(document.activeElement) && document.activeElement.matches("input,textarea,select")) return;
+    if (host.contains(document.activeElement) && document.activeElement.matches("input,textarea,select")) {
+      if (S.topicMode==="news" && S.videoJob?.status==="done") {
+        document.activeElement.addEventListener("blur",()=>setTimeout(redrawRust,100),{once:true});
+      }
+      return;
+    }
     if (host.querySelector("input[type=password]")?.value) return;
     render();
   }
@@ -241,7 +247,10 @@
       var a = all[0], q = all[1], hb = all[2];
       if (a) {
         S.analytics = a;
-        if (a.day_number && !S.selectedTradeKey) S.dayNum = a.day_number;
+        if (a.day_number && a.day_number !== S.dayNum && !S.dayEdited) {
+          S.dayNum = a.day_number;
+          if (S.selectedTradeKey && !S.captionEdited) selectTrade(collectTrades().find(t=>t.key===S.selectedTradeKey),S.dtSubMode);
+        }
       }
       if (q) {
         S.queueItems = q.items || [];
@@ -519,7 +528,7 @@
         S.selectedTopic = {id:"editor",title:m.title,source:m.series,summary:text};
         S.newsPrompt = m.visual + "\n" + text;
         S.newsHeadline = m.title;
-        S.newsCaption = text;
+        S.newsCaption = text.replace(/\n+#[^\n]+$/, "");
         S.newsHashtags = m.tags.split(" ");
         const spoken = text.split(/\n+/).map(line=>line.replace(/^(?:Slide \d+|\d+–\d+ dtk)\s*\/\s*|^\d+\/\d+\s+/,"").trim())
           .filter(line=>line && !line.startsWith("#") && !line.startsWith("Referensi ·"));
@@ -569,6 +578,7 @@
       return;
     }
     function changeDay(n) {
+      S.dayEdited = true;
       S.dayNum = n;
       if (S.token) apiFetch("/api/day-counter",{method:"POST",body:{day_number:n}})
         .catch(function(e){ S.toast=e.message;render(); });
@@ -591,6 +601,14 @@
 
     if (S.topicMode === "daytrade") {
       barCfg.appendChild(el("span","cd-note","Snapshot terminal · "+(curData?.dibuat || "menunggu data") + " · Periksa waktunya sebelum berbagi."));
+      const sync = el("button","cr-btn-sec","Muat jurnal terbaru");
+      sync.disabled=!!S.busyMsg;
+      sync.onclick=()=>{
+        if (S.captionEdited && !confirm("Ganti caption dengan ringkasan terbaru dari terminal?")) return;
+        selectTrade(null,"feed_close");
+        render();
+      };
+      barCfg.append(sync);
       shell.appendChild(barCfg);
     }
 
@@ -673,19 +691,20 @@
             hook_style: S.hookStyle
           }
         }).then(function (r) {
+          S.captionEdited = true;
           S.dtCaption = r.caption || "";
           S.dtHashtags = r.hashtags || S.dtHashtags;
           S.dtCompliance = r.compliance || null;
           S.toast = "Caption siap (" + r.model_used + " · hook " + r.hook_style_used + " · hemat ~" + r.tokens_saved + " tok)";
         }).catch(function (e) { S.toast = "Error: " + e.message; })
-          .finally(function () { S.busyMsg = ""; refreshAnalytics(); render(); });
+          .finally(function () { S.busyMsg = ""; refreshAnalytics(); redrawRust(); });
       });
       if (S.token) left.appendChild(genCapBtn);
 
       left.appendChild(el("label", "cr-lbl", "Caption Instagram & TikTok (Edit Sebelum Approve)"));
       var ta = el("textarea", "cr-ta"); ta.setAttribute("aria-label","Caption jurnal"); ta.rows = 6; ta.value = S.dtCaption;
       ta.placeholder = "Klik tombol Generate Caption di atas untuk membuat teks Day " + S.dayNum + " Trading menggunakan AI…";
-      ta.addEventListener("input", function () { S.dtCaption = this.value; S.dtCompliance = null; });
+      ta.addEventListener("input", function () { S.captionEdited = true; S.dtCaption = this.value; S.dtCompliance = null; });
       left.appendChild(ta);
 
       left.appendChild(el("label", "cr-lbl", "Hashtag Viral (Maks 5 Tag Spesifik)"));
@@ -713,9 +732,10 @@
       bCopyDt.disabled = !selTr || !!hardBlockedDt;
       bCopyDt.onclick = ()=>copyCaption(S.dtCaption,S.dtHashtags,ta);
 
-      var bSchedDt = el("button", "cr-btn-sec", "⏰ Pengingat Jam Ramai (" + S.nextOptimalWib + " WIB)"); bSchedDt.type = "button";
+      var bSchedDt = el("button", "cr-btn-sec", "Pengingat Telegram/WA (" + S.nextOptimalWib + " WIB)"); bSchedDt.type = "button";
       bSchedDt.disabled = !S.slides.length || !!hardBlockedDt;
       bSchedDt.addEventListener("click", function () {
+        if (!confirm("Jadwalkan notifikasi Telegram/WA lewat layanan lokal?")) return;
         S.busyMsg = "Menyimpan pengingat jam ramai WIB…"; render();
         saveAllSlidesToRust().then(function (saved) {
           var paths = saved.map(function (x) { return x.local_path; });
@@ -737,7 +757,7 @@
           S.toast = "Pengingat jam ramai disetel (" + res.scheduled_at_wib + " WIB · notif TG/WA) ✓";
           refreshAnalytics();
         }).catch(function (e) { S.toast = e.message; })
-          .finally(function () { S.busyMsg = ""; render(); });
+          .finally(function () { S.busyMsg = ""; redrawRust(); });
       });
 
       actRow.append(bPack,bCopyDt);
@@ -788,7 +808,7 @@
             S.toast = S.viralTopics.length + " topik viral ditemukan (" + S.viralSource + "). Klik salah satu lalu tekan Pilih Topik!";
           })
           .catch(function (e) { S.toast = "Error riset viral: " + e.message; })
-          .finally(function () { S.busyMsg = ""; render(); });
+          .finally(function () { S.busyMsg = ""; redrawRust(); });
       });
       nLeft.appendChild(scanBtn);
 
@@ -857,7 +877,7 @@
             S.toast = "Prompt video siap (" + pr.model_used + " · hook " + pr.hook_style_used + " · hemat ~" + pr.tokens_saved + " tok)";
           }).catch(function (e) {
             S.toast = "Error prompt: " + e.message;
-          }).finally(function () { S.busyMsg = ""; refreshAnalytics(); render(); });
+          }).finally(function () { S.busyMsg = ""; refreshAnalytics(); redrawRust(); });
         });
         pickBox.appendChild(pickGoBtn);
         nLeft.appendChild(pickBox);
@@ -980,10 +1000,10 @@
         S.busyMsg = "Menarik histori buka/tutup terbaru…"; render();
         apiFetch("/api/queue/sync", { method: "POST", body: {} }).then(function (r) {
           S.queueItems = r.items || [];
-          S.nextOptimalWib = r.next_optimal_wib || S.nextOptimalWib;
+          S.nextOptimalWib = (r.next_optimal_wib || S.nextOptimalWib).replace(/\s*WIB$/, "");
           S.toast = r.added + " draf baru ditambahkan ke antrean · Slot optimal: " + S.nextOptimalWib + " WIB";
         }).catch(function (e) { S.toast = e.message; })
-          .finally(function () { S.busyMsg = ""; render(); });
+          .finally(function () { S.busyMsg = ""; redrawRust(); });
       });
       qHead.appendChild(syncBtn);
       qLeft.appendChild(qHead);
@@ -1018,6 +1038,7 @@
         });
         var bSched = el("button", "sh-pill", "⏰ Pengingat Jam WIB"); bSched.type = "button";
         bSched.addEventListener("click", function () {
+          if (!confirm("Jadwalkan notifikasi Telegram/WA lewat layanan lokal?")) return;
           apiFetch("/api/queue/" + it.id + "/status", { method: "POST", body: { status: "SCHEDULED" } })
             .then(function (r) { S.toast = "Dijadwalkan: " + r.scheduled_at_wib + " WIB ✓"; refreshAnalytics(); })
             .catch(function (e) { S.toast = e.message; render(); });
@@ -1116,6 +1137,7 @@
       if (localAPIs.includes(savedApi)) API = savedApi;
     } catch (e) {}
     if (!isLocal() && S.token && !S.analytics) refreshAnalytics();
+    if (isLocal() && host.contains(document.activeElement) && document.activeElement.matches("input,textarea,select")) return;
     render();
   }
 

@@ -211,7 +211,7 @@
     const [series, title, question, one, two, visual, ref] = lessons[d.index];
     const hook = [question, title + " dalam satu contoh.", "Catatan hari ini — " + title.toLowerCase() + "."][d.hook];
     return { series, title, hook, points: [one, two], cover: hook === question ? question : one,
-      cta: d.cta || "Bagian mana yang mau kamu coba dulu?", visual, ref,
+      cta: d.cta?.trim() || "Bagian mana yang mau kamu coba dulu?", visual, ref,
       tags: (series === "Web3" ? "#Web3 #Ethereum" : "#BelajarTrading #DayTrading") + " #CryptoIndonesia" };
   }
   function compose(m, format) {
@@ -266,8 +266,12 @@
     line(date,704,120,"34px monospace","#d5e9df",300);
     c.fillStyle=accent; c.fillRect(84,175,912,4);
     line(m.series.toUpperCase(),84,277,"bold 38px monospace",accent,880);
-    paragraph(m.title,405,96,3,"#f4fcf9");
-    if (m.levels) {
+    paragraph(m.title,405,m.slide ? 72 : 96,m.slide ? 2 : 3,"#f4fcf9");
+    if (m.slide) {
+      paragraph(m.slide,640,50,8,"#f4fcf9");
+      c.fillStyle=accent;
+      c.fillRect(84,1135,912*m.page/5,8);
+    } else if (m.levels) {
       m.levels.forEach(([label,value],i) => {
         const y = 640 + i * 116;
         line(label,84,y,"42px monospace","#ccdfd6",250);
@@ -288,7 +292,6 @@
     }
     line("@qkuklagi",84,1240,"bold 40px monospace","#f4fcf9",430);
     line(m.error ? "DRAF" : "QKUK  /  TERMINAL",630,1240,"32px monospace",accent,370);
-    canvas.setAttribute("aria-label", m.series + " · " + m.title + " · " + m.cover);
   }
 
   const STORAGE = "qkuk.creator.planner.v1";
@@ -330,7 +333,7 @@
       current = next;
       remember();
       repaint();
-      if (matchMedia("(max-width: 760px)").matches) document.querySelector("#creator .cd-editor")?.scrollIntoView({block:"start"});
+      if (mode === "ideas" && matchMedia("(max-width: 760px)").matches) document.querySelector("#creator .cd-editor")?.scrollIntoView({block:"start"});
     }
     function header(shell, key, token, pending) {
       const list = read() || [];
@@ -410,6 +413,7 @@
     function signalSource() {
       const d = current;
       const panel = section("Susun skenario");
+      panel.append(button("Perbarui daftar dari terminal",repaint,"cd-link"));
       const data = snapshot();
       const age = Date.now() - Number(data?.epoch) * 1000;
       const eligible = age >= 0 && age < 900000 ? trades().filter(t => t.kind === "open" && t.entry && t.sl && t.tp) : [];
@@ -449,6 +453,7 @@
     }
     function newsSource() {
       const panel = section("Meja berita");
+      panel.append(button("Perbarui judul dari terminal",repaint,"cd-link"));
       const d = current;
       const feed = snapshot()?.bot?.berita;
       const item = feed?.berita;
@@ -460,7 +465,7 @@
       }
       const check = node("input");
       check.type="checkbox"; check.checked=d.checked;
-      check.addEventListener("change",()=>{d.checked=check.checked;updateFields();});
+      check.addEventListener("change",()=>{d.checked=check.checked;d.dirty=true;remember();refreshEditor();});
       const label = node("label","cd-check");
       label.append(check,"Saya sudah mengecek fakta dan waktu di sumber asli.");
       function field(name,key,type,hint) {
@@ -501,9 +506,37 @@
       const txt = button("Unduh TXT",()=>{
         if (validate()) file(text.value,stem() + "-" + d.format + ".txt");
       });
+      const pages=select("Halaman PNG",{"0":"Sampul","1":"Slide 1","2":"Slide 2","3":"Slide 3","4":"Slide 4","5":"Slide 5"},"0",()=>draw());
+      const slideHint=note("Pertahankan penanda Slide 1 sampai Slide 5. Pilih halaman untuk mengunduh tiap PNG.");
+      function draw() {
+        const m=material(d);
+        if (d.coverTitle?.trim()) m.title=d.coverTitle.trim();
+        pages.hidden=slideHint.hidden=d.format!=="slides";
+        if (pages.hidden) pages.value="0";
+        const page=Number(pages.value);
+        if (page) {
+          const lines=text.value.split(/^Slide \d+\s*\/\s*/m).slice(1);
+          const slide=(lines[page-1] || "").trim();
+          const invalid=lines.length!==5 || !slide;
+          m.slide=slide || "Periksa penanda slide";
+          m.series+="   /   0"+page+" — 05";
+          m.page=page;
+          slideHint.textContent=invalid ? "Periksa penanda Slide 1 / sampai Slide 5 / di naskah." :
+            "Tinjau potongan teks sebelum mengunduh. Persingkat jika muncul elipsis.";
+          if (invalid) m.error="Penanda slide belum lengkap.";
+          png.disabled=!!m.error || !text.value.trim();
+        } else slideHint.textContent="Pilih halaman untuk mengunduh setiap PNG. Pertahankan penanda Slide 1 / sampai Slide 5 / di naskah.";
+        poster(canvas,m,d.ratio,d.date);
+        canvas.setAttribute("aria-label",[m.series,m.title,m.slide || m.cover].join(" · "));
+      }
       const png = button("Unduh PNG",()=>{
         if (!validate()) return;
-        const a=node("a"); a.href=canvas.toDataURL("image/png"); a.download=stem()+".png"; a.click();
+        draw();
+        if (png.disabled) return;
+        const a=node("a");
+        a.href=canvas.toDataURL("image/png");
+        a.download=stem()+(+pages.value ? "-slide-"+pages.value : "")+".png";
+        a.click();
       });
       const video = button("Bawa ke Video AI →",()=>{
         if (validate()) toVideo(material(d),text.value);
@@ -517,7 +550,7 @@
         const error=m.error || (!text.value.trim() ? "Naskah masih kosong." : "");
         if (warning.textContent !== error) {
           warning.textContent=error;
-          poster(canvas,m,d.ratio,d.date);
+          draw();
         }
         copy.disabled=txt.disabled=png.disabled=video.disabled=!!error;
         return !error;
@@ -527,8 +560,7 @@
         const m=material(d);
         title.textContent=m.title;
         text.value=d.edits[d.format] ?? compose(m,d.format);
-        poster(canvas,m,d.ratio,d.date);
-        count(); validate();
+        count(); validate(); draw();
       }
       updateFields=()=>{
         if (Object.keys(d.edits).length) notify("Data berubah. Naskah dibuat ulang agar sesuai dengan sumber.");
@@ -538,7 +570,7 @@
       };
       text.addEventListener("input",()=>{
         d.edits[d.format]=text.value; d.dirty=true;
-        remember(); count(); validate();
+        remember(); count(); validate(); if (d.format==="slides") draw();
       });
       panel.append(select("Format konten",formats,d.format,v=>{d.format=v;remember();populate();}),title);
       if (["ideas","learn"].includes(mode)) {
@@ -553,10 +585,21 @@
         }
       },"cd-link");
       panel.append(text,box("cd-between",counter,reset),warning,box("cr-act-row",copy,txt));
+      if (mode==="learn" || mode==="ideas") {
+        const extra=node("details");
+        extra.append(node("summary","cd-link","Sesuaikan sampul & ajakan"));
+        extra.append(input("Judul sampul",d.coverTitle,v=>{d.coverTitle=v;d.dirty=true;remember();draw();},"text",material(d).title),
+          input("Ajakan penutup",d.cta,v=>{
+            d.cta=v;d.dirty=true;
+            remember();populate();
+          },"text","Bagian mana yang mau kamu coba dulu?"),
+          note("Ajakan berlaku untuk format yang belum disunting. Pulihkan teks untuk menyusun ulang format ini."));
+        preview.append(extra);
+      }
       if (["signal","brief"].includes(mode)) panel.append(note("Ubah data di panel sumber sebelum menyunting teks. Perubahan data menyusun ulang semua format."));
       const save = button(d.id ? "Perbarui draf" : "Simpan ke kalender",()=>{
         const list=read();
-        if (["signal","brief"].includes(d.mode) && !validate()) return notify("Lengkapi data sumber sebelum menyimpan.");
+        if (!validate()) return notify("Lengkapi data sumber sebelum menyimpan.");
         if (!d.date || !d.time || !Number.isFinite(instant(d.date+"T"+d.time))) return notify("Lengkapi tanggal dan jam WIB.");
         if (d.mode==="signal" && instant(d.date+"T"+d.time) >= instant(d.until)) return notify("Jadwalkan sebelum skenario kedaluwarsa.");
         if (list === null) return notify("Kalender tidak bisa dibaca. Unduh TXT untuk menyimpan.");
@@ -581,7 +624,7 @@
       const m=material(d);
       preview.append(select("Rasio sampul",{"4:5":"Feed · 1080 × 1350","9:16":"Story · 1080 × 1920"},d.ratio,v=>{
         d.ratio=v; remember();populate();
-      }),canvas,png,tag("Arahan visual"),note(m.visual));
+      }),pages,canvas,png,slideHint,tag("Arahan visual"),note(m.visual));
       if (m.ref) {
         const link=node("a","cd-link",sources[m.ref][0]+" ↗");
         link.href=sources[m.ref][1]; link.target="_blank";link.rel="noopener noreferrer";
@@ -595,7 +638,7 @@
     function calendarFile(d) {
       const at=instant(d.date+"T"+d.time);
       const utc=ms=>new Date(ms).toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";
-      const title=material(d).title.replace(/[\\,;]/g,"\\$&").replace(/[\r\n]+/g," ");
+      const title=(d.coverTitle?.trim() || material(d).title).replace(/[\\,;]/g,"\\$&").replace(/[\r\n]+/g," ");
       const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Qkuk//Creator//ID","BEGIN:VEVENT",
         "UID:"+d.id+"@qkuk","DTSTAMP:"+utc(Date.now()),"DTSTART:"+utc(at),"DTEND:"+utc(at+900000),
         "SUMMARY:Qkuk · "+title,"END:VEVENT","END:VCALENDAR",""];
@@ -632,8 +675,13 @@
           panel.append(tag(dateLabel(d.date,{weekday:"long",day:"numeric",month:"long",year:"numeric"})));
         }
         const m=material(d);
-        const row=box("cd-row",node("strong","",d.time),box("",node("b","",m.title),note(formats[d.format] + (m.error ? " · "+m.error : ""))));
+        const row=box("cd-row",node("strong","",d.time),box("",node("b","",d.coverTitle?.trim() || m.title),note(formats[d.format] + (m.error ? " · "+m.error : ""))));
         const status=select("Status "+m.title,{"Draf":"Draf","Siap":"Siap","Terbit":"Terbit"},d.status,v=>{
+          if (d.mode==="signal" && v==="Siap" && signalError(d)) {
+            status.value=d.status;
+            warn.textContent=signalError(d);
+            return;
+          }
           if (!change(d.id,v)) { status.value=d.status;warn.textContent="Gagal menyimpan status."; }
           else d.status=v;
         });
