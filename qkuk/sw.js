@@ -12,9 +12,9 @@
 /* 20 Nov: bump cache — grafik equity live jadi candlestick (app.js/style.css). */
 /* 11 Nov: bump cache — perbaikan login admin (hash password cloud) + gembok
    anti-timpang cloudWrite, supaya app.js baru benar-benar terpakai. */
-const CACHE = "qkuk-v20270102a";
+const CACHE = "qkuk-v20270102-creator1";
 const SHELL = [
-  "./", "./index.html", "./app.js", "./bt_agent.js", "./share-card.js", "./agent3d.js", "./creator.js", "./style.css", "./manifest.json",
+  "./", "./index.html", "./app.js", "./bt_agent.js", "./share-card.js", "./agent3d.js", "./creator-desk.js", "./creator.js", "./style.css", "./manifest.json",
   "./whale.html", "./whale.js", "./riwayat.html", "./archive.html",
   "./riwayat-posisi.html", "./riwayat-posisi.js", "./playbook.html",
   "./icon-192.png", "./icon-512.png"
@@ -35,6 +35,8 @@ self.addEventListener("activate", function (e) {
 
 self.addEventListener("fetch", function (e) {
   var url = new URL(e.request.url);
+  // Sesi lokal Creator, antrean dan media pribadi tidak boleh masuk cache PWA.
+  if (/^\/(api|media)\//.test(url.pathname)) return;
   // data live: selalu network
   if (/data\.json$/.test(url.pathname) || /picks\.json$/.test(url.pathname)
       || /picks-data\.json$/.test(url.pathname)

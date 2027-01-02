@@ -6,12 +6,13 @@
 
   var API_KEY = "qkuk_creator_api";
   var TOK_KEY = "qkuk_creator_bearer";
+  var localAPIs = ["http://127.0.0.1:8788", "http://localhost:8788"];
   var API = (function () {
     try {
       var h = window.location.hostname, pt = window.location.port;
       if ((h === "127.0.0.1" || h === "localhost") && pt === "8788") return window.location.origin;
       var saved = sessionStorage.getItem(API_KEY);
-      if (saved) return saved;
+      if (localAPIs.includes(saved)) return saved;
     } catch (e) {}
     return "http://127.0.0.1:8788";
   })();
@@ -150,9 +151,9 @@
     };
     if (S.dtSubMode === "story_entry" || tr.kind === "open") {
       S.slides = [{
-        label: "IG Story · Entri " + tr.sym + "",
+        label: "IG Story · Entri " + tr.sym,
         filename: "day" + S.dayNum + "_entry_" + tr.sym,
-        dataUrl: window.QKUK_SHARE.renderToDataUrl(slide1Item, { lev: tr.leverage, useTp: false }),
+        dataUrl: window.QKUK_SHARE.renderToDataUrl(slide1Item, { story: true, useTp: false }),
         savedPath: ""
       }];
       return;
@@ -190,6 +191,13 @@
     ];
   }
 
+  function redrawRust() {
+    if (!host || isLocal() || host.hidden) return;
+    if (S.token && host.contains(document.activeElement) && document.activeElement.matches("input,textarea,select")) return;
+    if (host.querySelector("input[type=password]")?.value) return;
+    render();
+  }
+
   function probeHealth() {
     var h = window.location.hostname, pt = window.location.port;
     var candidates = ((h === "127.0.0.1" || h === "localhost") && pt === "8788")
@@ -198,7 +206,7 @@
     function step(idx) {
       if (idx >= candidates.length) {
         S.health = null;
-        render();
+        redrawRust();
         return;
       }
       fetch(candidates[idx] + "/api/health", { cache: "no-store" })
@@ -208,7 +216,7 @@
             API = candidates[idx];
             try { sessionStorage.setItem(API_KEY, API); } catch (e) {}
             S.health = j;
-            render();
+            redrawRust();
           } else {
             step(idx + 1);
           }
@@ -224,7 +232,7 @@
       if (tok && !S.token) S.token = tok;
     } catch (e) {}
     if (!S.token) return;
-    probeHealth();
+    if (S.topicMode === "connect") probeHealth();
     Promise.all([
       apiFetch("/api/analytics"),
       apiFetch("/api/queue").catch(function () { return null; }),
@@ -243,8 +251,11 @@
         S.hookLeaderboard = hb.leaderboard || [];
         S.bestHookStyle = hb.best_hook_style || S.bestHookStyle;
       }
-      render();
-    }).catch(function () { render(); });
+      redrawRust();
+    }).catch(function (e) {
+      S.toast = "Koneksi Rust gagal. " + e.message;
+      redrawRust();
+    });
   }
 
   function checkCompliance(targetKey, caption, hashtags) {
@@ -256,25 +267,28 @@
       if (caption !== (targetKey === "dtCompliance" ? S.dtCaption : S.newsCaption) ||
           hashtags !== (targetKey === "dtCompliance" ? S.dtHashtags : S.newsHashtags)) return;
       S[targetKey] = rep;
-      render();
-    }).catch(function (e) { S.toast = e.message; render(); });
+      redrawRust();
+    }).catch(function (e) { S.toast = e.message; redrawRust(); });
   }
 
   function pollJob(jobId) {
     if (S.videoTimer) clearInterval(S.videoTimer);
     S.videoTimer = setInterval(function () {
       apiFetch("/api/video/job/" + encodeURIComponent(jobId)).then(function (job) {
+        if (S.videoJob?.id !== jobId) return;
         S.videoJob = job;
-        render();
         if (job.status === "done" || job.status === "error") {
           clearInterval(S.videoTimer);
           S.videoTimer = null;
           S.toast = job.status === "done" ? "Video 1 menit siap diputar & di-approve!" : ("Render error: " + (job.error || ""));
-          render();
         }
-      }).catch(function () {
+        if (S.topicMode === "news") redrawRust();
+      }).catch(function (e) {
+        if (S.videoJob?.id !== jobId) return;
         clearInterval(S.videoTimer);
         S.videoTimer = null;
+        S.toast = "Gagal membaca status video. " + e.message;
+        if (S.topicMode === "news") redrawRust();
       });
     }, 2000);
   }
@@ -321,7 +335,7 @@
   function renderHookSelect(onChange) {
     var wrap = el("div", "cr-hook-sel-row");
     wrap.appendChild(el("span", "cr-lbl", "Gaya Hook (Pemenang A/B: " + S.bestHookStyle + "):"));
-    var sel = el("select", "cr-select");
+    var sel = el("select", "cr-select"); sel.setAttribute("aria-label","Gaya pembuka AI");
     [
       { id: "auto", lbl: "🏆 Otomatis (Pemenang A/B Supermemory: " + S.bestHookStyle + ")" },
       { id: "curiosity_gap", lbl: "Curiosity Gap (Penasaran Data)" },
@@ -480,7 +494,7 @@
     S.topicMode = key;
     S.toast = "";
     render();
-    if (!isLocal() && S.token && (!S.analytics || key === "queue")) refreshAnalytics();
+    if (!isLocal() && S.token && (!S.analytics || key === "queue" || key === "connect")) refreshAnalytics();
     else if (!isLocal() && !S.token && key !== "daytrade" && !S.health) probeHealth();
     host.querySelector('[data-desk="'+key+'"]')?.focus({preventScroll:true});
   }
@@ -499,12 +513,18 @@
     if (!desk) desk = window.QkukCreatorDesk({
       go: go, trades: collectTrades, snapshot: () => curData,
       toVideo: function(m, text) {
-        if (S.busyMsg || (S.videoTimer && !confirm("Tinggalkan pratinjau video yang sedang dibuat?"))) return;
+        if (S.busyMsg) { alert("Tunggu proses Rust selesai."); return; }
+        if (S.newsPrompt && !confirm("Ganti naskah dan pratinjau Video AI sebelumnya?")) return;
         clearVideo();
         S.selectedTopic = {id:"editor",title:m.title,source:m.series,summary:text};
         S.newsPrompt = m.visual + "\n" + text;
         S.newsHeadline = m.title;
         S.newsCaption = text;
+        S.newsHashtags = m.tags.split(" ");
+        const spoken = text.split(/\n+/).map(line=>line.replace(/^(?:Slide \d+|\d+–\d+ dtk)\s*\/\s*|^\d+\/\d+\s+/,"").trim())
+          .filter(line=>line && !line.startsWith("#") && !line.startsWith("Referensi ·"));
+        const frames = spoken.length >= 5 ? [...spoken.slice(0,4),spoken.slice(4).join(" ")] : [m.title,...spoken];
+        S.newsSegments = frames.map((line,i)=>({id:"part"+i,badge:m.series,headline_visual:m.title,spoken:line,subtitle:line}));
         go("news");
       }
     });
@@ -514,6 +534,7 @@
     var pending = S.queueItems.filter(it => ["PENDING_APPROVAL","SCHEDULED"].includes(it.status)).length;
     desk.header(shell,S.topicMode,S.token,pending);
     if (isLocal()) { desk.render(shell,S.topicMode,render); return; }
+    desk.leave();
     if (!S.token && S.topicMode !== "daytrade") {
       renderAuthGate(shell);
       return;
@@ -662,13 +683,13 @@
       if (S.token) left.appendChild(genCapBtn);
 
       left.appendChild(el("label", "cr-lbl", "Caption Instagram & TikTok (Edit Sebelum Approve)"));
-      var ta = el("textarea", "cr-ta"); ta.rows = 6; ta.value = S.dtCaption;
+      var ta = el("textarea", "cr-ta"); ta.setAttribute("aria-label","Caption jurnal"); ta.rows = 6; ta.value = S.dtCaption;
       ta.placeholder = "Klik tombol Generate Caption di atas untuk membuat teks Day " + S.dayNum + " Trading menggunakan AI…";
       ta.addEventListener("input", function () { S.dtCaption = this.value; S.dtCompliance = null; });
       left.appendChild(ta);
 
       left.appendChild(el("label", "cr-lbl", "Hashtag Viral (Maks 5 Tag Spesifik)"));
-      var htIn = el("input", "cr-in"); htIn.value = S.dtHashtags.join(" ");
+      var htIn = el("input", "cr-in"); htIn.setAttribute("aria-label","Tag jurnal"); htIn.value = S.dtHashtags.join(" ");
       htIn.addEventListener("input", function () { S.dtHashtags = this.value.split(/\s+/).filter(Boolean).slice(0, 5); S.dtCompliance = null; });
       left.appendChild(htIn);
 
@@ -756,10 +777,9 @@
 
       var scanBtn = el("button", "cr-btn-sec", S.busyMsg || "🔍 Cari Topik Viral Hari Ini");
       scanBtn.type = "button";
-      scanBtn.disabled = !!S.busyMsg;
+      scanBtn.disabled = !!S.busyMsg || !!S.videoTimer;
       scanBtn.addEventListener("click", function () {
         S.busyMsg = "Mengumpulkan topik viral Threads / Berita ID / Reddit / CoinGecko…";
-        S.selectedTopic = null;
         render();
         apiFetch("/api/topics/viral", { method: "POST", body: { refresh: true } })
           .then(function (r) {
@@ -812,7 +832,7 @@
         pickBox.appendChild(renderHookSelect());
         var pickGoBtn = el("button", "cr-btn-pri", S.busyMsg || "🎯 Pilih Topik & Generate Prompt Video 1 Menit");
         pickGoBtn.type = "button";
-        pickGoBtn.disabled = !S.selectedTopic || !!S.busyMsg;
+        pickGoBtn.disabled = !S.selectedTopic || !!S.busyMsg || !!S.videoTimer;
         pickGoBtn.addEventListener("click", function () {
           if (!S.selectedTopic) return;
           var tp = S.selectedTopic;
@@ -823,7 +843,7 @@
             body: {
               topic_title: tp.title,
               topic_source: tp.source,
-              topic_summary: tp.summary || tp.angle,
+              topic_summary: tp.summary || tp.angle || "",
               hook_style: S.hookStyle
             }
           }).then(function (pr) {
@@ -846,14 +866,18 @@
       nLeft.appendChild(el("label", "cr-lbl", "Prompt Video Antigravity (Dari 9Router + Supermemory)"));
       var prTa = el("textarea", "cr-ta"); prTa.rows = 4; prTa.value = S.newsPrompt;
       prTa.placeholder = "Cari topik -> klik topik -> klik 'Pilih Topik & Generate Prompt Video 1 Menit'…";
-      prTa.addEventListener("input", function () { S.newsPrompt = this.value; });
+      prTa.setAttribute("aria-label","Prompt video");
+      prTa.addEventListener("input", function () {
+        S.newsPrompt = this.value;
+        genVidBtn.disabled = !S.newsPrompt.trim() || !!S.videoTimer || !!S.busyMsg;
+      });
       nLeft.appendChild(prTa);
 
       var genVidBtn = el("button", "cr-btn-pri", "🎬 Generate Video 1 Menit (Antigravity)");
       genVidBtn.type = "button";
       genVidBtn.disabled = !S.newsPrompt.trim() || !!S.videoTimer || !!S.busyMsg;
       genVidBtn.addEventListener("click", function () {
-        genVidBtn.disabled = true;
+        S.busyMsg = "Menyiapkan video…"; render();
         apiFetch("/api/video/generate", {
           method: "POST",
           body: {
@@ -863,21 +887,22 @@
             use_antigravity_cli: true
           }
         }).then(function (job) {
+          S.busyMsg = "";
           S.videoJob = job;
           S.toast = "Antigravity & renderer mulai membuat video 60 detik…";
           pollJob(job.id);
           render();
-        }).catch(function (e) { S.toast = "Error video: " + e.message; render(); });
+        }).catch(function (e) { S.busyMsg = ""; S.toast = "Error video: " + e.message; render(); });
       });
       nLeft.appendChild(genVidBtn);
 
       nLeft.appendChild(el("label", "cr-lbl", "Caption Viral Feed / Reels / TikTok"));
-      var capTa = el("textarea", "cr-ta"); capTa.rows = 5; capTa.value = S.newsCaption;
+      var capTa = el("textarea", "cr-ta"); capTa.setAttribute("aria-label","Caption video"); capTa.rows = 5; capTa.value = S.newsCaption;
       capTa.addEventListener("input", function () { S.newsCaption = this.value; S.newsCompliance = null; });
       nLeft.appendChild(capTa);
 
       nLeft.appendChild(el("label", "cr-lbl", "Hashtag Viral (Maks 5 Tag)"));
-      var nHt = el("input", "cr-in"); nHt.value = S.newsHashtags.join(" ");
+      var nHt = el("input", "cr-in"); nHt.setAttribute("aria-label","Tag video"); nHt.value = S.newsHashtags.join(" ");
       nHt.addEventListener("input", function () { S.newsHashtags = this.value.split(/\s+/).filter(Boolean).slice(0, 5); S.newsCompliance = null; });
       nLeft.appendChild(nHt);
 
@@ -896,6 +921,18 @@
 
       var nRight = el("div", "cr-col cr-preview-col");
       nRight.appendChild(el("h4", null, "Kotak Review & Safe-Zone Video 1 Menit (IG / TikTok)"));
+      if (S.newsSegments.length) {
+        const script = el("details");
+        script.append(el("summary", "cd-link", "Tinjau narasi · "+S.newsSegments.length+" bagian"));
+        S.newsSegments.forEach((seg,i)=> {
+          const field = el("textarea","cr-ta");
+          field.value = seg.spoken || seg.subtitle || "";
+          field.setAttribute("aria-label","Narasi "+(i+1));
+          field.oninput = () => { seg.subtitle=seg.spoken=field.value; };
+          script.append(field);
+        });
+        nRight.append(script);
+      }
       if (S.videoJob) {
         nRight.appendChild(el("div", "cr-job-box",
           "Status: " + S.videoJob.status.toUpperCase() + " (" + S.videoJob.progress + "%) · " + S.videoJob.stage));
@@ -991,7 +1028,11 @@
             .then(function () { refreshAnalytics(); })
             .catch(function () {});
         });
-        act.appendChild(bLoad); act.appendChild(bSched); act.appendChild(bDis);
+        if (["STORY_ENTRY","FEED_CLOSE_CAROUSEL"].includes(it.kind)) {
+          if (it.payload_json && it.payload_json !== "{}") act.appendChild(bLoad);
+          if (it.status !== "SCHEDULED") act.appendChild(bSched);
+        }
+        act.appendChild(bDis);
         card.appendChild(act);
         qList.appendChild(card);
       });
@@ -1015,11 +1056,12 @@
       qRight.appendChild(tbl);
 
       qRight.appendChild(el("h4", null, "📊 Catat Metrik Performa Hook Baru"));
-      var hStyle = el("select", "cr-select");
+      var hStyle = el("select", "cr-select"); hStyle.setAttribute("aria-label","Gaya pembuka yang diuji");
       ["curiosity_gap", "data_shock", "story_journal", "contrarian", "fomo_buster"].forEach(function (hs) {
         var o = document.createElement("option"); o.value = hs; o.textContent = hs; hStyle.appendChild(o);
       });
       var hTxt = el("input", "cr-in"); hTxt.placeholder = "Kalimat hook yang dipakai…";
+      hTxt.setAttribute("aria-label","Kalimat pembuka");
       var hMetrics = el("div", "cr-sub-sw");
       var inReach = el("input", "cr-in"); inReach.type = "number"; inReach.placeholder = "Reach (mis. 1500)";
       var inSaves = el("input", "cr-in"); inSaves.type = "number"; inSaves.placeholder = "Saves (mis. 64)";
@@ -1069,9 +1111,9 @@
     if (!host) return;
     try {
       var tok = sessionStorage.getItem(TOK_KEY);
-      if (tok && tok !== S.token) S.token = tok;
+      S.token = tok || "";
       var savedApi = sessionStorage.getItem(API_KEY);
-      if (savedApi) API = savedApi;
+      if (localAPIs.includes(savedApi)) API = savedApi;
     } catch (e) {}
     if (!isLocal() && S.token && !S.analytics) refreshAnalytics();
     render();

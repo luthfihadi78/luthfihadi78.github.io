@@ -23,7 +23,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
      kalau data.json membawa versi lain, halaman memuat ulang dirinya sendiri. */
   /* 20 Okt: 🏰 BASTION 4H (OB 4H) menggantikan 🐳 WHALE.
      BUILD dinaikkan bersama ?v= di index.html supaya tab lama memuat ulang. */
-  var BUILD = "qkuk-r50-20270102a";
+  var BUILD = "qkuk-r50-20270102-creator1";
   var BOT_LAST = null;   /* 12 Nov — snapshot kartu bot terakhir yang sah */
   var NOTIF_SINYAL_ON = false;   /* 12 Nov — hanya bot-open yang berbunyi */
   /* 4 engine aktif (1 Nov): 🩸 HARVEST 2h = merah darah · 🧱 BRICK
@@ -2067,6 +2067,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     lpriceBatch(function () { var c2 = LPRICE[sym]; cb(c2 ? c2.p : null); });
   }
   function lpriceBatch(done) {
+    if (_MODE_CUR === "creator") { if (done) done(); return; }
     if (LPRICE_PENDING) {   // satu request ticker/price utk SEMUA simbol
       if (done) LPRICE_WAIT.push(done);
       return;
@@ -2160,6 +2161,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     sparkPump();
   }
   function sparkPump() {
+    if (_MODE_CUR === "creator") { SPARK_POOL.length = 0; return; }
     while (SPARK_RUN < 4 && SPARK_POOL.length) {
       var job = SPARK_POOL.shift(), sym = job[0], cb = job[1];
       if (SPARK[sym] && Date.now() - SPARK[sym].t < 600000) { cb(SPARK[sym]); continue; }
@@ -2172,6 +2174,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
             + "&interval=1h&limit=24", { cache: "no-store" })
           .then(function (r) { return r.ok ? r.json() : Promise.reject(0); })
           .catch(function () {
+            if (_MODE_CUR === "creator") return [];
             return fetch("https://api.binance.com/api/v3/klines?symbol=" + encodeURIComponent(sym)
               + "&interval=1h&limit=24", { cache: "no-store" })
               .then(function (r2) { return r2.ok ? r2.json() : []; });
@@ -9594,6 +9597,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     });
   }
   function bbLoad24(cb) {
+    if (_MODE_CUR === "creator") { cb(); return; }
     if (Date.now() - bb24Ts < 60000) { btcUpd(); cb(); return; }
     var chain = [
       function () { return bbFromBinance("fapi.binance.com", "/fapi/v1/ticker/24hr"); },
@@ -10606,6 +10610,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     });
   }
   function mctx() {
+    if (_MODE_CUR === "creator") return;
     var host = $("#mctx-grid"); if (!host) return;
     host.innerHTML = "";
     var tiles = {
@@ -10663,7 +10668,13 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     /* 30 Nov — Isolasi tiap modul render supaya bug data 1 panel (mis. botRadar
        tanpa spark) tak pernah memutus render Gauge, Bubbles, atau Signals. */
     function _safe(fn) { try { fn(); } catch (e) { console.error("render err:", e); } }
-    _safe(stamp); _safe(gauge); _safe(strip); _safe(bigcaps);
+    _safe(stamp);
+    if (_MODE_CUR === "creator" && isCreatorTabAllowed()) {
+      _safe(function () { window.QKUK_CREATOR?.update(DATA); });
+      _safe(scanNotif);
+      return;
+    }
+    _safe(gauge); _safe(strip); _safe(bigcaps);
     _safe(botCard); _safe(function () { botDiag(DATA && DATA.diag); });
     _safe(applyPicks);
     _safe(whatif);
@@ -10715,7 +10726,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       .then(function (j) {
         // Penjaga anti-loop: hanya kalau penanaman versi BERHASIL, keduanya ada
         // dan berbeda, dan belum memuat ulang untuk versi itu barusan.
-        if (BUILD.indexOf("BUILD") === -1 && j.build && j.build !== BUILD) {
+        if (_MODE_CUR !== "creator" && BUILD.indexOf("BUILD") === -1 && j.build && j.build !== BUILD) {
           var k = "rl:" + j.build, t = 0;
           try { t = +(sessionStorage.getItem(k) || 0); } catch (e) {}
           if (Date.now() - t > 30000) {
@@ -10755,7 +10766,17 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   }
   function syncCreatorTab() {
     var b = $("#mt-creator-btn");
-    if (b) b.hidden = !isCreatorTabAllowed();
+    var mdCreator = $("#md-creator-btn");
+    var creatorAllowed = isCreatorTabAllowed();
+    if (b) b.hidden = !creatorAllowed;
+    if (mdCreator) mdCreator.hidden = !creatorAllowed;
+    if (_MODE_CUR === "creator" && !creatorAllowed) {
+      _MODE_CUR = "dash";
+      modeTerapkan("dash");
+    } else if (creatorAllowed && location.hash === "#creator" && _MODE_CUR && _MODE_CUR !== "creator") {
+      _MODE_CUR = "creator";
+      modeTerapkan("creator");
+    }
     var btBtn = $("#mt-bt-agent-btn");
     if (btBtn) btBtn.hidden = !isBtAgentTabAllowed();
     var mdBt = $("#md-bt-agent-btn");
@@ -10783,6 +10804,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
           if (j && j.token) {
             sessionStorage.setItem("qkuk_creator_bearer", j.token);
             sessionStorage.setItem("qkuk_creator_api", bases[idx]);
+            if (_MODE_CUR === "creator" && isCreatorTabAllowed()) window.QKUK_CREATOR?.mount(DATA);
           } else {
             tryIdx(idx + 1);
           }
@@ -10827,12 +10849,14 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     if (mtDot && mdDot) mdDot.className = mtDot.className;
     document.body.classList.toggle("mode-bot", m === "bot");
     document.body.classList.toggle("mode-pnl", m === "pnl");
+    var leavingCreator = document.body.classList.contains("mode-creator") && m !== "creator";
     document.body.classList.toggle("mode-creator", m === "creator");
+    if (leavingCreator && DATA) { render(true); mctx(); }
     document.body.classList.toggle("mode-bt-agent", m === "bt_agent");
     requestAnimationFrame(_modeIndUpdate);
     if (m === "creator") {
       requestAnimationFrame(function () {
-        try { if (window.QKUK_CREATOR && window.QKUK_CREATOR.mount) window.QKUK_CREATOR.mount(DATA); } catch (_ec) {}
+        if (_MODE_CUR === "creator" && isCreatorTabAllowed()) window.QKUK_CREATOR?.mount(DATA);
       });
     }
     if (m === "bt_agent") {
@@ -10887,6 +10911,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
     try { m = localStorage.getItem(MODE_KEY) || "dash"; } catch (e) { m = "dash"; }
     var hm = _modeFromHash();
     if (hm) m = hm;
+    if (m === "creator" && !isCreatorTabAllowed()) m = "dash";
     _MODE_CUR = m;
     modeTerapkan(m);
     window.addEventListener("resize", function () { requestAnimationFrame(_modeIndUpdate); });
@@ -12373,6 +12398,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
       .catch(function () { tick(); });
   }
   function applyPicks() {
+    if (_MODE_CUR === "creator") return;
     if (!DATA || !DATA.live) return;
     ord().forEach(function (tf) {
       (DATA.live[tf].pantau || []).forEach(function (r) {
@@ -14255,7 +14281,7 @@ if (window.top !== window.self) { try { window.top.location = window.self.locati
   setInterval(clock, 1000); clock();
   setInterval(function () { load(false); loadPicks(); }, 60000);
   setInterval(function () {                  // reload penuh per jam: HTML/CSS/JS ikut segar, bukan cuma data.json
-    location.reload();
+    if (_MODE_CUR !== "creator") location.reload();
   }, 3600000);
   setInterval(function () {                  // segarkan %24j tiap 90 detik selama tab terbuka
     if (DATA && !document.hidden) { bb24Ts = 0; bbLoad24(function () {}); }

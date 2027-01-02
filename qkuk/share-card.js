@@ -1086,6 +1086,15 @@
     state.useTp = Boolean(o.useTp);
     var c = document.createElement("canvas");
     renderCard(c);
+    if (o.story) {
+      var story = document.createElement("canvas");
+      story.width = 1080; story.height = 1920;
+      var ctx = story.getContext("2d");
+      ctx.fillStyle = "#050709";
+      ctx.fillRect(0,0,1080,1920);
+      ctx.drawImage(c,60,250,960,1280);
+      c = story;
+    }
     var url = c.toDataURL("image/png");
     state.mode = prev.mode;
     state.item = prev.item;
