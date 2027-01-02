@@ -4080,6 +4080,174 @@
     host.appendChild(sec);
   }
 
+  function renderR51Panel(host, ba) {
+    var r51 = ba && ba.r51_study;
+    if (!r51 || !r51.portfolio) return;
+    var sec = el("section", "bta-sec r51-panel r14-audit");
+    sec.id = "bta-sec-r51";
+    var hd = el("div", "bta-sec-h");
+    hd.appendChild(el("h3", null, "R51 \u00b7 Burst Sinyal Serentak Jam Krusial Tier S/Tier \u22121 (L+S), BRICK SHORT \u22655 & AMD Burst SL\u22644.6% (V27 Live)"));
+    hd.appendChild(el("span", "hint", "Causal 45m Burst \u00b7 Full M11 [0.65, 1.50] + Pure OOS 14h \u00b7 0-REST \u00b7 " + String(r51.generated_at || "")));
+    sec.appendChild(hd);
+
+    var pf = r51.portfolio || {};
+    var b50 = r51.boot_vs_r50 || {};
+    var bf50 = r51.boot_fs_vs_r50 || {};
+    var s5A = (pf.R51_S5_plus_ob_short_burst5_ch && pf.R51_S5_plus_ob_short_burst5_ch.ALL) || {};
+    var d5 = b50.R51_S5_plus_ob_short_burst5_ch || {};
+    var f5 = bf50.R51_S5_plus_ob_short_burst5_ch || {};
+    var split = r51.m11_live_burst_split || {};
+    var lCB = (split.LONG && split.LONG.crucial_burst) || {};
+    var sCB = (split.SHORT && split.SHORT.crucial_burst) || {};
+    var lIso = (split.LONG && split.LONG.isolated_le2) || {};
+    var sIso = (split.SHORT && split.SHORT.isolated_le2) || {};
+    var oosP = r51.oos_live_parity || {};
+    var oosAll = r51.oos_table || {};
+    var oosLiveS1 = (oosP.R51_S1_burst_boost_both && oosP.R51_S1_burst_boost_both.ALL) || {};
+    var oosLiveB1 = (oosP.B1_live_r50_c1 && oosP.B1_live_r50_c1.ALL) || {};
+    var oos8S1 = (oosAll.R51_S1_burst_boost_both && oosAll.R51_S1_burst_boost_both.ALL) || {};
+    var oos8B1 = (oosAll.B1_r50_c1 && oosAll.B1_r50_c1.ALL) || {};
+
+    var kpi = el("div", "r14-cal-grid");
+    [
+      {
+        title: "V27 \u00b7 R51 Live (S5) \u25cf LIVE",
+        val: sgn(s5A.net_r, 2) + "R",
+        sub: "N=" + String(s5A.n || 0) + " \u00b7 WR " + fmtFixed(s5A.wr, 2, "%") + " \u00b7 \u0394 " + sgn(d5.delta_r, 2) + "R vs R50 (p=" + fmtFixed(d5.p_pos, 1, "%") + ") \u00b7 Fixed " + sgn(f5.delta_r, 2) + "R \u00b7 DD " + fmtFixed(s5A.mc_p95_dd, 2, "R") + " \u00b7 Cal " + fmtFixed(s5A.calmar, 2, "") + " \u00b7 PF " + fmtFixed(s5A.pf, 2, "")
+      },
+      {
+        title: "Burst Kausal LONG & SHORT",
+        val: "L " + fmtFixed(lCB.wr, 1, "%") + " / S " + fmtFixed(sCB.wr, 1, "%"),
+        sub: "M11 crucial_burst: L " + sgn(lCB.net_r, 2) + "R (" + sgn(lCB.avg_r, 3) + "R) \u00b7 S " + sgn(sCB.net_r, 2) + "R (" + sgn(sCB.avg_r, 3) + "R) vs isolated L " + fmtFixed(lIso.wr, 0, "%") + " / S " + fmtFixed(sIso.wr, 0, "%")
+      },
+      {
+        title: "BRICK SHORT \u22655 & AMD SL\u22644.6%",
+        val: "Tier S \u00b7 Tier \u22121",
+        sub: "BRICK SHORT dibuka HANYA saat \u22655 koin serentak di jam BOOST (OOS 83% WR) \u00b7 AMD SHORT burst SL \u22644.6% (OOS 81.4% WR)"
+      },
+      {
+        title: "Pure OOS Burst Boost (14h)",
+        val: sgn(oosLiveS1.delta_vs_b1, 2) + "R / " + sgn(oos8S1.delta_vs_b1, 2) + "R",
+        sub: "Live parity " + sgn(oosLiveB1.net_r, 2) + "R\u2192" + sgn(oosLiveS1.net_r, 2) + "R \u00b7 All 8 eng " + sgn(oos8B1.net_r, 2) + "R\u2192" + sgn(oos8S1.net_r, 2) + "R"
+      }
+    ].forEach(function (card) {
+      var d = el("div", "r14-cal-card");
+      d.appendChild(el("div", "r14-cal-lbl", card.title));
+      d.appendChild(el("div", "r14-cal-val", card.val));
+      d.appendChild(el("div", "r14-cal-sub", card.sub));
+      kpi.appendChild(d);
+    });
+    sec.appendChild(kpi);
+
+    sec.appendChild(el("div", "r14-sub-h", "Sebelum vs Sesudah \u2014 Full M11 (Skala [0.65, 1.50], kecuali S1c [0.65, 1.65])"));
+    var w0 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t0 = el("table", "bta-tbl r14-tbl");
+    var h0 = el("thead"), hr0 = el("tr");
+    ["Varian", "N", "WR%", "Net R", "\u0394R / p vs R50", "Fixed vs R50", "Stress 0.30%", "HO 30%", "P95 DD", "Calmar", "PF"].forEach(function (h) {
+      hr0.appendChild(el("th", null, h));
+    });
+    h0.appendChild(hr0); t0.appendChild(h0);
+    var tb0 = el("tbody");
+    [
+      ["Ref \u00b7 R49 (B0)", "B0_v25_r49"],
+      ["Sebelum \u00b7 R50 Soft (B1)", "B1_v26_r50_soft"],
+      ["S1 Burst Boost L+S (0 dropped)", "R51_S1_burst_boost_both"],
+      ["S5 V27 R51 Live (+BRICK S \u22655) \u25cf LIVE", "R51_S5_plus_ob_short_burst5_ch"],
+      ["S1c Plateau [0.65, 1.65]", "R51_S1c_burst_boost_wide165"],
+      ["S3 +BRICK S \u22653 [TOLAK]", "R51_S3_plus_ob_short_burst3_ch"],
+      ["S2 Blok CAUTION Wave [TOLAK]", "R51_S2_burst_plus_blk_caution_wave"],
+      ["S6 Blok CAUTION All [TOLAK]", "R51_S6_burst_plus_blk_caution_all"]
+    ].forEach(function (rc) {
+      var vv = pf[rc[1]];
+      if (!vv) return;
+      var a = vv.ALL || {};
+      var b = b50[rc[1]];
+      var f = bf50[rc[1]];
+      var tr = el("tr", rc[1] === "R51_S5_plus_ob_short_burst5_ch" ? "qk-row-live" : "");
+      [
+        rc[0], String(a.n || 0), fmtFixed(a.wr, 2, "%"), sgn(a.net_r, 2) + "R",
+        b ? (sgn(b.delta_r, 2) + "R / " + fmtFixed(b.p_pos, 1, "%")) : "BASE",
+        f ? (sgn(f.delta_r, 2) + "R") : "0.00R",
+        sgn(a.stress_r, 2) + "R", sgn(a.ho_net_r, 2) + "R",
+        fmtFixed(a.mc_p95_dd, 2, "R"), fmtFixed(a.calmar, 2, ""), fmtFixed(a.pf, 2, "")
+      ].forEach(function (val, ci) {
+        var cls = (ci === 3 || ci === 4 || ci === 5 || ci === 6 || ci === 7) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 || String(val).indexOf("\u2212") === 0 ? "neg" : "")) : "";
+        tr.appendChild(el("td", cls, val));
+      });
+      tb0.appendChild(tr);
+    });
+    t0.appendChild(tb0); w0.appendChild(t0); sec.appendChild(w0);
+
+    var ea = r51.engine_audit || {};
+    if (Object.keys(ea).length) {
+      sec.appendChild(el("div", "r14-sub-h", "Audit Simetris 4-Arah: AMD & BRICK (ob) \u2014 M11 / 30h / Pure OOS"));
+      var w1 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t1 = el("table", "bta-tbl r14-tbl");
+      var h1 = el("thead"), hr1 = el("tr");
+      ["Engine\u00d7Arah", "Periode", "ALL", "Isolated \u22642", "Burst \u22653+BOOST", "Burst \u22653+CAUTION", "Burst SL 3.5\u20134.6%"].forEach(function (h) {
+        hr1.appendChild(el("th", null, h));
+      });
+      h1.appendChild(hr1); t1.appendChild(h1);
+      var tb1 = el("tbody");
+      function _fc51(o) {
+        if (!o || !o.n) return "\u2014";
+        return String(o.n) + " (" + String(o.days || 0) + "d) / " + fmtFixed(o.wr, 1, "%") + " / " + sgn(o.net_r, 2) + "R";
+      }
+      ["amd_long", "amd_short", "ob_long", "ob_short"].forEach(function (ek) {
+        var em = ea[ek];
+        if (!em) return;
+        ["m11", "d30", "oos"].forEach(function (per) {
+          var t = em[per];
+          if (!t) return;
+          var tr = el("tr", (ek === "amd_short" || ek === "amd_long") && per === "m11" ? "qk-row-live" : "");
+          [ek, per, _fc51(t.all), _fc51(t.isolated_eng_le2), _fc51(t.burst_3_ch_boost), _fc51(t.burst_3_ch_caution), _fc51(t.burst_3_boost_sl_35_46)].forEach(function (val) {
+            tr.appendChild(el("td", null, val));
+          });
+          tb1.appendChild(tr);
+        });
+      });
+      t1.appendChild(tb1); w1.appendChild(t1); sec.appendChild(w1);
+    }
+
+    if (Object.keys(oosP).length) {
+      sec.appendChild(el("div", "r14-sub-h", "Pure OOS Validation (Dec 20..Jan 2, Live Parity tanpa raw BRICK SHORT kecuali S3/S4)"));
+      var w2 = el("div", "bta-tbl-wrap r14-tbl-wrap"), t2 = el("table", "bta-tbl r14-tbl");
+      var h2 = el("thead"), hr2 = el("tr");
+      ["Varian OOS", "N", "WR%", "L WR / S WR", "Net R", "Stress", "\u0394R vs R50"].forEach(function (h) {
+        hr2.appendChild(el("th", null, h));
+      });
+      h2.appendChild(hr2); t2.appendChild(h2);
+      var tb2 = el("tbody");
+      [
+        ["B0_live_no_ob_short", "B0 Live (tanpa BRICK S)"],
+        ["B1_live_r50_c1", "B1 R50 C1"],
+        ["R51_S1_burst_boost_both", "S1 Burst Boost L+S"],
+        ["R51_S1b_burst_or_shock_both", "S1b Burst/Shock L+S"],
+        ["R51_S2_blk_caution_wave", "S2 Blok CAUTION Wave"],
+        ["R51_S3_plus_ob_short_burst3_ch", "S3 +BRICK S \u22653 (ref bear)"],
+        ["R51_S6_blk_caution_all", "S6 Blok CAUTION All"]
+      ].forEach(function (oc) {
+        var vv = oosP[oc[0]];
+        if (!vv || !vv.ALL) return;
+        var a = vv.ALL, l_ = vv.LONG || {}, s_ = vv.SHORT || {};
+        var tr = el("tr", oc[0] === "R51_S1_burst_boost_both" ? "qk-row-live" : "");
+        [
+          oc[1], String(a.n || 0), fmtFixed(a.wr, 2, "%"),
+          fmtFixed(l_.wr, 1, "%") + " / " + fmtFixed(s_.wr, 1, "%"),
+          sgn(a.net_r, 2) + "R", sgn(a.stress_r, 2) + "R", sgn(a.delta_vs_b1, 2) + "R"
+        ].forEach(function (val, ci) {
+          var cls = (ci === 4 || ci === 5 || ci === 6) ? (String(val).indexOf("+") === 0 ? "pos" : (String(val).indexOf("-") === 0 || String(val).indexOf("\u2212") === 0 ? "neg" : "")) : "";
+          tr.appendChild(el("td", cls, val));
+        });
+        tb2.appendChild(tr);
+      });
+      t2.appendChild(tb2); w2.appendChild(t2); sec.appendChild(w2);
+    }
+
+    var note = el("div", "bta-tel-note");
+    note.textContent = "V27 R51 Live (S5): burst 45m (eng_n\u22653 / dir_n\u22655) di jam BOOST naik Tier S & Tier \u22121 (L & S); BRICK (ob) SHORT hanya dibuka saat \u22655 koin serentak di jam BOOST; AMD SHORT burst SL \u22644.6% (isolated \u22643.5%).";
+    sec.appendChild(note);
+    host.appendChild(sec);
+  }
+
   function renderR50Panel(host, ba) {
     var r50 = ba && ba.r50_study;
     if (!r50 || !r50.portfolio) return;
@@ -6502,6 +6670,7 @@
     renderForward(shell, ba);
     renderTuningHistoryPanel(shell, ba);
     renderDailyUpgradeMemoryPanel(shell, ba);
+    renderR51Panel(shell, ba);
     renderR50Panel(shell, ba);
     renderR45Panel(shell, ba);
     renderR44Panel(shell, ba);
