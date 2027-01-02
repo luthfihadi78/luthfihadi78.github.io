@@ -134,11 +134,11 @@
   const recapHooks = {
     timing:"Pembuka · Waktu entri", result:"Pembuka · Hasil akhir", why:"Pembuka · Kenapa entri", loss:"Pembuka · Yang rugi dulu"
   };
-  const sides = rows => { const s = [...new Set(rows.map(t => t.dir))]; return s.length === 1 ? s[0] : "trade"; };
+  const sides = rows => { const s = [...new Set(rows.map(t => t.dir))]; return s.length === 1 ? s[0] + " " : ""; };
   function recapHook(d, rows) {
     const n = rows.length, lose = rows.filter(t => t.r < 0).sort((a,b) => a.r-b.r)[0];
-    if (d.hookKey === "timing") return (d.context?.trim() ? "Pasar tiba-tiba bergerak. " : "") + n + " posisi " + sides(rows) + " ini sudah terbuka duluan.";
-    if (d.hookKey === "why") return "Kenapa " + sides(rows) + " " + coin(rows[0].sym) + "? Jawabannya ada di satu zona.";
+    if (d.hookKey === "timing") return (d.context?.trim() ? "Pasar tiba-tiba bergerak. " : "") + n + " posisi " + sides(rows) + "ini sudah terbuka duluan.";
+    if (d.hookKey === "why") return "Kenapa " + rows[0].dir + " " + coin(rows[0].sym) + "? Jawabannya ada di satu zona.";
     if (d.hookKey === "loss" && lose) return coin(lose.sym) + " " + rText(lose.r) + ". Ini yang salah dibaca.";
     return n + " trade, hasilnya " + rText(sum(rows)) + ".";
   }
@@ -166,7 +166,7 @@
       m.error && "DRAF · " + m.error,
       "Buat video Instagram Story QKUK berbahasa Indonesia, vertikal 9:16, 1080 × 1920, 30 fps, " + length + " detik (maksimal 60).",
       "Templat gaya: promo/qkuk_terminal_fitur_60s.mp4. Contoh rekap: video conten creator/2027-01-02/02-day1-short-pepe-fet-zro. Suara narator Umbriel, gaya ngobrol santai, takarir muncul per kata di area aman.",
-      "\nJudul · " + m.title + (rows.length ? " " + sides(rows) : ""),
+      "\nJudul · " + (m.title + " " + sides(rows)).trim(),
       "Pembuka · " + m.hook,
       "\nDATA TRADE (jurnal bot live, waktu WIB)",
       ...rows.map((t,i) => (i+1) + ". " + t.sym + " " + t.dir.toUpperCase() + " · engine " + t.kanal +
