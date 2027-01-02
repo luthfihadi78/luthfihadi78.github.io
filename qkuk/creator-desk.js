@@ -12,7 +12,7 @@
   const formats = { feed: "Instagram · Caption", video: "Reels / TikTok · Naskah", slides: "Carousel · 5 slide",
     prompt: "Prompt video · 60 detik + SS", thread: "X / Threads · Utas", chat: "Telegram / WhatsApp" };
   const menus = { ideas: "Ide harian", recap: "Rekap trade", signal: "Sinyal gratis", learn: "Edukasi", brief: "Berita",
-    calendar: "Kalender", daytrade: "Jurnal bot", news: "Video AI", queue: "Antrean & A/B" };
+    calendar: "Kalender", posts: "Riwayat", daytrade: "Jurnal bot", news: "Video AI", queue: "Antrean & A/B" };
   const sources = {
     gas: ["Ethereum.org · Gas", "https://ethereum.org/id/gas/"],
     op: ["Ethereum.org · OP Mainnet", "https://ethereum.org/id/layer-2/networks/optimism/"],
@@ -109,6 +109,23 @@
       "Gunakan contoh publik dan sorot hanya status serta gas used.", "gas"]
   ];
 
+  // ── Hashtag: maksimal 5, batas Instagram per post. Dari yang luas ke yang spesifik. ──
+  const tagSet = (...list) => [...new Set(list.flat().filter(Boolean))].slice(0,5).join(" ");
+  const coinTag = sym => "#" + coin(sym).replace(/[^A-Za-z0-9]/g,"");
+  const categories = {
+    geopolitik:["Geopolitik","Pisahkan yang sudah dikonfirmasi dari yang baru klaim, lalu tunjukkan gerak Bitcoin sesudah kabarnya keluar.","#Geopolitik"],
+    makro:["Ekonomi & The Fed","Jelaskan angkanya dengan bahasa sehari-hari, lalu kenapa suku bunga atau dolar bisa menggerakkan crypto.","#TheFed"],
+    bitcoin:["Bitcoin & ETF","Tunjukkan datanya di chart, lalu apa yang berubah buat trader minggu ini.","#BTC"],
+    regulasi:["Regulasi","Siapa yang kena aturannya, mulai kapan, dan apa yang belum diputuskan.","#RegulasiCrypto"],
+    keamanan:["Keamanan & hack","Ceritakan celahnya secara singkat, lalu satu langkah yang bisa dicek penonton di dompetnya sendiri.","#KeamananCrypto"],
+    altcoin:["Altcoin & Web3","Jelaskan fungsinya dulu, baru harganya. Sebut satu hal yang masih perlu dibuktikan.","#Altcoin"]
+  };
+  function newsTags(d) {
+    const t = d.headline.toLowerCase(), has = (...w) => w.some(x => new RegExp("\\b"+x+"\\b").test(t));
+    return tagSet("#BeritaCrypto", has("iran","khamenei") && "#Iran", has("etf","etfs") && "#BitcoinETF", has("ethereum","eth","ether") && "#Ethereum",
+      has("solana","sol") && "#Solana", has("xrp") && "#XRP", categories[d.category]?.[2], "#Bitcoin", "#CryptoIndonesia", "#Web3");
+  }
+
   // ── Rekap trade: bahan video dari jurnal yang sudah ditutup. Nominal dolar tidak pernah ikut. ──
   const rText = r => (r < 0 ? "−" : "+") + Math.abs(r).toFixed(2).replace(".", ",") + "R";
   const coin = sym => sym.replace(/USDT$/, "").replace(/^1000(?=[A-Z])/, "");
@@ -156,7 +173,35 @@
         [d.context?.trim() && "Kabar pasar — " + d.context.trim() + " (" + (d.contextSource?.trim() || "…") + ")", day + "."].filter(Boolean).join("\n")],
       cover:day, cta:"Follow @qkuklagi buat berita crypto, info sinyal dan seputar Web3.",
       visual:"Grafik candle 3D dari data asli. Sorot zona entri, lalu perlihatkan jalan harga sampai keluar.",
-      tags:"#DayTrading #JurnalTrading #CryptoIndonesia" };
+      tags:tagSet("#DayTrading","#JurnalTrading",rows[0] && coinTag(rows[0].sym),d.context?.trim() && "#Bitcoin","#CryptoIndonesia","#BelajarTrading") };
+  }
+  const saveRule = (d,kind) => "Simpan MP4, sampul, caption.txt dan subtitel di video conten creator/" + d.date + "/. Setelah selesai, catat ke Riwayat dengan catat_konten.py baru --jenis " + kind + ".";
+  function newsPrompt(m) {
+    const d = m.news, length = Number(d.length) || 45, at = part => String(Math.round(length*part)).padStart(2,"0");
+    const span = (a,b,text) => at(a) + "–" + at(b) + " dtk / " + text;
+    return [
+      "Buat video berita Instagram Story QKUK berbahasa Indonesia, vertikal 9:16, 1080 × 1920, 30 fps, " + length + " detik (maksimal 60).",
+      "Templat gaya: promo/qkuk_terminal_fitur_60s.mp4. Contoh berita: video conten creator/2027-01-02/03-berita-klaim-khamenei-crypto. Suara narator Umbriel, gaya ngobrol santai, takarir muncul per kata di area aman.",
+      "\nBERITA" + (categories[d.category] ? " · " + categories[d.category][0] : ""),
+      "Judul · " + m.title,
+      "Sumber · " + (d.source.trim() || "BELUM DIISI") + (d.published ? " · " + stamp(d.published) : ""),
+      d.link && "Tautan · " + d.link,
+      "Fakta · " + (d.fact.trim() || "BELUM DICEK. Cari dan cocokkan dulu."),
+      d.angle.trim() && "Sudut cerita · " + d.angle.trim(),
+      "Hashtag · " + m.tags,
+      "\nRISET DULU",
+      "Cari kabar terbaru dan cocokkan minimal dua sumber. Tulis siapa yang mengatakan apa. Pisahkan yang dikonfirmasi, yang baru klaim dan yang dibantah. Jika kabarnya sudah berubah atau salah, beri tahu saya sebelum membuat video.",
+      "Cek gerak Bitcoin dari candle asli pada jam kabar keluar. Jangan menyebut sebab-akibat yang tidak didukung sumber.",
+      "\nALUR",
+      span(0,.10,"Pembuka yang bikin berhenti scroll. Jika belum pasti, katakan sejak awal."),
+      span(.10,.35,"Apa yang terjadi, siapa yang bilang, dan statusnya sekarang."),
+      span(.35,.62,"Dampaknya ke crypto dengan angka dan chart asli, lalu alasannya dalam bahasa sederhana."),
+      span(.62,.88,"Apa yang sebaiknya dilakukan sekarang. Tiga langkah singkat, tanpa ajakan beli atau jual."),
+      span(.88,1,"Follow @qkuklagi buat berita crypto, info sinyal dan seputar Web3. Cantumkan “Bukan nasihat keuangan” dan jam status berita."),
+      "\nATURAN",
+      "Jangan menampilkan wajah buatan AI atau rekaman palsu. Jangan mendramatisir korban. Cantumkan sumber di layar.",
+      saveRule(d,"berita")
+    ].filter(Boolean).join("\n");
   }
   function recapPrompt(m) {
     const d = m.recap, rows = d.rows || [], length = Number(d.length) || 45;
@@ -176,6 +221,7 @@
         "\n   Alasan entri · " + (t.reason?.trim() || "BELUM DIISI") + (t.agent ? "\n   Catatan agen · " + t.agent : "")),
       rows.length && "Total trade di video " + rText(sum(rows)) + " (" + rows.length + " trade).",
       m.cover + ".",
+      "Hashtag · " + m.tags,
       d.context?.trim() && "\nKABAR PASAR\n" + d.context.trim() + "\nSumber · " + (d.contextSource?.trim() || "BELUM DIISI"),
       "\nALUR",
       span(0,.11,"Pembuka di atas. Gerakkan candle atau angka sejak frame pertama."),
@@ -187,7 +233,7 @@
       "\nATURAN",
       "Ambil candle Binance Futures yang asli. Cocokkan order block, FVG dan level dengan data sebelum digambar. Jika alasan entri tidak terbukti di chart, beri tahu saya dan jangan digambar.",
       "Jangan tampilkan saldo, nominal dolar, leverage atau ukuran posisi. Jangan menjanjikan hasil atau membuat sinyal baru.",
-      "Simpan MP4, sampul, caption dan subtitel di video conten creator/" + d.date + "."
+      saveRule(d,"day-trading --hari " + (d.day || 1))
     ].filter(Boolean).join("\n");
   }
 
@@ -248,7 +294,8 @@
       until: wib(Date.now() + 3600000), pair: "", entry: "", sl: "", tp: "", reason: ""});
     if (mode === "recap") Object.assign(d, {time:wib().slice(-5), format:"prompt", ratio:"9:16", day:1, length:"45", period:"", rows:[],
       all:null, label:"", hookKey:"result", context:"", contextSource:""});
-    if (mode === "brief") Object.assign(d, {time:wib().slice(-5), headline: "", source: "", published: "", fact: "", angle: "", checked: false});
+    if (mode === "brief") Object.assign(d, {time:wib().slice(-5), format:"prompt", ratio:"9:16", length:"45", category:"", link:"",
+      headline: "", source: "", published: "", fact: "", angle: "", checked: false});
     return d;
   }
   // Bersihkan ekor desimal hasil aritmetika saat menampilkan harga. Jangan ubah data bot.
@@ -301,7 +348,7 @@
           (d.origin || "Skenario manual") + " · Batas waktu " + (d.until ? stamp(d.until) : "—")],
         cover: d.tf + "   /   " + rr + "R   /   " + (d.until ? stamp(d.until) : "—"),
         cta: "Harga bisa berubah dan stop bisa terisi di harga berbeda. Tidak ada jaminan hasil.",
-        visual: "Tandai entri, batas batal dan target. Perlihatkan waktu berlakunya.", tags: "#SinyalGratis #ManajemenRisiko" };
+        visual: "Tandai entri, batas batal dan target. Perlihatkan waktu berlakunya.", tags: tagSet(!issue && coinTag(d.pair),"#SinyalCrypto","#ManajemenRisiko","#BelajarTrading","#CryptoIndonesia") };
     }
     if (d.mode === "brief") {
       const title = d.headline.trim() || "Berita crypto";
@@ -309,18 +356,20 @@
         points: [d.fact.trim() || "Ringkasan fakta", "Yang perlu dipantau — " + (d.angle.trim() || "…"),
           "Sumber — " + (d.source.trim() || "…") + " · " + (d.published ? stamp(d.published) : "…")],
         cover: (d.source || "Cek sumber asli") + (d.published ? " · " + stamp(d.published) : ""),
-        cta: "Apa yang masih perlu dikonfirmasi?", visual: "Tampilkan sumber dan waktu, lalu pisahkan fakta dari analisismu.", tags: "#BeritaCrypto #Web3" };
+        cta: "Apa yang masih perlu dikonfirmasi?", visual: "Tampilkan sumber dan waktu, lalu pisahkan fakta dari analisismu.", tags: newsTags(d), news:d };
     }
     const [series, title, question, one, two, visual, ref] = lessons[d.index];
     const hook = [question, title + " dalam satu contoh.", "Catatan hari ini — " + title.toLowerCase() + "."][d.hook];
     return { series, title, hook, points: [one, two], cover: hook === question ? question : one,
       cta: d.cta?.trim() || "Bagian mana yang mau kamu coba dulu?", visual, ref,
-      tags: (series === "Web3" ? "#Web3 #Ethereum" : "#BelajarTrading #DayTrading") + " #CryptoIndonesia" };
+      tags: series === "Web3" ? "#Web3 #Ethereum #Blockchain #BelajarCrypto #CryptoIndonesia" :
+        series === "Day trading" ? "#DayTrading #BelajarTrading #JurnalTrading #TradingCrypto #CryptoIndonesia" :
+        "#BelajarTrading #TradingPemula #ManajemenRisiko #TradingCrypto #CryptoIndonesia" };
   }
   function videoPrompt(m) {
     if (m.recap) return recapPrompt(m);
+    if (m.news) return newsPrompt(m);
     const signal=!!m.levels;
-    const news=m.series==="Berita crypto";
     return [
       signal && m.error && "DRAF RISET · Jangan sebarkan sebagai sinyal aktif. " + m.error,
       "Buat video edukasi QKUK berbahasa Indonesia, vertikal 9:16, 1080 × 1920, 30 fps, 60 detik.",
@@ -338,7 +387,7 @@
       ] : [
         "05–20 dtk / " + m.points[0],
         "20–38 dtk / " + m.points[1] + " " + m.visual,
-        "38–52 dtk / " + (news ? "Cantumkan sumber dan waktu publikasi. Hindari prediksi tanpa data. " : "Rangkum satu contoh. ") + m.cta
+        "38–52 dtk / " + "Rangkum satu contoh. " + m.cta
       ]),
       "\n52–60 dtk / Tampilkan screenshot asli terlampir (SS-penutup.png) utuh sampai frame terakhir. Pertahankan aspek gambar, tanpa potongan, teks tambahan, perubahan angka atau outro. Jika lampiran tidak ada, minta SS asli."
     ].filter(Boolean).join("\n");
@@ -435,7 +484,9 @@
   function createDesk({ go, trades, history, snapshot, toVideo }) {
     let mode, current, repaint, dataNotice = "";
     const working = {};
-    let selectedDate = today(), round = 0, filter = "Semua";
+    let selectedDate = today(), round = 0, filter = "Semua", newsFilter = "Semua", postMonth = today().slice(0,7), postDay = "", openPost = "";
+    const sourceLink = url => { const a=node("a","cd-link","Buka artikel asli ↗"); a.href=url; a.target="_blank"; a.rel="noopener noreferrer"; return a; };
+    const ago = at => { const m = at ? (Date.now()-instant(at))/60000 : NaN; return !(m >= 0) ? "" : m < 60 ? Math.round(m) + " mnt lalu" : m < 1440 ? Math.round(m/60) + " jam lalu" : Math.round(m/1440) + " hari lalu"; };
     function read() {
       try {
         const list = JSON.parse(localStorage.getItem(STORAGE) || "[]");
@@ -625,6 +676,7 @@
         return panel;
       }
       if (!d.period && keys.length) {
+        d.day = Math.max(0,...posts().map(p => p.jenis === "day-trading" && p.hari || 0))+1;
         const yesterday = dayAt(today(),-1);
         setPeriod(keys.includes(yesterday) ? yesterday : keys.find(k => k !== "24h"));
         pick(mixed(d.period));
@@ -684,13 +736,29 @@
       panel.append(button("Perbarui judul dari terminal",repaint,"cd-link"));
       const d = current;
       const feed = snapshot()?.bot?.berita;
-      const item = feed?.berita;
-      if (item?.judul) {
-        const b = button("",()=>choose({...draft(mode),headline:item.judul}),"cd-idea");
-        b.append(tag("Ambil judul · Terminal"),node("b","",item.judul),
-          note([].concat(item.sumber || []).join(", ") + " · Dipantau " + (feed.dibuat || "tanpa waktu")));
-        panel.append(b);
-      }
+      const one = feed?.berita;
+      const list = Array.isArray(feed?.daftar) && feed.daftar.length ? feed.daftar.filter(x => x?.judul) :
+        one?.judul ? [{judul:one.judul,sumber:one.sumber}] : [];
+      const names = x => [].concat(x.sumber || []).join(", ");
+      const safeLink = x => /^https:\/\//.test(x.link || "") ? x.link : "";
+      if (list.length) {
+        const counts = {};
+        list.forEach(x => { counts[x.kategori] = (counts[x.kategori] || 0)+1; });
+        const options = {Semua:"Semua topik · " + list.length + " ide"};
+        Object.keys(categories).forEach(k => { if (counts[k]) options[k] = categories[k][0] + " · " + counts[k]; });
+        if (!options[newsFilter]) newsFilter = "Semua";
+        panel.append(select("Topik berita",options,newsFilter,v => { newsFilter=v; repaint(); }));
+        const box1 = box("cd-recap-list cd-news-list");
+        list.filter(x => newsFilter === "Semua" || x.kategori === newsFilter).forEach(x => {
+          const b = button("",()=>choose({...draft(mode),headline:x.judul,source:names(x),published:x.terbit || "",link:safeLink(x),
+            category:categories[x.kategori] ? x.kategori : "",angle:categories[x.kategori]?.[1] || ""}),"cd-idea");
+          b.append(tag([categories[x.kategori]?.[0] || "Terminal",x.n_sumber > 1 && x.n_sumber + " media",ago(x.terbit)].filter(Boolean).join(" · ")),
+            node("b","",x.judul),note(names(x)));
+          b.setAttribute("aria-pressed",String(d.headline === x.judul));
+          box1.append(b);
+        });
+        panel.append(box1,note("Judul dikumpulkan " + (feed.daftar_dibuat || feed.dibuat || "—").replace("T"," ").slice(0,16) + " WIB. Pilih satu, lalu salin promptnya. Jumlah media bukan bukti kebenaran."));
+      } else panel.append(note("Belum ada judul dari terminal. Isi beritanya di bawah."));
       const check = node("input");
       check.type="checkbox"; check.checked=d.checked;
       check.addEventListener("change",()=>{d.checked=check.checked;d.dirty=true;remember();refreshEditor();});
@@ -700,10 +768,12 @@
         return input(name,d[key],v=>{d[key]=v;d.checked=check.checked=false;updateFields();},type,hint);
       }
       panel.append(field("Judul","headline","text","Peristiwa apa yang terjadi?"),
+        d.link ? sourceLink(d.link) : "",
         field("Sumber asli","source","text","Nama penerbit atau tautan"),
         field("Terbit · WIB","published","datetime-local"),
         field("Fakta terkonfirmasi","fact","area","Ringkas dengan bahasamu sendiri."),
         field("Analisis terpisah","angle","area","Apa yang mungkin berubah?"),label,
+        select("Durasi video",{"30":"30 detik","45":"45 detik","60":"60 detik"},d.length || "45",v=>{d.length=v;updateFields();}),
         button("Riset topik & video AI →",()=>go("news"),"cd-link"));
       return panel;
     }
@@ -711,6 +781,7 @@
     let refreshEditor, updateFields, updateValidity;
     function editor(root) {
       const d = current;
+      const storyMode = ["recap","brief"].includes(mode); // ditutup ajakan follow, tanpa SS
       const panel = section("Naskah");
       panel.classList.add("cd-editor");
       const preview = section("Sampul");
@@ -767,7 +838,7 @@
       const copy = button("Salin naskah",async()=>{
         validate();
         if (copy.disabled) return;
-        try { await navigator.clipboard.writeText(text.value); notify(d.format==="prompt" && mode==="recap" ? "Prompt tersalin. Tempel ke Claude untuk dibuatkan video." : d.format==="prompt" ? "Prompt tersalin. Lampirkan SS-penutup.png secara terpisah." : "Naskah tersalin."); }
+        try { await navigator.clipboard.writeText(text.value); notify(d.format==="prompt" && storyMode ? "Prompt tersalin. Tempel ke Claude untuk dibuatkan video." : d.format==="prompt" ? "Prompt tersalin. Lampirkan SS-penutup.png secara terpisah." : "Naskah tersalin."); }
         catch (_) { text.focus(); text.select(); notify("Pilih Salin di perangkatmu atau gunakan Ctrl/Cmd + C."); }
       },"cr-btn-pri");
       const txt = button("Unduh TXT",()=>{
@@ -803,7 +874,7 @@
         if (png.disabled) return;
         const a=node("a");
         a.href=d.format==="prompt" && hasImage() ? attached.src : canvas.toDataURL("image/png");
-        a.download=d.format==="prompt" && mode!=="recap" ? "SS-penutup.png" : stem()+(+pages.value ? "-slide-"+pages.value : "")+".png";
+        a.download=d.format==="prompt" && !storyMode ? "SS-penutup.png" : stem()+(+pages.value ? "-slide-"+pages.value : "")+".png";
         a.click();
       });
       const video = button("Bawa ke Video AI →",()=>{
@@ -816,7 +887,7 @@
       }
       // Draf riset dapat disalin untuk pemeriksaan. Kartu sinyal dan kalender tetap terkunci.
       function research(m) {
-        return d.format==="prompt" && !!m.error && (d.mode==="signal" ? !levelError(d) : d.mode==="recap" && d.rows.length>0);
+        return d.format==="prompt" && !!m.error && (d.mode==="signal" ? !levelError(d) : d.mode==="recap" ? d.rows.length>0 : d.mode==="brief" && !!d.headline.trim());
       }
       function validate() {
         const m=material(d);
@@ -842,7 +913,7 @@
       function populate() {
         const m=material(d);
         const isPrompt=d.format==="prompt";
-        const withShot=isPrompt && mode!=="recap"; // rekap ditutup ajakan follow, tanpa SS
+        const withShot=isPrompt && !storyMode;
         preview.firstChild.textContent=withShot ? "Penutup video · 52–60 dtk" : "Sampul";
         attachments.hidden=closingNote.hidden=!withShot;
         clear.hidden=!hasImage();
@@ -854,6 +925,7 @@
         canvas.hidden=!attached.hidden;
         png.textContent=withShot ? "Unduh SS penutup" : "Unduh PNG";
         title.textContent=m.title;
+        tagText.textContent=m.tags;
         text.value=d.edits[d.format] ?? compose(m,d.format);
         count(); validate(); draw();
       }
@@ -868,7 +940,7 @@
         d.edits[d.format]=text.value; d.dirty=true;
         remember(); count(); validate(); if (d.format==="slides") draw();
       });
-      panel.append(select("Format konten",mode==="recap" ? {...formats,prompt:"Prompt video"} : formats,d.format,v=>{d.format=v;remember();populate();}),title);
+      panel.append(select("Format konten",storyMode ? {...formats,prompt:"Prompt video"} : formats,d.format,v=>{d.format=v;remember();populate();}),title);
       if (["ideas","learn"].includes(mode)) {
         panel.append(select("Gaya pembuka",{"0":"Pembuka · Pertanyaan","1":"Pembuka · Contoh","2":"Pembuka · Jurnal"},String(d.hook),v=>{
           if (!replaceEdits(d)) { refreshEditor();return; }
@@ -880,7 +952,10 @@
           delete d.edits[d.format]; remember(); populate();
         }
       },"cd-link");
-      panel.append(text,box("cd-between",counter,reset),warning,box("cr-act-row",copy,txt));
+      const tagText = node("p","cd-tags");
+      const copyTags = button("Salin hashtag",()=>copyText(tagText.textContent,notify,"Hashtag tersalin."),"cd-link");
+      panel.append(text,box("cd-between",counter,reset),warning,box("cr-act-row",copy,txt),
+        box("cd-between",tag("Hashtag · maksimal 5"),copyTags),tagText);
       if (mode==="learn" || mode==="ideas") {
         const extra=node("details");
         extra.append(node("summary","cd-link","Sesuaikan sampul & ajakan"));
@@ -999,6 +1074,106 @@
       });
       root.append(panel);
     }
+    // ── Riwayat posting: catatan folder video dari terminal + draf kalender berstatus Terbit. ──
+    // Status dan performa yang diisi di sini tersimpan di browser ini.
+    const POSTS = "qkuk.creator.posts.v1";
+    const metrics = {tayangan:"Tayangan",jangkauan:"Jangkauan",suka:"Suka",komentar:"Komentar",bagikan:"Dibagikan",simpan:"Disimpan",pengikut:"Pengikut baru"};
+    const kinds = {"day-trading":"Day trading",berita:"Berita",sinyal:"Sinyal",edukasi:"Edukasi",web3:"Web3",promo:"Promo"};
+    const num = n => n.toLocaleString("id-ID");
+    function localPosts() {
+      try { const o = JSON.parse(localStorage.getItem(POSTS) || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; }
+      catch (_) { return {}; }
+    }
+    function posts() {
+      const mine = localPosts();
+      const made = (snapshot()?.konten || []).filter(p => p?.id && p.judul && /^\d{4}-\d\d-\d\d$/.test(p.tanggal));
+      const planned = (read() || []).filter(d => d.status === "Terbit").map(d => {
+        const m = material(d);
+        return {id:"kalender/"+d.id,tanggal:d.date,posting:d.date+"T"+d.time,judul:d.coverTitle?.trim() || m.title,platform:formats[d.format],
+          jenis:{recap:"day-trading",brief:"berita",signal:"sinyal"}[d.mode] || (m.series === "Web3" ? "web3" : "edukasi"),
+          hari:d.mode === "recap" ? d.day : null,caption:compose({...m,tags:""},"feed"),hashtag:m.tags.split(" "),performa:{}};
+      });
+      return [...made,...planned].map(p => {
+        const o = mine[p.id] || {}, posting = o.posting === undefined ? p.posting : o.posting;
+        return {...p,posting,tanggal:posting ? posting.slice(0,10) : p.tanggal,performa:{...p.performa,...o.performa}};
+      }).sort((a,b) => b.tanggal.localeCompare(a.tanggal) || (b.posting || "").localeCompare(a.posting || "") || b.id.localeCompare(a.id));
+    }
+    async function copyText(value,say,done) {
+      try { await navigator.clipboard.writeText(value); say(done); }
+      catch (_) { say("Browser menolak menyalin. Pilih teksnya lalu tekan Ctrl/Cmd + C."); }
+    }
+    const engagement = p => p.jangkauan > 0 ? ["suka","komentar","bagikan","simpan"].reduce((n,k) => n+(p[k] || 0),0)/p.jangkauan*100 : null;
+    const percent = n => n.toFixed(1).replace(".",",") + "%";
+    function postsView(root) {
+      const all = posts();
+      const message = note("");
+      message.setAttribute("role","status");
+      const say = v => { message.textContent=v; };
+      function save(id,change) {
+        const mine = localPosts(), old = mine[id] || {};
+        mine[id] = {...old,...change,performa:{...old.performa,...change.performa}};
+        try { localStorage.setItem(POSTS,JSON.stringify(mine)); return true; }
+        catch (_) { say("Penyimpanan browser penuh atau dimatikan."); return false; }
+      }
+      const month = all.filter(p => p.tanggal.startsWith(postMonth)), sent = month.filter(p => p.posting);
+      const views = sent.reduce((n,p) => n+(p.performa.tayangan || 0),0), best = sent.filter(p => p.performa.tayangan).sort((a,b) => b.performa.tayangan-a.performa.tayangan)[0];
+      const left = section("Riwayat posting");
+      const label = dateLabel(postMonth+"-01",{month:"long",year:"numeric"});
+      const shift = n => { const d = new Date(postMonth+"-01T00:00Z"); d.setUTCMonth(d.getUTCMonth()+n); postMonth=d.toISOString().slice(0,7); postDay=""; repaint(); };
+      const back = button("‹",()=>shift(-1),"cd-link"), next = button("›",()=>shift(1),"cd-link");
+      back.setAttribute("aria-label","Bulan sebelumnya"); next.setAttribute("aria-label","Bulan berikutnya");
+      left.append(box("cd-between",back,node("b","",label),next));
+      const grid = box("cd-month");
+      ["Sen","Sel","Rab","Kam","Jum","Sab","Min"].forEach(x => grid.append(node("span","cd-tag",x)));
+      const first = new Date(postMonth+"-01T00:00Z"), total = new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+      for (let i = (first.getUTCDay()+6)%7; i > 0; i--) grid.append(node("span"));
+      for (let n = 1; n <= total; n++) {
+        const key = postMonth+"-"+String(n).padStart(2,"0"), rows = all.filter(p => p.tanggal === key), up = rows.filter(p => p.posting).length;
+        const b = button("",()=>{ postDay = postDay === key ? "" : key; repaint(); },"cd-date");
+        b.append(node("b","",n),node("span","",rows.length || ""));
+        b.disabled = !rows.length;
+        b.classList.toggle("is-posted",up > 0);
+        b.classList.toggle("is-today",key === today());
+        b.setAttribute("aria-pressed",String(postDay === key));
+        b.setAttribute("aria-label",dateLabel(key,{day:"numeric",month:"long"}) + ", " + (rows.length ? rows.length + " konten, " + up + " diposting" : "kosong"));
+        grid.append(b);
+      }
+      left.append(grid,box("cd-recap-sum",box("",node("b","",sent.length),tag("Diposting")),box("",node("b","",num(views)),tag("Tayangan")),
+        box("",node("b","",month.length-sent.length),tag("Belum posting"))));
+      if (best) left.append(note("Tayangan tertinggi " + label + " · " + best.judul + " (" + num(best.performa.tayangan) + ")"));
+      left.append(button("Salin laporan performa",()=>copyText("Laporan konten @qkuklagi · " + label + "\n" + month.map(p => p.tanggal + " · " + p.judul + " · " +
+        (p.posting ? "diposting" : "belum diposting") + Object.entries(metrics).filter(([k]) => p.performa[k] != null).map(([k,v]) => " · " + v.toLowerCase() + " " + p.performa[k]).join("") +
+        " [" + p.id + "]").join("\n"),say,"Laporan tersalin. Tempel ke Claude supaya masuk catatan permanen.")),message,
+        note("Video yang dibuat Claude masuk ke sini sendiri. Draf Kalender ikut setelah statusnya Terbit. Angka performa diisi dari Insight Instagram dan tersimpan di browser ini."));
+      const right = section(postDay ? dateLabel(postDay) : "Semua konten · " + label);
+      const shown = postDay ? all.filter(p => p.tanggal === postDay) : month;
+      if (!shown.length) right.append(note(snapshot() ? "Belum ada konten di bulan ini." : "Menunggu data terminal."));
+      shown.forEach(p => {
+        const card = box("cd-post"), rate = engagement(p.performa);
+        card.append(box("cd-between",tag([kinds[p.jenis] || "Konten",p.hari && "Day "+p.hari,p.platform].filter(Boolean).join(" · ")),
+          node("span",p.posting ? "cd-state is-posted" : "cd-state",p.posting ? "Diposting " + dateLabel(p.posting.slice(0,10),{day:"numeric",month:"short"}) + " " + p.posting.slice(11,16) : "Belum diposting")),node("b","",p.judul));
+        const filled = Object.entries(metrics).filter(([k]) => p.performa[k] != null);
+        if (filled.length) card.append(note(filled.map(([k,v]) => v + " " + num(p.performa[k])).join(" · ") + (rate != null ? " · Interaksi " + percent(rate) : "")));
+        const row = box("cr-act-row");
+        if (p.caption) row.append(button("Salin caption",()=>copyText([p.caption,(p.hashtag || []).join(" ")].filter(Boolean).join("\n\n"),say,"Caption dan hashtag tersalin.")));
+        if (p.hashtag?.length) { card.append(node("p","cd-tags",p.hashtag.join(" "))); row.append(button("Salin hashtag",()=>copyText(p.hashtag.join(" "),say,"Hashtag tersalin."))); }
+        if (!p.id.startsWith("kalender/")) row.append(button(p.posting ? "Batalkan status" : "Tandai diposting",()=>{ if (save(p.id,{posting:p.posting ? null : wib()})) { postDay=""; repaint(); } }));
+        card.append(row);
+        const more = node("details");
+        more.append(node("summary","cd-link","Catat performa"));
+        const fields = box("cd-two");
+        Object.entries(metrics).forEach(([k,v]) => {
+          const f = input(v,p.performa[k] == null ? "" : String(p.performa[k]),value => { const n = value === "" ? undefined : Math.floor(Number(value)); if (n === undefined || n >= 0) save(p.id,{performa:{[k]:n}}); },"number");
+          f.lastChild.min="0";
+          fields.append(f);
+        });
+        more.open = openPost === p.id;
+        more.addEventListener("toggle",()=>{ if (more.open) openPost=p.id; else if (openPost === p.id) { openPost=""; repaint(); } });
+        more.append(fields); card.append(more); right.append(card);
+      });
+      const work = box("cd-work cd-posts");
+      work.append(left,right); root.append(work);
+    }
     function replaceEdits(d) {
       return !Object.keys(d.edits).length || confirm("Susun ulang semua format? Suntingan teks akan diganti.");
     }
@@ -1007,6 +1182,7 @@
       mode=key;
       updateValidity=null;
       if (mode==="calendar") return calendar(shell);
+      if (mode==="posts") return postsView(shell);
       current=loadDraft(key);
       if (key==="ideas") {
         if (!current.dirty && !current.id && current.date<today()) current=draft(key,daily(today(),0));

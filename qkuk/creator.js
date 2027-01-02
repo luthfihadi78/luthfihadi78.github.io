@@ -519,7 +519,7 @@
     host.querySelector('[data-desk="'+key+'"]')?.focus({preventScroll:true});
   }
   function isLocal() {
-    return ["ideas","recap","learn","signal","brief","calendar"].includes(S.topicMode);
+    return ["ideas","recap","learn","signal","brief","calendar","posts"].includes(S.topicMode);
   }
   function clearVideo() {
     if (S.videoTimer) clearInterval(S.videoTimer);
